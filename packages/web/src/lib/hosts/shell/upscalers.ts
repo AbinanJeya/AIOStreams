@@ -1,5 +1,6 @@
 // Fork only: the upscaler menu, which lists mpv.conf's `[upscaler-*]` profiles and applies one.
-import { t } from '@lingui/core/macro';
+// Its labels are plain English: upstream's message catalogs don't have them.
+/* eslint-disable lingui/no-unlocalized-strings */
 import React from 'react';
 import type { Track } from '@/lib/playback/controller';
 import { appBridge, bridgeStore } from './bridge';
@@ -23,7 +24,7 @@ export function useUpscalers(enabled: boolean): Upscalers | null {
   if (!enabled || !state?.profiles.length) return null;
   return {
     options: [
-      { id: '', label: t`Auto`, detail: t`mpv.conf's own profiles` },
+      { id: '', label: 'Auto', detail: "mpv.conf's own profiles" },
       ...state.profiles.map((p) => ({ id: p.name, label: p.label })),
     ],
     value: state.active ?? '',

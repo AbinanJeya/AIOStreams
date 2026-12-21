@@ -797,7 +797,8 @@ export function OptionButtons({
       {upscalers && (
         <Menu
           name="upscaler"
-          label={t`Upscaler`}
+          // eslint-disable-next-line lingui/no-unlocalized-strings -- fork only
+          label="Upscaler"
           icon={<LuScanEye />}
           options={upscalers.options}
           value={upscalers.value}
