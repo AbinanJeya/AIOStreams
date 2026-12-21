@@ -182,6 +182,10 @@ jobs:
       - name: Fetch libmpv
         run: ./packages/desktop/scripts/fetch-libs.ps1 -Arch ${{ matrix.mpv }}
 
+      # Fork only: swaps in the custom libmpv that packages/desktop/fork.pin names.
+      - name: Swap in the custom libmpv
+        run: ./packages/desktop/scripts/fork-swap-libmpv.ps1 -Arch ${{ matrix.mpv }}
+
       - name: Build the app
         working-directory: packages/desktop
         run: |

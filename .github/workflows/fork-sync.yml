@@ -1,0 +1,74 @@
+name: Fork Sync
+
+# Fork only. Merges Viren070/AIOStreams main into this fork's main, keeping the fork's own
+# commits, then builds a desktop nightly when the merge brought in app changes.
+#
+# Pushing a merge that touches .github/workflows needs a token with the `workflow` scope:
+# add a fine-grained PAT for this repo (Contents + Workflows: read and write) as the
+# SYNC_TOKEN secret. Without it, syncs that change upstream's workflows fail.
+
+on:
+  schedule:
+    - cron: '17 */4 * * *'
+  workflow_dispatch:
+    inputs:
+      build:
+        description: Build a nightly even if nothing changed
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  actions: write
+  issues: write
+
+concurrency:
+  group: fork-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.SYNC_TOKEN || github.token }}
+
+      - id: merge
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git remote add upstream https://github.com/Viren070/AIOStreams.git
+          git fetch --no-tags upstream main
+          before=$(git rev-parse HEAD)
+          if git merge-base --is-ancestor upstream/main HEAD; then
+            echo "Already up to date with upstream"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! git merge --no-edit upstream/main -m "Merge upstream main into fork"; then
+            git merge --abort
+            echo "conflict=true" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
+          git push origin HEAD:main
+          if git diff --quiet "$before" HEAD -- packages/desktop packages/web packages/ui; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - if: failure() && steps.merge.outputs.conflict == 'true'
+        run: |
+          title='Fork sync: merge conflict with upstream'
+          if ! gh issue list --state open --search "$title in:title" --json number --jq '.[0].number' | grep -q .; then
+            gh issue create --title "$title" --body "Upstream main no longer merges cleanly into the fork's main. Merge it locally (\`git fetch upstream && git merge upstream/main\`), resolve, and push. Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          fi
+
+      - if: steps.merge.outputs.changed == 'true' || inputs.build
+        run: gh workflow run desktop-nightly.yml --ref main -f platforms="${{ vars.DESKTOP_PLATFORMS || 'windows' }}"

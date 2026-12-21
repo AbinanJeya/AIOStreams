@@ -1,0 +1,5 @@
+# Fork only: the custom libmpv (VapourSynth-enabled mpv-winbuild-cmake build, FFmpeg built in)
+# that replaces the stock libmpv-2.dll in Windows x64 builds. Hosted on this fork's
+# `libmpv-custom` release. To change it, upload a new DLL there and update the SHA-256.
+libmpv_x86_64_url=https://github.com/AbinanJeya/AIOStreams/releases/download/libmpv-custom/libmpv-2.dll
+libmpv_x86_64_sha=8679935fa6652c4f32edad39217c66b47c46e6bf9486154d3fc9db5cb721a43d
