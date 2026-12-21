@@ -23,6 +23,7 @@ import {
   LuMinus,
   LuPictureInPicture,
   LuPlus,
+  LuScanEye,
   LuRatio,
   LuSignalHigh,
   LuSlidersHorizontal,
@@ -74,6 +75,7 @@ import { useParty } from '@/lib/party/party';
 import { RATES, rateLabel } from './keys';
 import { useLatest } from '@/hooks/use-latest';
 import { qualityOptions } from '@/lib/playback/quality';
+import { useUpscalers } from '@/lib/hosts/shell/upscalers';
 
 /** Opens in the menu's place from a row under its list. */
 interface MenuPage {
@@ -603,6 +605,8 @@ export function OptionButtons({
         );
   const tv = tvLayout();
   const unread = useParty()?.unread ?? 0;
+  // Fork: only the desktop app's own player answers.
+  const upscalers = useUpscalers(!!player.stats && !player.external);
   const hidden = subtitles.hidden.length;
   // One at a time: a menu opened over another leaves the first open.
   const [openMenu, setOpenMenu] = React.useState<string | null>(null);
@@ -789,6 +793,17 @@ export function OptionButtons({
             </span>
           )}
         </ControlButton>
+      )}
+      {upscalers && (
+        <Menu
+          name="upscaler"
+          label={t`Upscaler`}
+          icon={<LuScanEye />}
+          options={upscalers.options}
+          value={upscalers.value}
+          onSelect={upscalers.select}
+          {...menuState('upscaler')}
+        />
       )}
       {player.stats && (
         <Menu

@@ -12,6 +12,11 @@ desktop-app changes, built on GitHub Actions.
   releases, so the app's own updater installs fork nightlies and keeps the custom libmpv.
 - **Fork Sync** (`.github/workflows/fork-sync.yml`) merges upstream `main` every 4 hours and
   dispatches Desktop Nightly when app code changed. On a merge conflict it opens an issue.
+- **Upscaler menu.** The player's controls get an Upscaler button that lists mpv.conf's
+  `[upscaler-*]` profiles (labelled by `profile-desc`, each with `profile-restore=copy`) and
+  applies one; Auto undoes it. A pick lasts until another file loads. Code: the
+  `player-upscaler(s)` messages in `packages/desktop/core` and
+  `packages/web/src/lib/hosts/shell/upscalers.ts`.
 - The repo variable `DESKTOP_PLATFORMS` (set to `windows`) limits which apps the nightly builds.
 
 The mpv config (`%APPDATA%\AIOStreams Desktop\mpv`) and the AI engine in `C:\mpv-ai` are local

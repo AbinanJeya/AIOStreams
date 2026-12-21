@@ -105,6 +105,12 @@ export type ShellMessage =
       type: 'audio-devices';
       devices: { name: string; description: string }[] | null;
     }
+  /** Fork: mpv.conf's `[upscaler-*]` profiles and the one applied. */
+  | {
+      type: 'player-upscalers';
+      profiles: { name: string; label: string }[];
+      active: string | null;
+    }
   | { type: 'fullscreen'; value: boolean }
   | { type: 'pip'; value: boolean }
   /** A tap on the small video, a drag of it starting, where it is as it drags, or where it let go, in the page's pixels. */

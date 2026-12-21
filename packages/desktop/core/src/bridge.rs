@@ -125,6 +125,13 @@ pub enum Inbound {
         external: bool,
     },
     PlayerSettings(Settings),
+    /// Fork: asks for a `player-upscalers` answer.
+    PlayerUpscalers,
+    /// Fork: applies the user's `upscaler-*` mpv profile, undoing the last one; `None` undoes it
+    /// only, leaving mpv.conf's own auto profiles. Answered with `player-upscalers`.
+    PlayerUpscaler {
+        profile: Option<String>,
+    },
     /// A key the page left alone, in mpv's name for it, for the user's own key bindings.
     PlayerKey {
         key: String,
@@ -354,6 +361,13 @@ pub struct DownloadStatus {
     pub subtitles: Vec<String>,
 }
 
+/// Fork: one of mpv.conf's `[upscaler-*]` profiles, labelled by its `profile-desc`.
+#[derive(Debug, Clone, Serialize)]
+pub struct UpscalerProfile {
+    pub name: String,
+    pub label: String,
+}
+
 #[derive(Debug, Serialize)]
 #[serde(tag = "type", rename_all = "kebab-case")]
 pub enum Outbound {
@@ -468,6 +482,11 @@ pub enum Outbound {
     /// mpv's `audio-device-list`.
     AudioDevices {
         devices: Value,
+    },
+    /// Fork: the user's `upscaler-*` mpv profiles and the one applied, if any.
+    PlayerUpscalers {
+        profiles: Vec<UpscalerProfile>,
+        active: Option<String>,
     },
     Diagnostics {
         text: String,

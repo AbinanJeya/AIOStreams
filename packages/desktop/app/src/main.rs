@@ -722,6 +722,16 @@ pub fn handle(
         }
         Inbound::PlayerSync { external: true } => external.sync(),
         Inbound::PlayerSync { external: false } => send(UserEvent::Sync),
+        Inbound::PlayerUpscalers => {
+            if let Some(p) = player.as_ref() {
+                p.upscalers();
+            }
+        }
+        Inbound::PlayerUpscaler { profile } => {
+            if let Some(Err(e)) = player.as_ref().map(|p| p.upscaler(profile)) {
+                fail(format!("player-upscaler: {e}"));
+            }
+        }
         Inbound::PlayerKey { key } => {
             if let Some(Err(e)) = player.as_ref().map(|p| p.keypress(&key)) {
                 fail(format!("player-key: {e}"));

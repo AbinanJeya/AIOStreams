@@ -52,6 +52,42 @@ enum Request {
     SetProp(String, String),
     Sync,
     AudioDevices,
+    /// Fork: the upscaler menu's requests.
+    Upscalers,
+    Upscaler(Option<String>),
+    /// Undoes the applied upscaler before another file replaces this one.
+    UpscalerReset,
+}
+
+/// Fork: mpv.conf profiles the upscaler menu lists are named with this prefix.
+const UPSCALER_PREFIX: &str = "upscaler-";
+
+fn upscaler_profiles(mpv: &Mpv) -> Vec<crate::bridge::UpscalerProfile> {
+    let list = match mpv.get_property("profile-list", Kind::Json) {
+        Some(Value::String(s)) => serde_json::from_str::<Value>(&s).unwrap_or(Value::Null),
+        Some(v) => v,
+        None => Value::Null,
+    };
+    list.as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|profile| {
+            let name = profile["name"].as_str()?;
+            let rest = name.strip_prefix(UPSCALER_PREFIX)?;
+            let label = profile["profile-desc"]
+                .as_str()
+                .filter(|d| !d.is_empty())
+                .map_or_else(|| rest.replace('-', " "), String::from);
+            Some(crate::bridge::UpscalerProfile {
+                name: name.into(),
+                label,
+            })
+        })
+        .collect::<Vec<_>>()
+        // mpv lists the newest profile first; the menu follows mpv.conf's order.
+        .into_iter()
+        .rev()
+        .collect()
 }
 
 /// The subtitle size, which a picture subtitle keeps at its own.
@@ -411,6 +447,9 @@ impl Player {
             });
             reference.index_asked = false;
         }
+        if !load.append {
+            self.send(Request::UpscalerReset);
+        }
         for command in file.commands() {
             self.send(Request::Command(command));
         }
@@ -647,7 +686,22 @@ impl Player {
         self.versions.clone()
     }
 
+    pub fn upscalers(&self) {
+        self.send(Request::Upscalers);
+    }
+
+    pub fn upscaler(&self, profile: Option<String>) -> Result<(), String> {
+        if let Some(name) = &profile
+            && (!name.starts_with(UPSCALER_PREFIX) || name.chars().any(char::is_whitespace))
+        {
+            return Err(format!("{name} is not an upscaler profile"));
+        }
+        self.send(Request::Upscaler(profile));
+        Ok(())
+    }
+
     pub fn stop(&self) {
+        self.send(Request::UpscalerReset);
         self.send(Request::Command(vec!["stop".into()]));
         self.previews.clear();
     }
@@ -690,8 +744,47 @@ fn serve(mpv: &Mpv, emit: &Emit, inbox: &mpsc::Receiver<Request>) {
         log::warn!("{message}");
         emit(Outbound::Error { message });
     };
+    let mut upscaler: Option<String> = None;
+    let report_upscalers = |active: &Option<String>| {
+        emit(Outbound::PlayerUpscalers {
+            profiles: upscaler_profiles(mpv),
+            active: active.clone(),
+        });
+    };
     for request in inbox {
         match request {
+            Request::Upscalers => report_upscalers(&upscaler),
+            Request::Upscaler(profile) => {
+                if let Some(old) = upscaler.take()
+                    && let Err(e) = mpv.command(&["apply-profile", &old, "restore"])
+                {
+                    fail(format!("mpv undo upscaler {old}: {e}"));
+                }
+                if let Some(name) = profile {
+                    if upscaler_profiles(mpv).iter().any(|p| p.name == name) {
+                        match mpv.command(&["apply-profile", &name]) {
+                            Ok(()) => {
+                                log::info!("upscaler profile={name}");
+                                upscaler = Some(name);
+                            }
+                            Err(e) => fail(format!("mpv upscaler {name}: {e}")),
+                        }
+                    } else {
+                        fail(format!("mpv.conf has no profile {name}"));
+                    }
+                } else {
+                    log::info!("upscaler profile=auto");
+                }
+                report_upscalers(&upscaler);
+            }
+            Request::UpscalerReset => {
+                if let Some(old) = upscaler.take() {
+                    if let Err(e) = mpv.command(&["apply-profile", &old, "restore"]) {
+                        fail(format!("mpv undo upscaler {old}: {e}"));
+                    }
+                    report_upscalers(&upscaler);
+                }
+            }
             Request::Command(args) => {
                 let refs: Vec<&str> = args.iter().map(String::as_str).collect();
                 if let Err(e) = mpv.command(&refs) {
