@@ -22,6 +22,17 @@ desktop-app changes, built on GitHub Actions.
 The mpv config (`%APPDATA%\AIOStreams Desktop\mpv`) and the AI engine in `C:\mpv-ai` are local
 and are not part of this repo; updates leave them alone.
 
+## Testing a change without installing
+
+```powershell
+./packages/desktop/scripts/fork-dev.ps1          # rebuild the page and the app, then run it
+./packages/desktop/scripts/fork-dev.ps1 -NoWeb   # Rust changes only
+```
+
+It runs the app from this checkout with your normal settings and mpv.conf, using the DLLs from the
+installed app, and closes the installed app first (one copy at a time). Nothing is installed, and
+the next launch from the Start menu is the installed version again.
+
 ## Changing the libmpv
 
 Upload the new DLL to the `libmpv-custom` release (replacing `libmpv-2.dll`), put its SHA-256 in
