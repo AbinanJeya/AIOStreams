@@ -1170,3 +1170,8 @@ pub fn libmpv_candidates() -> Vec<PathBuf> {
     }
     paths
 }
+
+/// Fork: only Windows upscales for a TV.
+pub fn run_at_login(_argument: Option<&str>) {}
+
+pub fn keep_running(_on: bool) {}

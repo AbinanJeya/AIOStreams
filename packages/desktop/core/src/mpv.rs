@@ -422,6 +422,13 @@ impl Mpv {
         })
     }
 
+    /// Fork: destroys the handle where something else still holds it, which writes out what is being
+    /// encoded. The process ends right after.
+    pub(crate) fn finish(&self) {
+        // SAFETY: the caller's process exits without using the handle again.
+        unsafe { (self.api.terminate_destroy)(self.handle) }
+    }
+
     pub fn wakeup(&self) {
         // SAFETY: valid handle.
         unsafe { (self.api.wakeup)(self.handle) }
