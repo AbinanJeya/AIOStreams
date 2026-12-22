@@ -12,6 +12,10 @@ desktop-app changes, built on GitHub Actions.
   releases, so the app's own updater installs fork nightlies and keeps the custom libmpv.
 - **Fork Pages** (`.github/workflows/fork-pages.yml`) publishes the web app to
   <https://abinanjeya.github.io/AIOStreams/> on every change to it, for trying it in a browser.
+- **Fork Android** (`.github/workflows/fork-android.yml`), run by hand, builds the Android app as
+  "AIOStreams Debug", beside the official one. Its APKs are signed again with one PC's
+  `~/.android/debug.keystore` (`apksigner sign --ks`) and put on the `android-fork` release, so a
+  newer one installs over an older. It does not update itself.
 - **Fork Sync** (`.github/workflows/fork-sync.yml`) merges upstream `main` every 4 hours and
   dispatches Desktop Nightly when app code changed. On a merge conflict it opens an issue.
 - **Upscalers.** mpv.conf's `[upscaler-*]` profiles (labelled by `profile-desc`, each with

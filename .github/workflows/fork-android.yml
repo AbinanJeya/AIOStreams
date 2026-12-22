@@ -1,0 +1,68 @@
+name: Fork Android
+
+# Fork only. Builds the Android app as a debug build, which needs no signing secrets and
+# installs beside the official app as "AIOStreams Debug". Each run signs with a throwaway
+# key, so sign the APKs again with one kept key before sharing them; see FORK.md.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-android
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter "@aiostreams/web..."
+      - run: pnpm -F @aiostreams/web build:standalone
+        env:
+          LEAVE_OUT: webgpu-player,wasm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-ndk,cargo-about@0.9.2
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: packages/android/natives/rust
+      - name: Install the SDK platform, NDK and CMake
+        run: |
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdkmanager" --licenses >/dev/null
+          pinned() { sed -n "s/^$1 = \"\(.*\)\"/\1/p" packages/android/gradle/libs.versions.toml; }
+          "$sdkmanager" --install "platforms;android-37.2" "ndk;$(pinned android-ndk)" "cmake;$(pinned android-cmake)" >/dev/null
+      - name: Build
+        working-directory: packages/android
+        run: |
+          version="$(tr -d '[:space:]' <version.txt)-fork.$(date -u +%Y%m%d%H%M)"
+          # Minutes since 2024, so every build installs over the one before.
+          code=$(( ($(date -u +%s) - 1704067200) / 60 ))
+          ./gradlew :app:assembleDebug -Paiostreams.version="$version" \
+            -Paiostreams.versionCode="$code" -Paiostreams.compressLibs=true
+          ls -l app/build/outputs/apk/debug
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android-debug
+          path: |
+            packages/android/app/build/outputs/apk/debug/*arm64-v8a*.apk
+            packages/android/app/build/outputs/apk/debug/*armeabi-v7a*.apk
+          retention-days: 7
+          if-no-files-found: error
