@@ -15,13 +15,19 @@ sleep 25; shot 1-start
 link "aiostreams://server?url=$server"
 sleep 8; shot 2-server
 key DPAD_DOWN DPAD_CENTER; sleep 8; shot 3-connected
-key DPAD_CENTER; sleep 10; shot 4-home
+# The first press after a page opens may only show where the remote is.
+for press in 1 2 3; do
+  grep -q AuthenticateByName server.log && break
+  key DPAD_CENTER; sleep 4
+done
+sleep 8; shot 4-home
 link "aiostreams://item/00000000000000000000000000000001"
 sleep 10; shot 5-show
-key DPAD_DOWN; sleep 2; key DPAD_DOWN DPAD_RIGHT; sleep 2; shot 6-episodes
+key DPAD_DOWN DPAD_DOWN; sleep 2; shot 6-episodes
+key DPAD_DOWN DPAD_RIGHT; sleep 2; shot 6-episodes-on
 link "aiostreams://open?url=http%3A%2F%2F10.0.2.2%3A8080%2F1080.mp4&name=Test"
 sleep 15; shot 7-video
-key DPAD_CENTER; sleep 1; shot 8-controls
+key DPAD_UP; shot 8-controls
 adb logcat -d > tv/logcat.txt
 adb shell dumpsys package "$app" | grep -E "versionName|versionCode|flags=" | tee tv/package.txt
 cp server.log tv/ 2>/dev/null
