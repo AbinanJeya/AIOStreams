@@ -22,10 +22,10 @@ desktop-app changes, built on GitHub Actions.
 - **Anime flag.** The app sets `user-data/aiostreams/anime` in mpv to `yes` or `no` for anime
   (AniList, Kitsu, MyAnimeList or AniDB ids, or an Anime genre or tag). While a preset is on or
   changing it is something else, so mpv.conf's upscaling rules should match only on `yes` or `no`.
-- **Episode ratings.** With a TMDB key in Settings, Browsing, a show's page lists each episode's
-  rating and fills it in on episodes the server sends none for. Episodes are matched by number
+- **Episode ratings.** With a TMDB key in Settings, Browsing, each episode's thumbnail on a
+  show's page has its rating, where the server sends none. Episodes are matched by number
   where the air dates agree, else by air date. The key is kept on the device and out of problem
-  reports. Code: `lib/tmdb.ts` and `app/item/_components/episode-ratings.tsx` in `packages/web/src`.
+  reports. Code: `lib/tmdb.ts` in `packages/web/src`.
 - The repo variable `DESKTOP_PLATFORMS` (set to `windows`) limits which apps the nightly builds.
 
 The mpv config (`%APPDATA%\AIOStreams Desktop\mpv`) and the AI engine in `C:\mpv-ai` are local

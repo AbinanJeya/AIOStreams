@@ -23,7 +23,6 @@ import {
 import { ItemMenu } from '@/components/media/item-menu';
 import { SeasonPills } from '@/components/media/season-pills';
 import { RatingButton } from './rating';
-import { EpisodeRatings } from './episode-ratings';
 import { useEpisodeRatings } from '@/lib/tmdb';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
 import { navWait, tab, tabList } from '@/lib/input';
@@ -76,7 +75,7 @@ export const Seasons = React.memo(function Seasons({
     () =>
       (episodes.data?.Items ?? []).map((e) => {
         const rating = e.CommunityRating ? undefined : ratings.get(e.Id!);
-        return rating ? { ...e, CommunityRating: rating.value } : e;
+        return rating ? { ...e, CommunityRating: rating } : e;
       }),
     [episodes.data, ratings]
   );
@@ -125,16 +124,6 @@ export const Seasons = React.memo(function Seasons({
           {season.Overview}
         </p>
       )}
-      <EpisodeRatings
-        episodes={items}
-        ratings={ratings}
-        onSelect={(episode) =>
-          navigate(
-            `${to.item(series.Id!)}?season=${seasonId}&episode=${episode.Id}`,
-            { replace: true, keepScroll: true }
-          )
-        }
-      />
       {layout === 'list' && summaryLine}
       {layout === 'row' ? (
         loading ? (
@@ -149,8 +138,7 @@ export const Seasons = React.memo(function Seasons({
         ) : (
           <div ref={focusIndex >= 0 ? focused : undefined}>
             <MediaRow
-              // A rating picked above opens the row at its episode.
-              key={`${seasonId}:${focusEpisodeId ?? ''}`}
+              key={seasonId}
               id={`episodes:${seasonId}`}
               shape="wide"
               itemClass={ROW_WIDTH}

@@ -14,11 +14,6 @@ const PER_REQUEST = 20;
 /** Days an air date may differ by: sources date an episode in their own time zone. */
 const DATE_SLACK = 2;
 
-export interface EpisodeRating {
-  value: number;
-  votes: number;
-}
-
 interface TmdbEpisode {
   season_number: number;
   episode_number: number;
@@ -100,7 +95,7 @@ const dayOf = (date: string | null | undefined) => {
 export function alignRatings(
   episodes: BaseItemDto[],
   rated: TmdbEpisode[]
-): Map<string, EpisodeRating> {
+): Map<string, number> {
   const byNumber = new Map<string, TmdbEpisode>();
   const byDay = new Map<number, TmdbEpisode[]>();
   for (const e of rated) {
@@ -108,7 +103,7 @@ export function alignRatings(
     const day = dayOf(e.air_date);
     if (day !== undefined) byDay.set(day, [...(byDay.get(day) ?? []), e]);
   }
-  const out = new Map<string, EpisodeRating>();
+  const out = new Map<string, number>();
   for (const episode of episodes) {
     const day = dayOf(episode.PremiereDate);
     const numbered = byNumber.get(
@@ -130,10 +125,7 @@ export function alignRatings(
         break;
       }
     if (episode.Id && match?.vote_average && match.vote_count)
-      out.set(episode.Id, {
-        value: match.vote_average,
-        votes: match.vote_count,
-      });
+      out.set(episode.Id, match.vote_average);
   }
   return out;
 }
@@ -142,7 +134,7 @@ export function alignRatings(
 export function useEpisodeRatings(
   series: BaseItemDto,
   episodes: BaseItemDto[] | undefined
-): Map<string, EpisodeRating> {
+): Map<string, number> {
   const [key] = useSetting(tmdbKey);
   const id = series.ProviderIds?.Tmdb;
   const { data } = useQuery({

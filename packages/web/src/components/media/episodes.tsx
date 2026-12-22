@@ -179,6 +179,15 @@ export function EpisodeThumb({
         </div>
       )}
       {watched && <WatchedMark />}
+      {!!episode.CommunityRating && (
+        <span
+          data-ui="episode-rating"
+          className="absolute bottom-2 end-1.5 inline-flex items-center gap-1 rounded-md bg-black/75 px-1.5 py-0.5 text-xs font-semibold text-white"
+        >
+          <BiSolidStar className="text-yellow-400" />
+          {episode.CommunityRating.toFixed(1)}
+        </span>
+      )}
       {progress != null && progress > 0 && <ProgressBar percent={progress} />}
       {highlighted && <OpenedPulse />}
     </div>
@@ -186,20 +195,10 @@ export function EpisodeThumb({
 }
 
 function EpisodeMeta({ episode }: { episode: BaseItemDto }) {
-  const rating = episode.CommunityRating;
   const parts = (
     [
       ['aired', airedLabel(episode)],
       ['length', lengthLabel(episode)],
-      [
-        'rating',
-        rating ? (
-          <>
-            <BiSolidStar className="-mt-0.5 inline text-yellow-400" />{' '}
-            {rating.toFixed(1)}
-          </>
-        ) : null,
-      ],
     ] as [string, React.ReactNode][]
   ).filter(([, part]) => part);
   return (
