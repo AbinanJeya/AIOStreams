@@ -8,6 +8,7 @@ import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.widget.FrameLayout
 import androidx.core.view.children
 import io.github.viren070.aiostreams.exoplayer.ExoEngine
+import io.github.viren070.aiostreams.exoplayer.pc.PcLink
 import io.github.viren070.aiostreams.mpv.MpvEngine
 import io.github.viren070.aiostreams.playback.Engine
 import io.github.viren070.aiostreams.playback.PlayerChannel
@@ -17,7 +18,7 @@ import io.github.viren070.aiostreams.playback.Sound
  * The engine drawing beneath the page: the one the page picked, or with
  * `auto`, ExoPlayer for each file and mpv for a file ExoPlayer can't play.
  */
-class Playback(private val context: Context, private val announce: (engine: String) -> Unit) {
+class Playback(private val context: Context, private val pc: PcLink?, private val announce: (engine: String) -> Unit) {
     private val saved = context.getSharedPreferences("playback", Context.MODE_PRIVATE)
     private var choice = saved.getString("engine", null)?.takeIf { it in CHOICES } ?: AUTO
     private var name = engineFor(choice)
@@ -47,6 +48,13 @@ class Playback(private val context: Context, private val announce: (engine: Stri
         set(value) {
             field = value
             engine.setUpscaling(value)
+        }
+
+    /** Fork: what plays is anime, whatever upscales it. */
+    var anime = false
+        set(value) {
+            field = value
+            (engine as? ExoEngine)?.anime = value
         }
 
     var subtitlesShown = true
@@ -114,7 +122,10 @@ class Playback(private val context: Context, private val announce: (engine: Stri
     }
 
     private fun create(name: String): Engine = when (name) {
-        EXOPLAYER -> ExoEngine(context).also { it.setTunneling(tunneling) }
+        EXOPLAYER -> ExoEngine(context, pc).also {
+            it.setTunneling(tunneling)
+            it.anime = anime
+        }
         else -> MpvEngine(context)
     }.also {
         it.setDolbyVision(dolbyVision)
