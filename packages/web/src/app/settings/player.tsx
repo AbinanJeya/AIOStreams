@@ -72,13 +72,13 @@ export function PlayerSection() {
   const [engine] = useSetting(settings.player.engine);
   return (
     <>
+      <PcUpscalingCard />
       {!host.play && <PlayerCard />}
       {!host.play && <StartingCard />}
       {!host.play && <StreamingCard />}
       {options.includes('background-play') && <LeavingCard />}
       <ControlsCard />
       <VideoCard />
-      <PcUpscalingCard />
       <TvUpscalingCard />
       {options.includes('mpv-folder') && (
         <SettingsCard name="mpv" title="mpv">

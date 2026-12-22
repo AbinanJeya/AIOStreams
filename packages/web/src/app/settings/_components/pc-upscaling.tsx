@@ -82,10 +82,7 @@ export function PcUpscalingCard() {
         </p>
       )}
       {/* Never disabled for empty fields, as a remote would skip past it. */}
-      <Button
-        disabled={busy}
-        onClick={() => pairPc(address, code.trim())}
-      >
+      <Button disabled={busy} onClick={() => pairPc(address, code.trim())}>
         Pair
       </Button>
     </SettingsCard>

@@ -28,16 +28,15 @@ key DPAD_DOWN DPAD_RIGHT; sleep 2; shot 6-episodes-on
 link "aiostreams://open?url=http%3A%2F%2F10.0.2.2%3A8080%2F1080.mp4&name=Test"
 sleep 15; shot 7-video
 key DPAD_UP; shot 8-controls
-# Pairs with a computer that upscales anime, whose picture has its colours inverted. The search leaves
-# one card of the settings, and a field opens and closes its keyboard with the remote's middle button.
+# Pairs with a computer that upscales anime, whose picture has its colours inverted. A field opens and
+# closes its keyboard with the remote's middle button.
 type() { key DPAD_CENTER; adb shell input text "$1"; sleep 1; key ENTER; }
 key BACK BACK; sleep 3
 adb shell am force-stop "$app"
 adb shell monkey -p "$app" -c android.intent.category.LEANBACK_LAUNCHER 1
 sleep 15
 key DPAD_LEFT DPAD_LEFT DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_CENTER
-sleep 3; key DPAD_UP; type upscaling%sby; shot pc-0-settings
-key DPAD_DOWN DPAD_RIGHT DPAD_DOWN; type 10.0.2.2
+sleep 3; key DPAD_DOWN; sleep 2; key DPAD_RIGHT DPAD_DOWN; shot pc-0-settings; type 10.0.2.2
 key DPAD_DOWN; type 424242; shot pc-0-typed
 key DPAD_DOWN DPAD_CENTER; sleep 3; shot pc-0-paired
 link "aiostreams://play/00000000000000000000000000000065"
