@@ -810,7 +810,7 @@ export const settings = {
     ),
     frameRate: device<boolean>(
       'aiostreams-web-video-frame-rate',
-      false,
+      () => currentHost().tv === true,
       undefined,
       ['aiostreams-android-frame-rate']
     ),
