@@ -98,6 +98,8 @@ function exoStatsRows(
     );
     const route = str('dolbyVisionRoute');
     if (route) rows.push({ label: 'Plays as', value: route });
+    const pc = str('pcUpscaling');
+    if (pc) rows.push({ label: 'PC upscaling', value: pc });
     const upscaling = str('upscaling');
     if (upscaling) rows.push({ label: 'Upscaling', value: upscaling });
   }

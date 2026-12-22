@@ -24,9 +24,12 @@ use windows_sys::Win32::Graphics::Gdi::{
 };
 use windows_sys::Win32::System::DataExchange::COPYDATASTRUCT;
 use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleW, LoadLibraryW};
+use windows_sys::Win32::System::Power::{
+    ES_CONTINUOUS, ES_SYSTEM_REQUIRED, SetThreadExecutionState,
+};
 use windows_sys::Win32::System::Registry::{
-    HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, REG_SZ, RRF_RT_REG_DWORD, RRF_RT_REG_SZ, RegDeleteTreeW,
-    RegGetValueW, RegSetKeyValueW,
+    HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, REG_SZ, RRF_RT_REG_DWORD, RRF_RT_REG_SZ,
+    RegDeleteKeyValueW, RegDeleteTreeW, RegGetValueW, RegSetKeyValueW,
 };
 use windows_sys::Win32::System::SystemInformation::{
     GetLocalTime, GlobalMemoryStatusEx, MEMORYSTATUSEX,
@@ -249,7 +252,47 @@ pub fn register_links() {
     );
 }
 
+const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
+const RUN_NAME: &str = "AIOStreams TV upscaling";
+
+/// Fork: starts the app with `argument` when the user signs in, or no longer.
+pub fn run_at_login(argument: Option<&str>) {
+    let (key, name) = (wide(RUN_KEY), wide(RUN_NAME));
+    let command = argument
+        .and_then(|a| {
+            Some(format!(
+                "\"{}\" {a}",
+                std::env::current_exe().ok()?.display()
+            ))
+        })
+        .map(|c| wide(&c));
+    unsafe {
+        match command {
+            Some(command) => RegSetKeyValueW(
+                HKEY_CURRENT_USER,
+                key.as_ptr(),
+                name.as_ptr(),
+                REG_SZ,
+                command.as_ptr().cast(),
+                (command.len() * 2) as u32,
+            ),
+            None => RegDeleteKeyValueW(HKEY_CURRENT_USER, key.as_ptr(), name.as_ptr()),
+        }
+    };
+}
+
+/// Fork: keeps the computer from sleeping, though not its screen. Holds for the calling thread.
+pub fn keep_running(on: bool) {
+    let state = if on {
+        ES_CONTINUOUS | ES_SYSTEM_REQUIRED
+    } else {
+        ES_CONTINUOUS
+    };
+    unsafe { SetThreadExecutionState(state) };
+}
+
 pub fn unregister_links() {
+    run_at_login(None);
     unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, wide(&scheme_key()).as_ptr()) };
 }
 

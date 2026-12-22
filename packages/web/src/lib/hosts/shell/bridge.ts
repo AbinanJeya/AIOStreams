@@ -186,6 +186,22 @@ export type ShellMessage =
   /** Fork: the page the app serves a phone, null without a network, and the server's address one sent. */
   | { type: 'phone-setup'; url: string | null }
   | { type: 'phone-server'; url: string }
+  /** Fork: the computer that upscales for this TV, and those a search found. */
+  | {
+      type: 'pc-upscaling';
+      name: string | null;
+      busy: boolean;
+      error: 'none' | 'code' | 'unreachable' | null;
+      found: { name: string; address: string }[];
+    }
+  /** Fork: whether this computer upscales for TVs, and what a TV needs to pair with it. */
+  | {
+      type: 'tv-upscaling';
+      enabled: boolean;
+      code: string | null;
+      address: string | null;
+      tvs: string[];
+    }
   | { type: 'voice-hearing'; level?: number; text: string | null }
   | {
       type: 'voice-result';

@@ -1,0 +1,123 @@
+/* eslint-disable lingui/no-unlocalized-strings -- fork only: a text without a translation shows as its id */
+import React from 'react';
+import { Button } from '@aiostreams/ui/button';
+import { Switch } from '@aiostreams/ui/switch';
+import { TextInput } from '@aiostreams/ui/text-input';
+import { useUpscalerOptions } from '@/lib/hosts/shell/upscalers';
+import {
+  findPcs,
+  forgetPc,
+  forgetTvs,
+  pairPc,
+  upscaleForTvs,
+  usePcUpscaling,
+  useTvUpscaling,
+} from '@/lib/hosts/shell/pc-upscaling';
+import { SettingsCard, SettingsRow } from './settings-card';
+
+const PROBLEMS = {
+  none: 'No computer answered. Check that its setting is on and that it is on the same network, or enter its address below.',
+  code: 'That code is wrong or has run out. Enter the one the computer shows now.',
+  unreachable:
+    "That computer can't be reached. If Windows asked about AIOStreams on your network, choose Allow.",
+};
+
+/** On a TV: pairs it with a computer that upscales anime for it. */
+export function PcUpscalingCard() {
+  const state = usePcUpscaling();
+  const [address, setAddress] = React.useState('');
+  const [code, setCode] = React.useState('');
+  if (!state) return null;
+  const { name, busy, error, found } = state;
+  if (name)
+    return (
+      <SettingsCard name="pc-upscaling" title="Upscaling by a computer">
+        <SettingsRow
+          label={`Paired with ${name}`}
+          help="Anime up to 1080p starts as it is, and changes to the computer's 4K picture once that is ready. The computer has to be on. Without it, everything plays as it is."
+        >
+          <Button intent="gray-outline" onClick={forgetPc}>
+            Unpair
+          </Button>
+        </SettingsRow>
+      </SettingsCard>
+    );
+  return (
+    <SettingsCard name="pc-upscaling" title="Upscaling by a computer">
+      <SettingsRow
+        label="Find a computer"
+        help="A computer on your network with AIOStreams can upscale anime to 4K for this TV. On the computer, open Settings, Player and turn on Upscale for my TV."
+      >
+        <Button intent="gray-outline" loading={busy} onClick={findPcs}>
+          Search
+        </Button>
+      </SettingsRow>
+      {found.map((pc) => (
+        <SettingsRow key={pc.address} label={pc.name} help={pc.address}>
+          <Button
+            intent={address === pc.address ? 'primary' : 'gray-outline'}
+            onClick={() => setAddress(pc.address)}
+          >
+            {address === pc.address ? 'Chosen' : 'Choose'}
+          </Button>
+        </SettingsRow>
+      ))}
+      <TextInput
+        label="Computer's address"
+        value={address}
+        onValueChange={setAddress}
+        placeholder="192.168.1.20"
+        inputMode="decimal"
+      />
+      <TextInput
+        label="Code shown on the computer"
+        value={code}
+        onValueChange={setCode}
+        inputMode="numeric"
+        maxLength={6}
+      />
+      {error && !busy && (
+        <p role="alert" className="text-sm text-[--red]">
+          {PROBLEMS[error]}
+        </p>
+      )}
+      {/* Never disabled for empty fields, as a remote would skip past it. */}
+      <Button disabled={busy} onClick={() => pairPc(address, code.trim())}>
+        Pair
+      </Button>
+    </SettingsCard>
+  );
+}
+
+/** On a computer with mpv.conf's AI upscalers: lets TVs use them. */
+export function TvUpscalingCard() {
+  const state = useTvUpscaling(!!useUpscalerOptions());
+  if (!state) return null;
+  const { enabled, code, address, tvs } = state;
+  return (
+    <SettingsCard name="tv-upscaling" title="Upscaling for a TV">
+      <Switch
+        side="right"
+        label="Upscale for my TV"
+        help="AIOStreams TV on the same network can have this computer upscale anime for it. It works in the background and starts with Windows, so AIOStreams can stay closed. It uses the Anime upscaler above where that is an AI one."
+        value={enabled}
+        onValueChange={upscaleForTvs}
+      />
+      {enabled && code && (
+        <SettingsRow
+          label="Code for the TV"
+          help={`On the TV, open Settings, Player, Upscaling by a computer.${address ? ` If it doesn't find this computer, enter ${address} there.` : ''}`}
+        >
+          <span className="text-2xl font-semibold tracking-widest">{code}</span>
+        </SettingsRow>
+      )}
+      {enabled && tvs.length > 0 && (
+        <SettingsRow label="Paired TVs" help={tvs.join(', ')}>
+          <Button intent="gray-outline" onClick={forgetTvs}>
+            Unpair all
+          </Button>
+        </SettingsRow>
+      )}
+    </SettingsCard>
+  );
+}

@@ -59,6 +59,12 @@ fn shown() -> bool {
     rename_all_fields = "camelCase"
 )]
 pub enum Inbound {
+    /// Fork: changes the setting where given, and is answered with how it stands.
+    TvUpscaling {
+        enabled: Option<bool>,
+        #[serde(default)]
+        forget: bool,
+    },
     /// `external` messages go to the player started with `external-open`.
     PlayerLoad {
         #[serde(flatten)]
@@ -371,6 +377,13 @@ pub struct UpscalerProfile {
 #[derive(Debug, Serialize)]
 #[serde(tag = "type", rename_all = "kebab-case")]
 pub enum Outbound {
+    /// Fork: whether this computer upscales for TVs, and what a TV needs to pair with it.
+    TvUpscaling {
+        enabled: bool,
+        code: Option<String>,
+        address: Option<String>,
+        tvs: Vec<String>,
+    },
     YoutubeResolved {
         request: String,
         url: Option<String>,

@@ -88,6 +88,7 @@ dependencies = [
  "aiostreams-container",
  "aiostreams-thumbs",
  "aiostreams-upscale",
+ "getrandom 0.4.3",
  "host",
  "libloading",
  "log",

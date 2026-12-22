@@ -23,6 +23,11 @@ import kotlin.math.min
 internal class BufferControl(private val cache: StreamCache) : LoadControl {
     private val allocator = DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE)
     private val heapBytes = (Runtime.getRuntime().maxMemory() / 5).coerceIn(MIN_HEAP_BYTES, MAX_HEAP_BYTES).toInt()
+    private val largeHeapBytes = (Runtime.getRuntime().maxMemory() / 3).coerceIn(MIN_HEAP_BYTES, MAX_PC_BYTES).toInt()
+
+    /** Fork: a computer's upscaled picture plays, larger than the file and not in the cache. */
+    @Volatile
+    var pcPicture = false
     private var stalls = 0
     private var stalled = false
 
@@ -51,7 +56,11 @@ internal class BufferControl(private val cache: StreamCache) : LoadControl {
         allocator.totalBytesAllocated < targetBytes() && parameters.bufferedDurationUs < targetUs()
 
     /** With the cache reading ahead, the player's own buffer only feeds the decoders. */
-    private fun targetBytes() = if (cache.caching) min(heapBytes, CACHED_BYTES) else heapBytes
+    private fun targetBytes() = when {
+        pcPicture -> max(heapBytes, largeHeapBytes)
+        cache.caching -> min(heapBytes, CACHED_BYTES)
+        else -> heapBytes
+    }
 
     private fun targetUs() = if (cache.caching) CACHED_US else MAX_BUFFER_US
 
@@ -80,6 +89,7 @@ internal class BufferControl(private val cache: StreamCache) : LoadControl {
     private companion object {
         const val MIN_HEAP_BYTES = 16L shl 20
         const val MAX_HEAP_BYTES = 64L shl 20
+        const val MAX_PC_BYTES = 128L shl 20
         const val MAX_BUFFER_US = 50_000_000L
         const val CACHED_BYTES = 32 shl 20
         const val CACHED_US = 20_000_000L

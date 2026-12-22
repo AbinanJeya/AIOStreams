@@ -28,6 +28,7 @@ import {
   saveMpvConfig,
 } from '@/lib/hosts/shell/android';
 import { useUpscalerOptions } from '@/lib/hosts/shell/upscalers';
+import { PcUpscalingCard, TvUpscalingCard } from './_components/pc-upscaling';
 import type { VideoOutput } from '@/lib/hosts/shell/bridge';
 import {
   CUSTOM_LINK,
@@ -71,12 +72,14 @@ export function PlayerSection() {
   const [engine] = useSetting(settings.player.engine);
   return (
     <>
+      <PcUpscalingCard />
       {!host.play && <PlayerCard />}
       {!host.play && <StartingCard />}
       {!host.play && <StreamingCard />}
       {options.includes('background-play') && <LeavingCard />}
       <ControlsCard />
       <VideoCard />
+      <TvUpscalingCard />
       {options.includes('mpv-folder') && (
         <SettingsCard name="mpv" title="mpv">
           <SettingsRow

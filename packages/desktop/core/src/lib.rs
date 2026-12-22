@@ -12,6 +12,7 @@ pub mod player;
 pub mod render;
 pub mod sound;
 pub mod thumbnails;
+pub mod tv_upscaling;
 pub mod upscale;
 pub mod upscalers;
 pub mod youtube;

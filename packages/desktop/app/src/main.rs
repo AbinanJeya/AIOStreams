@@ -6,6 +6,7 @@ mod media;
 mod placement;
 mod platform;
 mod shell;
+mod tv_upscaling;
 mod updates;
 
 use std::cell::RefCell;
@@ -217,6 +218,7 @@ pub fn allowed_navigation(url: &str, app_origin: &str) -> bool {
 
 /// Where the app keeps its files, and the day's log.
 pub struct Paths {
+    data: PathBuf,
     mpv: PathBuf,
     logs: PathBuf,
     log_file: PathBuf,
@@ -328,6 +330,9 @@ fn main() {
         Some(root) => (root.join("data"), root.join("data")),
         None => (app_dir(dirs::config_dir()), app_dir(dirs::data_local_dir())),
     };
+    if tv_upscaling::ran(&config_dir, &data_dir) {
+        return;
+    }
     let download_folder = match (&portable, dirs::video_dir()) {
         (None, Some(videos)) => videos.join("AIOStreams"),
         _ => data_dir.join("downloads"),
@@ -364,7 +369,9 @@ fn main() {
         origin(&start_url).unwrap_or_else(|| platform::fatal("--web: not a valid address"));
     let subtitles = data_dir.join("subtitles");
     let _ = std::fs::remove_dir_all(&subtitles);
+    tv_upscaling::start(&tv_upscaling::store(&data_dir));
     let paths = Rc::new(Paths {
+        data: data_dir.clone(),
         mpv: mpv_config_dir(&config_dir),
         logs,
         log_file,
@@ -610,6 +617,9 @@ pub fn handle(
     };
     let player = player.borrow();
     match message {
+        Inbound::TvUpscaling { enabled, forget } => {
+            tv_upscaling::answer(paths.data.clone(), enabled, forget, emit)
+        }
         Inbound::PlayerLoad {
             load,
             external: to_external,
@@ -738,6 +748,7 @@ pub fn handle(
             }
         }
         Inbound::PlayerSettings(settings) => {
+            tv_upscaling::store(&paths.data).choose(settings.anime_upscaler.as_deref());
             if let Some(p) = player.as_ref() {
                 p.settings(&settings);
             }
@@ -861,6 +872,7 @@ pub fn handle(
         },
         Inbound::UpdateApply => {
             if let Some(updater) = updater {
+                tv_upscaling::store(&paths.data).hold();
                 updater.send(Command::Apply);
             }
         }

@@ -116,6 +116,7 @@ class MainActivity : ComponentActivity() {
     }
     private val voice = Voice(this) { page.send(it) }
     private lateinit var frameRates: FrameRateMatch
+    private val pc by lazy { if (onTv()) PcUpscaling(this, ::deviceName) { message -> runOnUiThread { page.send(message) } } else null }
     private val phone = PhoneSetup(this) { message -> runOnUiThread { page.send(message) } }
     /** False when onCreate only showed the outdated WebView message. */
     private val started get() = ::page.isInitialized
@@ -137,7 +138,7 @@ class MainActivity : ComponentActivity() {
         // Even this starts the WebView's own process.
         if (!own) WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG || BuildConfig.INSPECTABLE)
 
-        playback = Playback(this) { engine ->
+        playback = Playback(this, pc?.link) { engine ->
             if (::page.isInitialized) page.send(buildJsonObject {
                 put("type", "player-engine")
                 put("name", engine)
@@ -270,7 +271,7 @@ class MainActivity : ComponentActivity() {
         // Loaded, so its storage can be read; it stays under the splash until it moves.
         if (renderer.moveDue) return chooseRenderer(true)
         if (player.handle(type, message) || downloads.handle(type, message) || updater.handle(type, message)) return
-        if (toEngine(type, message) || phone.handle(type, message)) return
+        if (toEngine(type, message) || phone.handle(type, message) || pc?.handle(type, message) == true) return
         when (type) {
             "app-info" -> page.send(buildJsonObject {
                 put("type", "app-info")
@@ -328,6 +329,7 @@ class MainActivity : ComponentActivity() {
                 message["tunneling"]?.jsonPrimitive?.booleanOrNull?.let { playback.tunneling = it }
                 message["dolbyVision"]?.jsonPrimitive?.booleanOrNull?.let { playback.dolbyVision = it }
                 message["upscaling"]?.jsonPrimitive?.booleanOrNull?.let { playback.upscaling = it }
+                message["anime"]?.jsonPrimitive?.booleanOrNull?.let { on -> runOnUiThread { playback.anime = on } }
                 playback.sound = Sound(
                     dialogueBoost = message["dialogueBoost"]?.jsonPrimitive?.intOrNull ?: 0,
                     nightMode = message["nightMode"]?.jsonPrimitive?.booleanOrNull == true,

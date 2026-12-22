@@ -28,6 +28,26 @@ key DPAD_DOWN DPAD_RIGHT; sleep 2; shot 6-episodes-on
 link "aiostreams://open?url=http%3A%2F%2F10.0.2.2%3A8080%2F1080.mp4&name=Test"
 sleep 15; shot 7-video
 key DPAD_UP; shot 8-controls
+# Pairs with a computer that upscales anime, whose picture has its colours inverted. A field opens and
+# closes its keyboard with the remote's middle button.
+type() { key DPAD_CENTER; adb shell input text "$1"; sleep 1; key ENTER; }
+key BACK BACK; sleep 3
+adb shell am force-stop "$app"
+adb shell monkey -p "$app" -c android.intent.category.LEANBACK_LAUNCHER 1
+sleep 15
+key DPAD_LEFT DPAD_LEFT DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_CENTER
+sleep 3; key DPAD_DOWN; sleep 2; key DPAD_RIGHT DPAD_DOWN; shot pc-0-settings; type 10.0.2.2
+key DPAD_DOWN; type 424242; shot pc-0-typed
+key DPAD_DOWN DPAD_CENTER; sleep 3; shot pc-0-paired
+link "aiostreams://play/00000000000000000000000000000065"
+sleep 6; shot pc-1-original
+for n in 2 3 4 5; do sleep 4; shot "pc-$n"; done
+key DPAD_CENTER; shot pc-6-paused; key DPAD_CENTER
+# Far past what is ready, where the original comes back first.
+key DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT; shot pc-7-skipped
+for n in 8 9; do sleep 7; shot "pc-$n"; done
+# Without the computer the original goes on.
+pkill -f tv-pc.py; sleep 25; shot pc-10-gone
 # Again from the start, signing in from a phone that scans the code on the screen.
 adb shell pm clear "$app"
 adb shell monkey -p "$app" -c android.intent.category.LEANBACK_LAUNCHER 1
@@ -42,10 +62,11 @@ sleep 12; shot 11-signed-in
 adb logcat -d > tv/logcat.txt
 adb shell dumpsys package "$app" | grep -E "versionName|versionCode|flags=" | tee tv/package.txt
 cp server.log tv/ 2>/dev/null
-cp videos.log tv/ 2>/dev/null
+cp videos.log pc.log tv/ 2>/dev/null
 ! grep -E "FATAL EXCEPTION|Fatal signal" tv/logcat.txt || exit 1
 # Each step has to have got as far as asking for what it shows.
 for step in "server.log AuthenticateByName" "server.log /Episodes" "server.log imdb-ratings" "videos.log 1080.mp4" \
+  "pc.log /pair" "tv/logcat.txt showing the computer's picture" "tv/logcat.txt back to the original" \
   "server.log QuickConnect/Authorize" "server.log AuthenticateWithQuickConnect"; do
   read -r file text <<<"$step"
   grep -q "$text" "$file" || { echo "::error::The app never asked for $text"; exit 1; }

@@ -161,7 +161,7 @@ internal class Subtitles(
     /** Once the engine has [chosen] the file's tracks, seeks read back for the one shown alone. */
     fun show(format: Format?, chosen: Boolean) {
         val shown = external
-        val id = format?.id?.substringAfter(':')
+        val id = format?.id?.substringAfterLast(':')
         val drawnByLibass = format != null && drawnByLibass(format)
         ass.select(shown?.key ?: id.takeIf { drawnByLibass })
         text = if (shown == null && format != null && !drawnByLibass) id?.let(texts::get) else null
