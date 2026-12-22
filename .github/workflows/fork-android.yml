@@ -61,8 +61,6 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: android-debug
-          path: |
-            packages/android/app/build/outputs/apk/debug/*arm64-v8a*.apk
-            packages/android/app/build/outputs/apk/debug/*armeabi-v7a*.apk
+          path: packages/android/app/build/outputs/apk/debug/*.apk
           retention-days: 7
           if-no-files-found: error
