@@ -15,6 +15,18 @@ const OFF: &str = "upscaler-off";
 const FLAG: &str = "user-data/aiostreams/anime";
 /// Long enough for mpv's auto profiles to act on a changed flag.
 const SETTLE: Duration = Duration::from_millis(250);
+/// Leaves frames out ahead of an AI filter while the video is sped up.
+const SKIP: &str = "@aiostreams-skip";
+/// Past every fourth frame the lag is something else.
+const MAX_SKIP: u32 = 4;
+
+/// Keeps every nth frame, so that an AI filter sees about as many a second as at normal speed.
+fn keep_every(speed: f64, extra: u32) -> u32 {
+    if speed <= 1.0 {
+        return 1;
+    }
+    (speed.round() as u32 + extra).clamp(1, MAX_SKIP.max(speed.round() as u32))
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Choice {
@@ -79,6 +91,11 @@ pub struct Upscalers {
     insisted: bool,
     applied: Option<String>,
     flag: &'static str,
+    speed: f64,
+    /// Every which frame `SKIP` keeps, 1 without it.
+    keeping: u32,
+    /// Left out on top, where this speed was still too much.
+    extra: u32,
 }
 
 pub fn presets(mpv: &Mpv) -> Vec<UpscalerProfile> {
@@ -136,6 +153,9 @@ impl Upscalers {
             insisted: false,
             applied: None,
             flag: "",
+            speed: 1.0,
+            keeping: 1,
+            extra: 0,
         }
     }
 
@@ -196,6 +216,55 @@ impl Upscalers {
         block
     }
 
+    /// Leaves out frames to match the speed. Adding or taking off `SKIP` keeps the AI filter's
+    /// model loaded, which switching the upscaler off and on again would not.
+    pub fn pace(&mut self, mpv: &Mpv) -> Result<(), String> {
+        let speed = mpv.get_property("speed", Kind::Double);
+        let speed = speed.and_then(|v| v.as_f64()).unwrap_or(1.0);
+        if speed != self.speed {
+            self.speed = speed;
+            self.extra = 0;
+        }
+        let filters = match mpv.get_property("vf", Kind::String) {
+            Some(Value::String(s)) => s,
+            _ => String::new(),
+        };
+        // A profile put on or undone meanwhile may have taken it off.
+        if !filters.contains(SKIP) {
+            self.keeping = 1;
+        }
+        let keep = if filters.contains("vapoursynth") {
+            keep_every(speed, self.extra)
+        } else {
+            1
+        };
+        if keep == self.keeping {
+            return Ok(());
+        }
+        if self.keeping > 1 {
+            mpv.command(&["vf", "remove", SKIP])?;
+            self.keeping = 1;
+        }
+        if keep > 1 {
+            let filter = format!("{SKIP}:lavfi=[framestep=step={keep}]");
+            mpv.command(&["vf", "pre", &filter])?;
+            self.keeping = keep;
+        }
+        log::info!("upscaling speed={speed} every={keep}");
+        Ok(())
+    }
+
+    /// Too slow while sped up, which says nothing about normal speed: leaves out more instead of
+    /// taking the upscaler off. False at normal speed.
+    pub fn too_slow_sped_up(&mut self, mpv: &Mpv) -> Result<bool, String> {
+        if self.speed <= 1.0 {
+            return Ok(false);
+        }
+        self.extra = (self.extra + 1).min(MAX_SKIP);
+        self.pace(mpv)?;
+        Ok(true)
+    }
+
     fn has(&self, name: &str) -> bool {
         self.presets.iter().any(|p| p.name == name)
     }
@@ -233,6 +302,11 @@ impl Upscalers {
         if preset == self.applied && flag == self.flag {
             return Ok(());
         }
+        // Else a profile could keep it as part of what it later puts back.
+        if self.keeping > 1 {
+            mpv.command(&["vf", "remove", SKIP])?;
+            self.keeping = 1;
+        }
         if let Some(old) = self.applied.take()
             && (old != OFF || self.off_in_conf)
         {
@@ -253,7 +327,7 @@ impl Upscalers {
             }
             self.applied = Some(name);
         }
-        Ok(())
+        self.pace(mpv)
     }
 }
 
@@ -416,6 +490,21 @@ mod tests {
         assert_eq!(u.wanted(), preset("upscaler-a"));
         u.forget_file();
         assert_eq!(u.wanted(), preset("upscaler-l"));
+    }
+
+    #[test]
+    fn leaves_out_frames_only_when_sped_up() {
+        let kept = |speeds: &[f64], extra| -> Vec<u32> {
+            speeds.iter().map(|s| keep_every(*s, extra)).collect()
+        };
+        assert_eq!(
+            kept(&[0.5, 1.0, 1.25, 1.5, 2.0, 3.0], 0),
+            [1, 1, 1, 2, 2, 3]
+        );
+        assert_eq!(
+            kept(&[0.5, 1.0, 1.25, 2.0, 3.0, 8.0], 2),
+            [1, 1, 3, 4, 4, 8]
+        );
     }
 
     #[test]

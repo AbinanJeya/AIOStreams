@@ -45,6 +45,8 @@ const VIDEO_PRIMARIES: u64 = 1003;
 const VIDEO_ASPECT: u64 = 1004;
 /// Observed for the graphics card's upscaling, which fills the screen the window is on.
 const DISPLAY_NAMES: u64 = 1005;
+/// Fork: observed as mpv.conf's auto rules put an upscaler on by themselves.
+const VIDEO_FILTERS: u64 = 1006;
 const READ_AHEAD_EVERY: Duration = Duration::from_secs(15);
 const READ_AHEAD_STEPS: usize = 500;
 
@@ -61,6 +63,8 @@ enum Request {
     /// mpv waits in this hook, with the file open and before it decodes.
     UpscalerFileOpened(u64),
     UpscalerSlow,
+    /// The speed or the filters changed.
+    UpscalerPace,
     /// Fork: ends the worker, as the event thread sends requests too.
     Quit,
 }
@@ -300,6 +304,7 @@ impl Player {
         let presets = upscalers::presets(&mpv);
         let has_presets = !presets.is_empty();
         if has_presets {
+            mpv.observe("vf", Kind::String, VIDEO_FILTERS)?;
             mpv.hook("on_preloaded")?;
         }
         let events = std::thread::Builder::new()
@@ -792,10 +797,19 @@ fn serve(mpv: &Mpv, emit: &Emit, inbox: &mpsc::Receiver<Request>, mut upscalers:
                 refresh(&mut upscalers);
                 mpv.hook_continue(hook);
             }
-            Request::UpscalerSlow => {
-                if upscalers.too_slow() {
-                    log::info!("no upscaling for this file: too slow");
-                    refresh(&mut upscalers);
+            Request::UpscalerSlow => match upscalers.too_slow_sped_up(mpv) {
+                Ok(true) => {}
+                Ok(false) => {
+                    if upscalers.too_slow() {
+                        log::info!("no upscaling for this file: too slow");
+                        refresh(&mut upscalers);
+                    }
+                }
+                Err(e) => log::warn!("mpv upscaler: {e}"),
+            },
+            Request::UpscalerPace => {
+                if let Err(e) = upscalers.pace(mpv) {
+                    log::warn!("mpv upscaler: {e}");
                 }
             }
             // Fork: the page sends all its settings when one changes, which would undo a preset's.
@@ -1151,7 +1165,19 @@ fn pump(
                 Event::Property {
                     id: DISPLAY_NAMES, ..
                 } => upscale.display_changed(mpv),
+                Event::Property {
+                    id: VIDEO_FILTERS, ..
+                } => {
+                    if let Some((_, requests)) = &watch {
+                        let _ = requests.send(Request::UpscalerPace);
+                    }
+                }
                 Event::Property { name, value, .. } => {
+                    if name == "speed"
+                        && let Some((_, requests)) = &watch
+                    {
+                        let _ = requests.send(Request::UpscalerPace);
+                    }
                     follow_subtitle(mpv, subtitles, &name, &value);
                     if matches!(&*name, "pause" | "paused-for-cache" | "speed")
                         && let Some((drops, _)) = &mut watch
