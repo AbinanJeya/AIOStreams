@@ -27,6 +27,7 @@ import {
   removeMpvShader,
   saveMpvConfig,
 } from '@/lib/hosts/shell/android';
+import { useUpscalerOptions } from '@/lib/hosts/shell/upscalers';
 import type { VideoOutput } from '@/lib/hosts/shell/bridge';
 import {
   CUSTOM_LINK,
@@ -412,6 +413,39 @@ function ControlsCard() {
   );
 }
 
+/* eslint-disable lingui/no-unlocalized-strings -- fork only */
+/** Fork: mpv.conf's upscaler profiles, in place of the app's own upscaling. */
+function UpscalerRows({
+  options,
+}: {
+  options: { value: string; label: string }[];
+}) {
+  const [anime, setAnime] = useSetting(settings.video.animeUpscaler);
+  const [live, setLive] = useSetting(settings.video.liveUpscaler);
+  // A profile since removed from mpv.conf plays as Automatic.
+  const known = (value: string) =>
+    options.some((o) => o.value === value) ? value : options[0].value;
+  return (
+    <>
+      <Select
+        label="Anime upscaler"
+        help="For titles marked as anime or with Japanese audio. Automatic follows the rules in mpv.conf. Applies to videos up to 1080p, and turns itself off for a video that drops frames with it. U in the player turns it off and on for what's playing."
+        options={options}
+        value={known(anime)}
+        onValueChange={setAnime}
+      />
+      <Select
+        label="Live action upscaler"
+        help="The same for everything else. The Upscaler button in the player picks another for one video."
+        options={options}
+        value={known(live)}
+        onValueChange={setLive}
+      />
+    </>
+  );
+}
+/* eslint-enable lingui/no-unlocalized-strings */
+
 function VideoCard() {
   const host = currentHost();
   const shell = !!shellHost();
@@ -427,6 +461,7 @@ function VideoCard() {
   const [superResolution, setSuperResolution] = useSetting(
     settings.video.superResolution
   );
+  const upscalers = useUpscalerOptions();
   const info = useShellInfo();
   const [hdrOutput, setHdrOutput] = useSetting(settings.video.hdrOutput);
   const [frameRate, setFrameRate] = useSetting(settings.video.frameRate);
@@ -462,7 +497,8 @@ function VideoCard() {
           onValueChange={setDolbyVision}
         />
       )}
-      {(shell ? canUpscale() : webGpu) && (
+      {upscalers && <UpscalerRows options={upscalers} />}
+      {!upscalers && (shell ? canUpscale() : webGpu) && (
         <Switch
           side="right"
           label={t`Anime upscaling`}
@@ -471,7 +507,7 @@ function VideoCard() {
           onValueChange={setUpscaling}
         />
       )}
-      {info?.superResolution && (
+      {!upscalers && info?.superResolution && (
         <Switch
           side="right"
           label={t`Super resolution`}

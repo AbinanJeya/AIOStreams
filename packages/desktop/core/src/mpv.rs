@@ -19,6 +19,7 @@ const EVENT_FILE_LOADED: c_int = 8;
 const EVENT_SEEK: c_int = 20;
 const EVENT_PLAYBACK_RESTART: c_int = 21;
 const EVENT_PROPERTY_CHANGE: c_int = 22;
+const EVENT_HOOK: c_int = 25;
 
 #[repr(C)]
 struct RawEvent {
@@ -33,6 +34,12 @@ struct RawProperty {
     name: *const c_char,
     format: c_int,
     data: *mut c_void,
+}
+
+#[repr(C)]
+struct RawHook {
+    name: *const c_char,
+    id: u64,
 }
 
 #[repr(C)]
@@ -62,6 +69,8 @@ struct Api {
     get_property: unsafe extern "C" fn(Handle, *const c_char, c_int, *mut c_void) -> c_int,
     observe_property: unsafe extern "C" fn(Handle, u64, *const c_char, c_int) -> c_int,
     request_log_messages: unsafe extern "C" fn(Handle, *const c_char) -> c_int,
+    hook_add: unsafe extern "C" fn(Handle, u64, *const c_char, c_int) -> c_int,
+    hook_continue: unsafe extern "C" fn(Handle, u64) -> c_int,
     wait_event: unsafe extern "C" fn(Handle, c_double) -> *mut RawEvent,
     wakeup: unsafe extern "C" fn(Handle),
     free: unsafe extern "C" fn(*mut c_void),
@@ -110,6 +119,8 @@ impl Api {
             get_property: sym!("mpv_get_property"),
             observe_property: sym!("mpv_observe_property"),
             request_log_messages: sym!("mpv_request_log_messages"),
+            hook_add: sym!("mpv_hook_add"),
+            hook_continue: sym!("mpv_hook_continue"),
             wait_event: sym!("mpv_wait_event"),
             wakeup: sym!("mpv_wakeup"),
             free: sym!("mpv_free"),
@@ -154,6 +165,8 @@ pub enum Event {
     },
     Seek,
     PlaybackRestart,
+    /// mpv waits in a hook until `hook_continue` gets this id.
+    Hook(u64),
     Property {
         name: String,
         id: u64,
@@ -331,6 +344,18 @@ impl Mpv {
         self.check(unsafe { (self.api.request_log_messages)(self.handle, l.as_ptr()) })
     }
 
+    /// Has mpv wait at `name`, one of its hooks, for each file.
+    pub fn hook(&self, name: &str) -> Result<(), String> {
+        let n = cstring(name)?;
+        // SAFETY: valid handle and string.
+        self.check(unsafe { (self.api.hook_add)(self.handle, 0, n.as_ptr(), 0) })
+    }
+
+    pub fn hook_continue(&self, id: u64) {
+        // SAFETY: valid handle; mpv refuses an id it isn't waiting on.
+        unsafe { (self.api.hook_continue)(self.handle, id) };
+    }
+
     /// Only one thread may wait for events. `None` means the timeout passed.
     pub fn wait_event(&self, timeout: f64, json: impl Fn(u64) -> bool) -> Option<Event> {
         // SAFETY: the event stays valid until the next wait_event on this thread.
@@ -364,6 +389,8 @@ impl Mpv {
             }
             EVENT_SEEK => Event::Seek,
             EVENT_PLAYBACK_RESTART => Event::PlaybackRestart,
+            // SAFETY: HOOK carries mpv_event_hook.
+            EVENT_HOOK => Event::Hook(unsafe { &*(ev.data as *const RawHook) }.id),
             EVENT_PROPERTY_CHANGE => {
                 // SAFETY: PROPERTY_CHANGE carries mpv_event_property.
                 let p = unsafe { &*(ev.data as *const RawProperty) };

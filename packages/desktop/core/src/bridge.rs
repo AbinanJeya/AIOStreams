@@ -127,8 +127,8 @@ pub enum Inbound {
     PlayerSettings(Settings),
     /// Fork: asks for a `player-upscalers` answer.
     PlayerUpscalers,
-    /// Fork: applies the user's `upscaler-*` mpv profile, undoing the last one; `None` undoes it
-    /// only, leaving mpv.conf's own auto profiles. Answered with `player-upscalers`.
+    /// Fork: applies one of the user's `upscaler-*` mpv profiles to what plays, `auto` for
+    /// mpv.conf's own rules, or `None` for the settings' choice. Answered with `player-upscalers`.
     PlayerUpscaler {
         profile: Option<String>,
     },
@@ -487,6 +487,10 @@ pub enum Outbound {
     PlayerUpscalers {
         profiles: Vec<UpscalerProfile>,
         active: Option<String>,
+        /// What the player picked for this file, over the settings.
+        picked: Option<String>,
+        /// The upscaler came off, as this file dropped frames with it.
+        slow: bool,
     },
     Diagnostics {
         text: String,

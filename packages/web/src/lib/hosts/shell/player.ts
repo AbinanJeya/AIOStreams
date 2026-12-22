@@ -564,6 +564,8 @@ export function playerSettings() {
     cacheMb: Number(settings.player.cacheSize.read()) || 0,
     upscaling: upscalingOn(),
     anime: playingAnime(),
+    animeUpscaler: video.animeUpscaler.read(),
+    liveUpscaler: video.liveUpscaler.read(),
     frameRate: video.frameRate.read(),
     tunneling: video.tunneling.read(),
     gpuSubtitles: video.gpuSubtitles.read(),

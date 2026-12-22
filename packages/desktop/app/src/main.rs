@@ -728,7 +728,7 @@ pub fn handle(
             }
         }
         Inbound::PlayerUpscaler { profile } => {
-            if let Some(Err(e)) = player.as_ref().map(|p| p.upscaler(profile)) {
+            if let Some(Err(e)) = player.as_ref().map(|p| p.upscaler(profile.as_deref())) {
                 fail(format!("player-upscaler: {e}"));
             }
         }

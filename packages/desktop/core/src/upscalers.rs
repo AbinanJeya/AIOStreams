@@ -1,0 +1,447 @@
+//! Fork: picks between mpv.conf's `[upscaler-*]` profiles, the presets, and its own auto rules.
+
+use std::time::{Duration, Instant};
+
+use serde_json::Value;
+
+use crate::bridge::UpscalerProfile;
+use crate::mpv::{Kind, Mpv};
+
+const PREFIX: &str = "upscaler-";
+/// The preset that upscales nothing, listed whether or not mpv.conf has it.
+const OFF: &str = "upscaler-off";
+/// What mpv.conf's auto rules read: `yes` or `no` for anime, and anything else keeps them all
+/// off, as `preset` does while a preset applies and `switching` between the two.
+const FLAG: &str = "user-data/aiostreams/anime";
+/// Long enough for mpv's auto profiles to act on a changed flag.
+const SETTLE: Duration = Duration::from_millis(250);
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Choice {
+    /// mpv.conf's auto rules.
+    Auto,
+    Preset(String),
+}
+
+impl Choice {
+    pub fn parse(value: &str) -> Result<Self, String> {
+        if value == "auto" {
+            return Ok(Choice::Auto);
+        }
+        if value.starts_with(PREFIX) && !value.chars().any(char::is_whitespace) {
+            return Ok(Choice::Preset(value.into()));
+        }
+        Err(format!("{value} is not an upscaler"))
+    }
+}
+
+/// The page's settings, and whether it says anime plays.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Defaults {
+    pub playing_anime: bool,
+    pub anime: Choice,
+    pub live: Choice,
+}
+
+/// What the playing file's tracks say.
+#[derive(Default)]
+struct File {
+    japanese: bool,
+    /// Above 1080p, where a default preset would only cost time.
+    large: bool,
+}
+
+impl File {
+    fn read(tracks: &Value) -> Self {
+        let mut file = File::default();
+        for track in tracks.as_array().into_iter().flatten() {
+            let size = |name: &str| track[name].as_u64().unwrap_or(0);
+            if track["type"] == "audio" {
+                file.japanese |= matches!(track["lang"].as_str(), Some("jpn" | "ja"));
+            } else if track["type"] == "video" && track["albumart"] != true {
+                file.large |= size("demux-w") > 1920 || size("demux-h") > 1080;
+            }
+        }
+        file
+    }
+}
+
+pub struct Upscalers {
+    presets: Vec<UpscalerProfile>,
+    off_in_conf: bool,
+    defaults: Defaults,
+    file: File,
+    /// Picked in the player for what plays, over the settings.
+    picked: Option<Choice>,
+    /// Too slow for this file.
+    blocked: bool,
+    /// Picked again after being too slow, so left alone.
+    insisted: bool,
+    applied: Option<String>,
+    flag: &'static str,
+}
+
+pub fn presets(mpv: &Mpv) -> Vec<UpscalerProfile> {
+    let list = json(mpv, "profile-list");
+    let mut presets: Vec<_> = list
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|profile| {
+            let name = profile["name"].as_str()?;
+            let rest = name.strip_prefix(PREFIX)?;
+            let label = profile["profile-desc"]
+                .as_str()
+                .filter(|d| !d.is_empty())
+                .map_or_else(|| rest.replace('-', " "), String::from);
+            Some(UpscalerProfile {
+                name: name.into(),
+                label,
+            })
+        })
+        .collect();
+    // mpv lists the newest profile first; the menu follows mpv.conf's order.
+    presets.reverse();
+    presets
+}
+
+fn json(mpv: &Mpv, name: &str) -> Value {
+    match mpv.get_property(name, Kind::Json) {
+        Some(Value::String(s)) => serde_json::from_str(&s).unwrap_or(Value::Null),
+        Some(v) => v,
+        None => Value::Null,
+    }
+}
+
+impl Upscalers {
+    pub fn new(mut presets: Vec<UpscalerProfile>) -> Self {
+        let off_in_conf = presets.iter().any(|p| p.name == OFF);
+        if !presets.is_empty() && !off_in_conf {
+            presets.push(UpscalerProfile {
+                name: OFF.into(),
+                label: "Off".into(),
+            });
+        }
+        Self {
+            presets,
+            off_in_conf,
+            defaults: Defaults {
+                playing_anime: false,
+                anime: Choice::Auto,
+                live: Choice::Auto,
+            },
+            file: File::default(),
+            picked: None,
+            blocked: false,
+            insisted: false,
+            applied: None,
+            flag: "",
+        }
+    }
+
+    pub fn report(&self) -> crate::bridge::Outbound {
+        crate::bridge::Outbound::PlayerUpscalers {
+            profiles: self.presets.clone(),
+            active: self.applied.clone(),
+            picked: self.picked.as_ref().map(|choice| match choice {
+                Choice::Auto => "auto".into(),
+                Choice::Preset(name) => name.clone(),
+            }),
+            slow: self.blocked,
+        }
+    }
+
+    /// Whether anything changed; `refresh` applies it.
+    pub fn set_defaults(&mut self, defaults: Defaults) -> bool {
+        let changed = self.defaults != defaults || self.flag.is_empty();
+        if self.defaults.playing_anime != defaults.playing_anime {
+            log::info!("set anime={}", defaults.playing_anime);
+        }
+        self.defaults = defaults;
+        changed
+    }
+
+    /// `None` goes back to the settings' choice.
+    pub fn pick(&mut self, choice: Option<Choice>) -> Result<(), String> {
+        if let Some(Choice::Preset(name)) = &choice
+            && !self.has(name)
+        {
+            return Err(format!("mpv.conf has no profile {name}"));
+        }
+        self.insisted |= self.blocked;
+        self.blocked = false;
+        self.picked = choice;
+        Ok(())
+    }
+
+    /// Before another file, which a pick does not carry over to.
+    pub fn forget_file(&mut self) {
+        self.file = File::default();
+        self.picked = None;
+        self.blocked = false;
+        self.insisted = false;
+    }
+
+    /// Also for the next of a queue, which keeps what was picked.
+    pub fn file_opened(&mut self, mpv: &Mpv) {
+        self.file = File::read(&json(mpv, "track-list"));
+        self.blocked = false;
+        self.insisted = false;
+    }
+
+    /// Whether this takes the upscaler off.
+    pub fn too_slow(&mut self) -> bool {
+        let block = !self.insisted && !self.blocked && self.wanted() != Choice::Preset(OFF.into());
+        self.blocked |= block;
+        block
+    }
+
+    fn has(&self, name: &str) -> bool {
+        self.presets.iter().any(|p| p.name == name)
+    }
+
+    fn wanted(&self) -> Choice {
+        if self.presets.is_empty() {
+            return Choice::Auto;
+        }
+        if self.blocked {
+            return Choice::Preset(OFF.into());
+        }
+        if let Some(picked) = &self.picked {
+            return picked.clone();
+        }
+        let default = if self.defaults.playing_anime || self.file.japanese {
+            &self.defaults.anime
+        } else {
+            &self.defaults.live
+        };
+        match default {
+            Choice::Preset(name) if !self.has(name) => Choice::Auto,
+            Choice::Preset(name) if self.file.large && name != OFF => Choice::Auto,
+            choice => choice.clone(),
+        }
+    }
+
+    /// Applies what is wanted now. mpv may apply one auto profile before it undoes another, which
+    /// would drop the new one's filters, so the auto rules are all off while anything changes.
+    pub fn refresh(&mut self, mpv: &Mpv) -> Result<(), String> {
+        let (preset, flag) = match self.wanted() {
+            Choice::Preset(name) => (Some(name), "preset"),
+            Choice::Auto if self.defaults.playing_anime => (None, "yes"),
+            Choice::Auto => (None, "no"),
+        };
+        if preset == self.applied && flag == self.flag {
+            return Ok(());
+        }
+        if let Some(old) = self.applied.take()
+            && (old != OFF || self.off_in_conf)
+        {
+            mpv.command(&["apply-profile", &old, "restore"])?;
+        }
+        if matches!(self.flag, "yes" | "no") {
+            mpv.set_property(FLAG, "switching")?;
+            if mpv.get_property("idle-active", Kind::Flag) != Some(Value::Bool(true)) {
+                std::thread::sleep(SETTLE);
+            }
+        }
+        mpv.set_property(FLAG, flag)?;
+        self.flag = flag;
+        log::info!("upscaler profile={}", preset.as_deref().unwrap_or("auto"));
+        if let Some(name) = preset {
+            if name != OFF || self.off_in_conf {
+                mpv.command(&["apply-profile", &name])?;
+            }
+            self.applied = Some(name);
+        }
+        Ok(())
+    }
+}
+
+const CHECK_EVERY: Duration = Duration::from_secs(5);
+/// Of the frames that should have shown.
+const MISSING_PERCENT: f64 = 20.0;
+/// Fewer frames than this in a check is a model loading, which says nothing about its speed.
+const MIN_FRAMES: f64 = 5.0;
+/// Checks in a row: loading a model holds frames up for one.
+const SLOW_CHECKS: u8 = 2;
+
+struct Reading {
+    at: Instant,
+    drops: f64,
+    time: f64,
+}
+
+/// Notices when an upscaler of the user's can't keep up: mpv then shows every frame late more often
+/// than it drops them, so the video falls behind the clock.
+#[derive(Default)]
+pub struct DropWatch {
+    last: Option<Reading>,
+    /// The filters and shaders last seen; a change starts over.
+    seen: String,
+    slow: u8,
+}
+
+impl DropWatch {
+    /// A seek, a pause or a wait for the network, across which nothing can be told.
+    pub fn disturbed(&mut self) {
+        self.last = None;
+    }
+
+    /// `ours` is a filter of the app's own, which is no upscaler.
+    pub fn too_slow(&mut self, mpv: &Mpv, ours: &str) -> bool {
+        let now = Instant::now();
+        if (self.last.as_ref()).is_some_and(|last| now < last.at + CHECK_EVERY) {
+            return false;
+        }
+        let number = |name| mpv.get_property(name, Kind::Double)?.as_f64();
+        let on = |name| mpv.get_property(name, Kind::Flag) == Some(Value::Bool(true));
+        let (Some(drops), Some(time)) = (number("frame-drop-count"), number("time-pos")) else {
+            // Nothing plays, so there is nothing to look at for a while either.
+            self.last = Some(Reading {
+                at: now,
+                drops: 0.0,
+                time: f64::MAX,
+            });
+            return false;
+        };
+        let text = |name| match mpv.get_property(name, Kind::String) {
+            Some(Value::String(s)) => s,
+            _ => String::new(),
+        };
+        let filters = text("vf");
+        let shaders = if text(FLAG) == "preset" {
+            text("glsl-shaders")
+        } else {
+            String::new()
+        };
+        let ours_only = filters.starts_with(ours) && !filters.contains(',');
+        let upscaling = !shaders.is_empty() || !(filters.is_empty() || ours_only);
+        let waiting = on("pause") || on("paused-for-cache") || on("seeking");
+        if !upscaling || waiting {
+            self.last = Some(Reading {
+                at: now,
+                drops,
+                time,
+            });
+            self.seen.clear();
+            return false;
+        }
+        let fps = number("container-fps").unwrap_or(24.0);
+        let speed = number("speed").unwrap_or(1.0);
+        let reading = Reading {
+            at: now,
+            drops,
+            time,
+        };
+        self.check(format!("{filters}\n{shaders}"), reading, fps, speed)
+    }
+
+    fn check(&mut self, seen: String, now: Reading, fps: f64, speed: f64) -> bool {
+        let (at, drops, time) = (now.at, now.drops, now.time);
+        let last = self.last.replace(now);
+        if self.seen != seen {
+            self.seen = seen;
+            self.slow = 0;
+            return false;
+        }
+        let Some(last) = last else {
+            return false;
+        };
+        let played = (time - last.time) * fps;
+        if played < MIN_FRAMES {
+            return false;
+        }
+        let expected = (at - last.at).as_secs_f64() * speed * fps;
+        let missing = (expected - played).max(0.0) + (drops - last.drops).max(0.0);
+        if missing * 100.0 < expected * MISSING_PERCENT {
+            self.slow = 0;
+            return false;
+        }
+        self.slow += 1;
+        log::info!("upscaling slow: {missing:.0} of {expected:.0} frames late or dropped");
+        if self.slow < SLOW_CHECKS {
+            return false;
+        }
+        self.slow = 0;
+        true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn preset(name: &str) -> Choice {
+        Choice::Preset(name.into())
+    }
+
+    fn upscalers() -> Upscalers {
+        let profile = |name: &str| UpscalerProfile {
+            name: name.into(),
+            label: name.into(),
+        };
+        let mut u = Upscalers::new(vec![profile("upscaler-a"), profile("upscaler-l")]);
+        u.defaults.anime = preset("upscaler-a");
+        u.defaults.live = preset("upscaler-l");
+        u
+    }
+
+    #[test]
+    fn defaults_follow_what_plays() {
+        let mut u = upscalers();
+        assert_eq!(u.wanted(), preset("upscaler-l"));
+        u.file = File::read(&json!([{"type": "audio", "lang": "jpn"}]));
+        assert_eq!(u.wanted(), preset("upscaler-a"));
+        u.file = File::default();
+        u.defaults.playing_anime = true;
+        assert_eq!(u.wanted(), preset("upscaler-a"));
+        u.file = File::read(&json!([{"type": "video", "demux-w": 3840, "demux-h": 2160}]));
+        assert_eq!(u.wanted(), Choice::Auto);
+        u.defaults.anime = preset("upscaler-gone");
+        u.file = File::default();
+        assert_eq!(u.wanted(), Choice::Auto);
+    }
+
+    #[test]
+    fn a_pick_beats_the_settings_until_too_slow() {
+        let mut u = upscalers();
+        u.pick(Some(Choice::Auto)).unwrap();
+        assert_eq!(u.wanted(), Choice::Auto);
+        assert!(u.pick(Some(preset("upscaler-gone"))).is_err());
+        assert!(u.too_slow());
+        assert_eq!(u.wanted(), preset(OFF));
+        u.pick(Some(preset("upscaler-a"))).unwrap();
+        assert!(!u.too_slow());
+        assert_eq!(u.wanted(), preset("upscaler-a"));
+        u.forget_file();
+        assert_eq!(u.wanted(), preset("upscaler-l"));
+    }
+
+    #[test]
+    fn no_presets_leaves_mpv_conf_alone() {
+        let mut u = Upscalers::new(Vec::new());
+        u.defaults.live = preset("upscaler-a");
+        assert_eq!(u.wanted(), Choice::Auto);
+    }
+
+    #[test]
+    fn slow_only_when_it_lasts() {
+        let start = Instant::now();
+        let mut w = DropWatch::default();
+        let mut at = |vf: &str, clock: u64, drops, time| {
+            let at = start + Duration::from_secs(clock);
+            w.check(vf.into(), Reading { at, drops, time }, 24.0, 1.0)
+        };
+        // Dropped frames, with a good check in between.
+        assert!(!at("a", 5, 0.0, 5.0));
+        assert!(!at("a", 10, 60.0, 10.0));
+        assert!(!at("a", 15, 61.0, 15.0));
+        assert!(!at("a", 20, 100.0, 20.0));
+        // Another upscaler starts over, falls behind the clock, then loads for a while.
+        assert!(!at("b", 25, 100.0, 22.0));
+        assert!(!at("b", 30, 100.0, 24.0));
+        assert!(!at("b", 60, 100.0, 24.0));
+        assert!(at("b", 65, 100.0, 26.0));
+    }
+}

@@ -110,6 +110,8 @@ export type ShellMessage =
       type: 'player-upscalers';
       profiles: { name: string; label: string }[];
       active: string | null;
+      picked: string | null;
+      slow: boolean;
     }
   | { type: 'fullscreen'; value: boolean }
   | { type: 'pip'; value: boolean }

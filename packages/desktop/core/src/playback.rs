@@ -199,6 +199,9 @@ pub struct Settings {
     /// Fork: what plays is anime, which mpv.conf's profiles read as `user-data/aiostreams/anime`.
     #[serde(default)]
     pub anime: bool,
+    /// Fork: `auto` or a preset's name, for anime and for everything else.
+    pub anime_upscaler: Option<String>,
+    pub live_upscaler: Option<String>,
     /// The graphics card's own upscaling, where the app has it.
     #[serde(default)]
     pub super_resolution: bool,

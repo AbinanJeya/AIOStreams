@@ -826,6 +826,12 @@ export const settings = {
       'aiostreams-web-video-super-resolution',
       false
     ),
+    /** Fork: `auto` or one of mpv.conf's upscaler profiles, for anime and for everything else. */
+    animeUpscaler: device<string>(
+      'aiostreams-web-video-anime-upscaler',
+      'auto'
+    ),
+    liveUpscaler: device<string>('aiostreams-web-video-live-upscaler', 'auto'),
     hdrOutput: device<boolean>('aiostreams-web-video-hdr-output', false),
   },
   audio: {

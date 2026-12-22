@@ -18,6 +18,7 @@ use crate::playback::{
 use crate::sound::{self, Filters, Sound};
 use crate::thumbnails::Previews;
 use crate::upscale::{DisplayProbe, Upscale};
+use crate::upscalers::{self, Choice, Defaults, DropWatch, Upscalers};
 
 pub type Emit = Arc<dyn Fn(Outbound) + Send + Sync>;
 
@@ -52,69 +53,21 @@ enum Request {
     SetProp(String, String),
     Sync,
     AudioDevices,
-    /// Fork: the upscaler menu's requests.
+    /// Fork: the upscaler menu's requests, and what decides between the presets.
     Upscalers,
-    Upscaler(Option<String>),
-    /// What plays is anime, or not.
-    Anime(bool),
-    /// Undoes the applied upscaler before another file replaces this one.
-    UpscalerReset,
+    Upscaler(Option<Choice>),
+    UpscalerDefaults(Defaults),
+    UpscalerForget,
+    /// mpv waits in this hook, with the file open and before it decodes.
+    UpscalerFileOpened(u64),
+    UpscalerSlow,
+    /// Fork: ends the worker, as the event thread sends requests too.
+    Quit,
 }
 
-/// Fork: mpv.conf profiles the upscaler menu lists are named with this prefix.
-const UPSCALER_PREFIX: &str = "upscaler-";
-/// Fork: `yes`, `no`, or `switching` for a moment between them.
-const ANIME_FLAG: &str = "user-data/aiostreams/anime";
-/// Long enough for mpv's auto profiles to act on a changed flag.
-const PROFILES_SETTLE: Duration = Duration::from_millis(250);
-
-/// Tells mpv.conf's auto profiles whether anime plays. mpv may apply the new profile before it
-/// undoes the old one, which would drop the new filters too, so while a file plays both are off
-/// in between, and a picked upscaler comes off first and goes back on last.
-fn switch_anime(mpv: &Mpv, anime: bool, picked: Option<&str>) -> Result<(), String> {
-    let playing = mpv.get_property("idle-active", Kind::Flag) == Some(Value::Bool(false));
-    if playing {
-        if let Some(name) = picked {
-            mpv.command(&["apply-profile", name, "restore"])?;
-        }
-        mpv.set_property(ANIME_FLAG, "switching")?;
-        std::thread::sleep(PROFILES_SETTLE);
-    }
-    mpv.set_property(ANIME_FLAG, if anime { "yes" } else { "no" })?;
-    if playing && let Some(name) = picked {
-        std::thread::sleep(PROFILES_SETTLE);
-        mpv.command(&["apply-profile", name])?;
-    }
-    Ok(())
-}
-
-fn upscaler_profiles(mpv: &Mpv) -> Vec<crate::bridge::UpscalerProfile> {
-    let list = match mpv.get_property("profile-list", Kind::Json) {
-        Some(Value::String(s)) => serde_json::from_str::<Value>(&s).unwrap_or(Value::Null),
-        Some(v) => v,
-        None => Value::Null,
-    };
-    list.as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|profile| {
-            let name = profile["name"].as_str()?;
-            let rest = name.strip_prefix(UPSCALER_PREFIX)?;
-            let label = profile["profile-desc"]
-                .as_str()
-                .filter(|d| !d.is_empty())
-                .map_or_else(|| rest.replace('-', " "), String::from);
-            Some(crate::bridge::UpscalerProfile {
-                name: name.into(),
-                label,
-            })
-        })
-        .collect::<Vec<_>>()
-        // mpv lists the newest profile first; the menu follows mpv.conf's order.
-        .into_iter()
-        .rev()
-        .collect()
-}
+/// Fork: leaving the player says it is no longer anime just before it stops, which should not
+/// load another upscaler.
+const DEFAULTS_DELAY: Duration = Duration::from_millis(200);
 
 /// The subtitle size, which a picture subtitle keeps at its own.
 #[derive(Default)]
@@ -287,6 +240,8 @@ pub struct Player {
     styled: Mutex<HashMap<&'static str, String>>,
     /// None when the user's mpv.conf sizes the cache.
     auto_cache: Option<u64>,
+    /// Fork: mpv.conf has presets, which stand in for the app's own upscaling.
+    presets: bool,
     /// What mpv plays for each YouTube address handed to the page.
     youtube: Arc<Mutex<HashMap<String, String>>>,
     emit: Emit,
@@ -341,6 +296,12 @@ impl Player {
         let own_font = text(&mpv, "sub-font").unwrap_or_default();
         let subtitles = Arc::new(Mutex::new(SubtitleScale::default()));
         let reference = Arc::new(Mutex::new(Reference::default()));
+        let (requests, inbox) = mpsc::channel();
+        let presets = upscalers::presets(&mpv);
+        let has_presets = !presets.is_empty();
+        if has_presets {
+            mpv.hook("on_preloaded")?;
+        }
         let events = std::thread::Builder::new()
             .name("mpv-events".into())
             .spawn({
@@ -348,15 +309,19 @@ impl Player {
                 let wanted = wanted.clone();
                 let (subtitles, reference) = (subtitles.clone(), reference.clone());
                 let upscale = Upscale::new(upscaling_hook, display);
-                move || pump(&mpv, &emit, &quit, &wanted, &subtitles, &reference, upscale)
+                let watch = has_presets.then(|| (DropWatch::default(), requests.clone()));
+                move || {
+                    pump(
+                        &mpv, &emit, &quit, &wanted, &subtitles, &reference, upscale, watch,
+                    )
+                }
             })
             .map_err(|e| e.to_string())?;
-        let (requests, inbox) = mpsc::channel();
         let worker = std::thread::Builder::new()
             .name("mpv-requests".into())
             .spawn({
                 let (mpv, emit) = (mpv.clone(), emit.clone());
-                move || serve(&mpv, &emit, &inbox)
+                move || serve(&mpv, &emit, &inbox, Upscalers::new(presets))
             })
             .map_err(|e| e.to_string())?;
         Ok(Self {
@@ -376,6 +341,7 @@ impl Player {
             own_font,
             styled: Mutex::default(),
             auto_cache,
+            presets: has_presets,
             youtube: Arc::default(),
             emit,
         })
@@ -474,7 +440,7 @@ impl Player {
             reference.index_asked = false;
         }
         if !load.append {
-            self.send(Request::UpscalerReset);
+            self.send(Request::UpscalerForget);
         }
         for command in file.commands() {
             self.send(Request::Command(command));
@@ -659,9 +625,17 @@ impl Player {
             }
         }
         self.set_dolby_vision(settings.dolby_vision);
-        self.set_upscaling(settings.upscaling);
-        self.send(Request::Anime(settings.anime));
-        self.set_super_resolution(settings.super_resolution);
+        self.set_upscaling(settings.upscaling && !self.presets);
+        self.set_super_resolution(settings.super_resolution && !self.presets);
+        let choice = |value: &Option<String>| {
+            let value = value.as_deref().unwrap_or("auto");
+            Choice::parse(value).unwrap_or(Choice::Auto)
+        };
+        self.send(Request::UpscalerDefaults(Defaults {
+            playing_anime: settings.anime,
+            anime: choice(&settings.anime_upscaler),
+            live: choice(&settings.live_upscaler),
+        }));
         self.set_sound(settings.sound);
     }
 
@@ -717,19 +691,16 @@ impl Player {
         self.send(Request::Upscalers);
     }
 
-    pub fn upscaler(&self, profile: Option<String>) -> Result<(), String> {
-        if let Some(name) = &profile
-            && (!name.starts_with(UPSCALER_PREFIX) || name.chars().any(char::is_whitespace))
-        {
-            return Err(format!("{name} is not an upscaler profile"));
-        }
-        self.send(Request::Upscaler(profile));
+    /// `auto`, a preset's name, or `None` for the settings' choice.
+    pub fn upscaler(&self, profile: Option<&str>) -> Result<(), String> {
+        let choice = profile.map(Choice::parse).transpose()?;
+        self.send(Request::Upscaler(choice));
         Ok(())
     }
 
     pub fn stop(&self) {
-        self.send(Request::UpscalerReset);
         self.send(Request::Command(vec!["stop".into()]));
+        self.send(Request::UpscalerForget);
         self.previews.clear();
     }
 
@@ -753,7 +724,8 @@ impl Player {
 
 impl Drop for Player {
     fn drop(&mut self) {
-        // Dropping the sender ends the worker after what was sent.
+        // Ends the worker after what was sent.
+        self.send(Request::Quit);
         self.requests.take();
         if let Some(worker) = self.worker.take() {
             let _ = worker.join();
@@ -766,61 +738,68 @@ impl Drop for Player {
     }
 }
 
-fn serve(mpv: &Mpv, emit: &Emit, inbox: &mpsc::Receiver<Request>) {
+fn serve(mpv: &Mpv, emit: &Emit, inbox: &mpsc::Receiver<Request>, mut upscalers: Upscalers) {
     let fail = |message: String| {
         log::warn!("{message}");
         emit(Outbound::Error { message });
     };
-    let mut upscaler: Option<String> = None;
-    let mut anime: Option<bool> = None;
-    let report_upscalers = |active: &Option<String>| {
-        emit(Outbound::PlayerUpscalers {
-            profiles: upscaler_profiles(mpv),
-            active: active.clone(),
-        });
+    let refresh = |upscalers: &mut Upscalers| {
+        if let Err(e) = upscalers.refresh(mpv) {
+            fail(format!("mpv upscaler: {e}"));
+        }
+        emit(upscalers.report());
     };
-    for request in inbox {
+    let mut refresh_at: Option<Instant> = None;
+    let mut hwdec: Option<String> = None;
+    loop {
+        let request = match refresh_at {
+            None => inbox.recv().ok(),
+            Some(at) => match inbox.recv_timeout(at.saturating_duration_since(Instant::now())) {
+                Ok(request) => Some(request),
+                Err(mpsc::RecvTimeoutError::Timeout) => {
+                    refresh_at = None;
+                    refresh(&mut upscalers);
+                    continue;
+                }
+                Err(mpsc::RecvTimeoutError::Disconnected) => None,
+            },
+        };
+        let Some(request) = request else { return };
         match request {
-            Request::Upscalers => report_upscalers(&upscaler),
-            Request::Upscaler(profile) => {
-                if let Some(old) = upscaler.take()
-                    && let Err(e) = mpv.command(&["apply-profile", &old, "restore"])
-                {
-                    fail(format!("mpv undo upscaler {old}: {e}"));
-                }
-                if let Some(name) = profile {
-                    if upscaler_profiles(mpv).iter().any(|p| p.name == name) {
-                        match mpv.command(&["apply-profile", &name]) {
-                            Ok(()) => {
-                                log::info!("upscaler profile={name}");
-                                upscaler = Some(name);
-                            }
-                            Err(e) => fail(format!("mpv upscaler {name}: {e}")),
-                        }
+            Request::Quit => return,
+            Request::Upscalers => emit(upscalers.report()),
+            Request::Upscaler(choice) => match upscalers.pick(choice) {
+                Ok(()) => refresh(&mut upscalers),
+                Err(e) => fail(format!("mpv upscaler: {e}")),
+            },
+            Request::UpscalerDefaults(defaults) => {
+                if upscalers.set_defaults(defaults) {
+                    if mpv.get_property("idle-active", Kind::Flag) == Some(Value::Bool(true)) {
+                        refresh(&mut upscalers);
                     } else {
-                        fail(format!("mpv.conf has no profile {name}"));
-                    }
-                } else {
-                    log::info!("upscaler profile=auto");
-                }
-                report_upscalers(&upscaler);
-            }
-            Request::Anime(on) => {
-                if anime.replace(on) != Some(on) {
-                    log::info!("set anime={on}");
-                    if let Err(e) = switch_anime(mpv, on, upscaler.as_deref()) {
-                        fail(format!("mpv anime profiles: {e}"));
+                        refresh_at = Some(Instant::now() + DEFAULTS_DELAY);
                     }
                 }
             }
-            Request::UpscalerReset => {
-                if let Some(old) = upscaler.take() {
-                    if let Err(e) = mpv.command(&["apply-profile", &old, "restore"]) {
-                        fail(format!("mpv undo upscaler {old}: {e}"));
-                    }
-                    report_upscalers(&upscaler);
+            Request::UpscalerForget => {
+                refresh_at = None;
+                upscalers.forget_file();
+                refresh(&mut upscalers);
+            }
+            Request::UpscalerFileOpened(hook) => {
+                refresh_at = None;
+                upscalers.file_opened(mpv);
+                refresh(&mut upscalers);
+                mpv.hook_continue(hook);
+            }
+            Request::UpscalerSlow => {
+                if upscalers.too_slow() {
+                    log::info!("no upscaling for this file: too slow");
+                    refresh(&mut upscalers);
                 }
             }
+            // Fork: the page sends all its settings when one changes, which would undo a preset's.
+            Request::SetProp(name, value) if name == "hwdec" && hwdec.as_ref() == Some(&value) => {}
             Request::Command(args) => {
                 let refs: Vec<&str> = args.iter().map(String::as_str).collect();
                 if let Err(e) = mpv.command(&refs) {
@@ -828,6 +807,9 @@ fn serve(mpv: &Mpv, emit: &Emit, inbox: &mpsc::Receiver<Request>) {
                 }
             }
             Request::SetProp(name, value) => {
+                if name == "hwdec" {
+                    hwdec = Some(value.clone());
+                }
                 if let Err(e) = mpv.set_property(&name, &value) {
                     fail(format!("mpv set {name}={value}: {e}"));
                 }
@@ -1005,6 +987,7 @@ fn follow_subtitle(mpv: &Mpv, subtitles: &Mutex<SubtitleScale>, name: &str, valu
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn pump(
     mpv: &Mpv,
     emit: &Emit,
@@ -1013,6 +996,7 @@ fn pump(
     subtitles: &Mutex<SubtitleScale>,
     reference: &Mutex<Reference>,
     mut upscale: Upscale,
+    mut watch: Option<(DropWatch, mpsc::Sender<Request>)>,
 ) {
     let report = |name: &str, data: &Value| {
         if let Some(message) = playback::report(name, data, false) {
@@ -1089,7 +1073,20 @@ fn pump(
                     }
                     emit(playback::event("file-loaded", false).unwrap())
                 }
-                Event::Seek => {}
+                Event::Seek => {
+                    if let Some((drops, _)) = &mut watch {
+                        drops.disturbed();
+                    }
+                }
+                Event::Hook(id) => {
+                    let sent = watch.as_mut().is_some_and(|(drops, requests)| {
+                        drops.disturbed();
+                        requests.send(Request::UpscalerFileOpened(id)).is_ok()
+                    });
+                    if !sent {
+                        mpv.hook_continue(id);
+                    }
+                }
                 Event::PlaybackRestart => {
                     if !reported {
                         reported = true;
@@ -1156,6 +1153,11 @@ fn pump(
                 } => upscale.display_changed(mpv),
                 Event::Property { name, value, .. } => {
                     follow_subtitle(mpv, subtitles, &name, &value);
+                    if matches!(&*name, "pause" | "paused-for-cache" | "speed")
+                        && let Some((drops, _)) = &mut watch
+                    {
+                        drops.disturbed();
+                    }
                     if name == "track-list"
                         && let Ok(mut reference) = reference.lock()
                     {
@@ -1171,6 +1173,11 @@ fn pump(
             report(&name, &data);
         }
         upscale.check_drops(mpv);
+        if let Some((drops, requests)) = &mut watch
+            && drops.too_slow(mpv, DOLBY_VISION_FILTER)
+        {
+            let _ = requests.send(Request::UpscalerSlow);
+        }
         let reading = reference
             .lock()
             .is_ok_and(|r| r.read_ahead_at.is_some_and(|at| at <= Instant::now()));
