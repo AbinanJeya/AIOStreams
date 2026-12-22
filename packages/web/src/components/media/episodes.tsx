@@ -27,6 +27,8 @@ import {
   unavailableKind,
   unavailableLabel,
 } from '@/lib/format';
+import { ImdbIcon } from '@/components/brand-icons';
+import { ratedByImdb } from '@/lib/episode-ratings';
 import { Artwork, OpenedPulse, ProgressBar, WatchedMark } from './cards';
 import { OverviewInfo } from './overview';
 import { ItemMenu } from './item-menu';
@@ -184,7 +186,11 @@ export function EpisodeThumb({
           data-ui="episode-rating"
           className="absolute bottom-2 end-1.5 inline-flex items-center gap-1 rounded-md bg-black/75 px-1.5 py-0.5 text-xs font-semibold text-white"
         >
-          <BiSolidStar className="text-yellow-400" />
+          {ratedByImdb(episode) ? (
+            <ImdbIcon />
+          ) : (
+            <BiSolidStar className="text-yellow-400" />
+          )}
           {episode.CommunityRating.toFixed(1)}
         </span>
       )}

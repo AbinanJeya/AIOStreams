@@ -23,7 +23,7 @@ import {
 import { ItemMenu } from '@/components/media/item-menu';
 import { SeasonPills } from '@/components/media/season-pills';
 import { RatingButton } from './rating';
-import { useEpisodeRatings } from '@/lib/tmdb';
+import { useRatedEpisodes } from '@/lib/episode-ratings';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
 import { navWait, tab, tabList } from '@/lib/input';
 import { CachedImage } from '@/components/cached-image';
@@ -70,15 +70,7 @@ export const Seasons = React.memo(function Seasons({
   const rateSeason =
     !tvLayout() && list.filter((s) => (s.IndexNumber ?? 0) > 0).length > 1;
   const episodes = useEpisodes(series.Id!, seasonId);
-  const ratings = useEpisodeRatings(series, episodes.data?.Items);
-  const items = React.useMemo(
-    () =>
-      (episodes.data?.Items ?? []).map((e) => {
-        const rating = e.CommunityRating ? undefined : ratings.get(e.Id!);
-        return rating ? { ...e, CommunityRating: rating } : e;
-      }),
-    [episodes.data, ratings]
-  );
+  const items = useRatedEpisodes(series, episodes.data?.Items);
   const loading = seasons.isLoading || episodes.isLoading;
   const summary = seasonSummary(season, items);
   // Seasons without art of their own carry the show's poster.
