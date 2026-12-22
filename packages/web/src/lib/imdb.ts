@@ -1,9 +1,15 @@
 // Fork only: IMDb's episode ratings from `packages/imdb-ratings`, which runs beside the server.
 import { useQuery } from '@tanstack/react-query';
+import type { BaseItemDto } from '@aiostreams/core';
 import { useSession } from '@/lib/jellyfin/session';
 
-/** Season, episode and rating, as IMDb numbers them. Only rated episodes are listed. */
-export type ImdbRating = [season: number, episode: number, rating: number];
+/** As IMDb numbers them, with the year each came out, 0 if unknown. Only rated ones are listed. */
+export type ImdbRating = [
+  season: number,
+  episode: number,
+  rating: number,
+  year?: number,
+];
 
 const HOUR = 60 * 60 * 1000;
 const SERVER = /^(https?:\/\/[^/]+\/jellyfin)\/([0-9a-f-]{36})$/i;
@@ -37,6 +43,25 @@ export function useImdbRatings(
     retry: 1,
   });
   return !server || !id || isError ? null : data;
+}
+
+/** Every episode of a show, specials included. */
+export function useAllEpisodes(
+  seriesId: string,
+  enabled: boolean
+): BaseItemDto[] | undefined {
+  const { client, user } = useSession();
+  return useQuery({
+    queryKey: ['imdb-all-episodes', client.base, user.Id, seriesId],
+    queryFn: ({ signal }) =>
+      client.get<{ Items?: BaseItemDto[] }>(
+        `/Shows/${seriesId}/Episodes`,
+        { userId: user.Id },
+        signal
+      ),
+    enabled,
+    staleTime: HOUR,
+  }).data?.Items;
 }
 
 /** How many episodes a season has, by its number, specials left out. */
@@ -104,4 +129,85 @@ export function seasonRatings(
     same(season)
     ? numbered()
     : null;
+}
+
+type Dated = Pick<
+  BaseItemDto,
+  'ParentIndexNumber' | 'IndexNumber' | 'PremiereDate'
+>;
+
+const DAY = 24 * HOUR;
+
+/**
+ * A season's ratings where only the years tell: one list has an episode the other doesn't, such
+ * as a crossover the server keeps with the specials. A year with as many episodes in both is
+ * matched in order. One in which IMDb has more is too once the specials that aired in weeks
+ * without an episode make up the difference, and is left out otherwise. `episodes` is the whole
+ * show. Null where the years don't fit at all.
+ */
+export function ratingsByYear(
+  season: number,
+  episodes: Dated[],
+  ratings: ImdbRating[]
+): Map<number, number> | null {
+  const time = (e: Dated) => Date.parse(e.PremiereDate ?? '');
+  const year = (e: Dated) => new Date(time(e)).getUTCFullYear();
+  const inOrder = (list: number[]) =>
+    list.every((n, i) => n > 0 && (i === 0 || n >= list[i - 1]!));
+
+  const theirs = ratings
+    .filter((r) => r[0] > 0 && r[1] > 0)
+    .sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  // An episode without a rating isn't listed, and would shift those after it.
+  const whole = theirs.every(
+    (r, i) => r[1] === (theirs[i - 1]?.[0] === r[0] ? theirs[i - 1]![1] + 1 : 1)
+  );
+  const all = episodes
+    .filter((e) => (e.ParentIndexNumber ?? 0) > 0)
+    .sort(
+      (a, b) =>
+        a.ParentIndexNumber! - b.ParentIndexNumber! ||
+        (a.IndexNumber ?? 0) - (b.IndexNumber ?? 0)
+    );
+  const ours = all.slice(
+    0,
+    all.reduce((n, e, i) => (time(e) <= Date.now() ? i + 1 : n), 0)
+  );
+  if (
+    season < 1 ||
+    !whole ||
+    !inOrder(theirs.map((r) => r[3] ?? 0)) ||
+    !inOrder(ours.map(year))
+  )
+    return null;
+
+  const years = [...new Set([...theirs.map((r) => r[3]!), ...ours.map(year)])];
+  const parts = years.map((y) => {
+    const imdb = theirs.filter((r) => r[3] === y);
+    const own = ours.filter((e) => year(e) === y);
+    return { y, imdb, own, more: imdb.length - own.length };
+  });
+  // More in one year and fewer in another is as likely an episode with the wrong year.
+  if (parts.some((p) => p.more > 0) && parts.some((p) => p.more < 0))
+    return null;
+
+  const out = new Map<number, number>();
+  for (const { y, imdb, own, more } of parts) {
+    let list = own;
+    if (more > 0) {
+      const between = episodes.filter(
+        (e) =>
+          e.ParentIndexNumber === 0 &&
+          year(e) === y &&
+          ours.every((o) => Math.abs(time(o) - time(e)) > 3 * DAY)
+      );
+      if (between.length !== more || !inOrder(own.map(time))) continue;
+      list = [...own, ...between].sort((a, b) => time(a) - time(b));
+    }
+    if (list.length !== imdb.length) continue;
+    list.forEach((e, i) => {
+      if (e.ParentIndexNumber === season) out.set(e.IndexNumber!, imdb[i]![2]);
+    });
+  }
+  return out;
 }

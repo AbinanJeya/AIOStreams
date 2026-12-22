@@ -20,7 +20,9 @@ DATA = os.environ.get('DATA_DIR', '/data')
 UPSTREAM = os.environ.get('JELLYFIN_URL', 'http://aiometadata:3232/jellyfin').rstrip('/')
 FILES = os.environ.get('IMDB_FILES', 'https://datasets.imdbws.com').rstrip('/')
 PORT = int(os.environ.get('PORT', '8080'))
-DB = os.path.join(DATA, 'ratings.db')
+DB = os.path.join(DATA, 'episodes.db')
+# What an earlier version kept, without the years.
+OLD_DB = os.path.join(DATA, 'ratings.db')
 CHECK_EVERY = 6 * 3600
 RETRY_AFTER = 15 * 60
 SIGNED_IN_FOR = 10 * 60
@@ -57,12 +59,13 @@ def current():
 
 def build(stamp):
     started = time.time()
-    ratings_file, episodes_file, fresh = (
-        os.path.join(DATA, n) for n in ('ratings.gz', 'episodes.gz', 'ratings.new')
+    ratings_file, episodes_file, titles_file, fresh = (
+        os.path.join(DATA, n) for n in ('ratings.gz', 'episodes.gz', 'titles.gz', 'episodes.new')
     )
     try:
         fetch('title.ratings.tsv.gz', ratings_file)
         fetch('title.episode.tsv.gz', episodes_file)
+        fetch('title.basics.tsv.gz', titles_file)
         # A byte per title id, its rating times ten: far smaller than a dictionary.
         ratings = bytearray(1 << 26)
         with gzip.open(ratings_file, 'rt', encoding='utf-8') as lines:
@@ -74,6 +77,17 @@ def build(stamp):
                     ratings.extend(bytes(at - len(ratings) + (1 << 20)))
                 ratings[at] = round(float(rating) * 10)
 
+        # The year each came out, counted from 1900 to fit a byte. 0 where it isn't known.
+        years = bytearray(len(ratings))
+        with gzip.open(titles_file, 'rb') as lines:
+            next(lines)
+            for line in lines:
+                title, kind, _, _, _, year, _ = line.split(b'\t', 6)
+                if kind == b'tvEpisode' and year.isdigit() and 1900 < int(year) < 2156:
+                    at = int(title[2:])
+                    if at < len(years):
+                        years[at] = int(year) - 1900
+
         def rated():
             with gzip.open(episodes_file, 'rt', encoding='utf-8') as lines:
                 next(lines)
@@ -81,18 +95,19 @@ def build(stamp):
                     title, show, season, episode = line.rstrip('\n').split('\t')
                     at = int(title[2:])
                     if at < len(ratings) and ratings[at] and season != '\\N' and episode != '\\N':
-                        yield int(show[2:]), int(season), int(episode), ratings[at]
+                        year = years[at] and years[at] + 1900
+                        yield int(show[2:]), int(season), int(episode), ratings[at], year
 
         if os.path.exists(fresh):
             os.remove(fresh)
         db = sqlite3.connect(fresh)
         db.execute('PRAGMA journal_mode=OFF')
         db.execute(
-            'CREATE TABLE episodes (show INT, season INT, episode INT, rating INT,'
+            'CREATE TABLE episodes (show INT, season INT, episode INT, rating INT, year INT,'
             ' PRIMARY KEY (show, season, episode)) WITHOUT ROWID'
         )
         db.execute('CREATE TABLE about (published TEXT)')
-        db.executemany('INSERT OR REPLACE INTO episodes VALUES (?, ?, ?, ?)', rated())
+        db.executemany('INSERT OR REPLACE INTO episodes VALUES (?, ?, ?, ?, ?)', rated())
         count = db.execute('SELECT count(*) FROM episodes').fetchone()[0]
         # A file cut short or changed in shape shouldn't replace a good copy.
         if count < 100_000:
@@ -101,9 +116,11 @@ def build(stamp):
         db.commit()
         db.close()
         os.replace(fresh, DB)
+        if os.path.exists(OLD_DB):
+            os.remove(OLD_DB)
         log(f'{count} episodes from {stamp}, in {time.time() - started:.0f} s')
     finally:
-        for file in (ratings_file, episodes_file, fresh):
+        for file in (ratings_file, episodes_file, titles_file, fresh):
             if os.path.exists(file):
                 os.remove(file)
 
@@ -180,11 +197,12 @@ class Handler(BaseHTTPRequestHandler):
         try:
             with sqlite3.connect(f'file:{DB}?mode=ro', uri=True) as db:
                 rows = db.execute(
-                    'SELECT season, episode, rating FROM episodes WHERE show = ?', (int(match[2]),)
+                    'SELECT season, episode, rating, year FROM episodes WHERE show = ?',
+                    (int(match[2]),),
                 ).fetchall()
         except sqlite3.Error:
             return self.answer(503, {'error': 'Still loading'})
-        self.answer(200, {'episodes': [[s, e, r / 10] for s, e, r in rows]})
+        self.answer(200, {'episodes': [[s, e, r / 10, y] for s, e, r, y in rows]})
 
     def log_message(self, *_):
         pass

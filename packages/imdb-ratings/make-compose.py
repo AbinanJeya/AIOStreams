@@ -1,7 +1,9 @@
 """Prints the compose file, with server.py inside it so that a stack needs no other file."""
+import hashlib
 import pathlib
 
 code = pathlib.Path(__file__).with_name('server.py').read_text(encoding='utf-8')
+version = hashlib.sha256(code.encode()).hexdigest()[:12]
 # Compose fills in $NAME, so a dollar sign is written twice.
 body = '\n'.join(('      ' + line).rstrip() for line in code.replace('$', '$$').splitlines())
 print(f"""services:
@@ -12,6 +14,8 @@ print(f"""services:
     environment:
       # AIOMetadata, which says whether whoever asks is signed in.
       JELLYFIN_URL: http://aiometadata:3232/jellyfin
+      # Of server.py. Compose keeps the old container when only the code below changes.
+      VERSION: "{version}"
     configs:
       - source: server
         target: /server.py

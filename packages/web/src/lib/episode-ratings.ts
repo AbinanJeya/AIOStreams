@@ -3,7 +3,12 @@
 import React from 'react';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
 import { useSetting } from '@/lib/settings';
-import { seasonRatings, useImdbRatings } from '@/lib/imdb';
+import {
+  ratingsByYear,
+  seasonRatings,
+  useAllEpisodes,
+  useImdbRatings,
+} from '@/lib/imdb';
 import { useEpisodes } from '@/lib/jellyfin/queries';
 import { omdbKey, useImdbEpisodes } from '@/lib/omdb';
 import { useTmdbEpisodes } from '@/lib/tmdb';
@@ -102,8 +107,8 @@ export function useRatedEpisodes(
   );
   const latest = useEpisodes(series.Id!, served ? newest?.Id : undefined).data
     ?.Items;
-  const matched = React.useMemo(() => {
-    const season = episodes?.[0]?.ParentIndexNumber;
+  const season = episodes?.[0]?.ParentIndexNumber;
+  const bySize = React.useMemo(() => {
     if (!served || !latest || season == null) return undefined;
     const aired = new Map<number, number>();
     for (const s of seasons)
@@ -112,15 +117,22 @@ export function useRatedEpisodes(
     if (out) aired.set(newest!.IndexNumber!, out);
     else aired.delete(newest!.IndexNumber!);
     return seasonRatings(season, aired, served);
-  }, [served, latest, episodes, seasons, newest]);
+  }, [served, latest, season, seasons, newest]);
+  const byYear = bySize === null && !!season;
+  const whole = useAllEpisodes(series.Id!, byYear);
+  const matched = React.useMemo(
+    () =>
+      byYear ? whole && served && ratingsByYear(season, whole, served) : bySize,
+    [byYear, bySize, whole, served, season]
+  );
 
-  const other = served === null || matched === null;
+  // By year may leave some out, which the others may know.
+  const other = served === null || matched === null || byYear;
   const omdb = !!useSetting(omdbKey)[0];
   const fromImdb = useImdbEpisodes(series.ProviderIds?.Imdb, other);
   const fromTmdb = useTmdbEpisodes(series.ProviderIds?.Tmdb, other && !omdb);
   return React.useMemo(() => {
     const items = episodes ?? [];
-    const imdb = !!matched || omdb;
     // OMDb's numbers are IMDb's, whose own rating is the newer.
     const fresh = new Map(served?.map(([s, e, r]) => [`${s}:${e}`, r]));
     const dated = omdb
@@ -129,15 +141,13 @@ export function useRatedEpisodes(
           rating: fresh.get(`${e.season}:${e.episode}`) ?? e.rating,
         }))
       : fromTmdb;
-    const aligned = matched ? null : alignRatings(items, dated ?? []);
+    const aligned = alignRatings(items, dated ?? []);
     return items.map((e): ImdbRated => {
-      const rating = matched
-        ? unaired(e)
-          ? undefined
-          : matched.get(e.IndexNumber ?? 0)
-        : aligned!.get(e.Id!);
-      if (!rating || (e.CommunityRating && !imdb)) return e;
-      return { ...e, CommunityRating: rating, RatedByImdb: imdb };
+      const own = unaired(e) ? undefined : matched?.get(e.IndexNumber ?? 0);
+      const rating = own ?? aligned.get(e.Id!);
+      const byImdb = !!own || omdb;
+      if (!rating || (e.CommunityRating && !byImdb)) return e;
+      return { ...e, CommunityRating: rating, RatedByImdb: byImdb };
     });
   }, [episodes, matched, served, fromImdb, fromTmdb, omdb]);
 }
