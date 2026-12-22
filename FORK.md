@@ -28,11 +28,17 @@ desktop-app changes, built on GitHub Actions.
 - **Anime flag.** The app sets `user-data/aiostreams/anime` in mpv to `yes` or `no` for anime
   (AniList, Kitsu, MyAnimeList or AniDB ids, or an Anime genre or tag). While a preset is on or
   changing it is something else, so mpv.conf's upscaling rules should match only on `yes` or `no`.
-- **Episode ratings.** Each episode's thumbnail on a show's page has its IMDb rating, with an
-  OMDb key in Settings, Browsing; or TMDB's, with only a TMDB key, where the server sends none.
-  Episodes are matched by number where the air dates agree, else by air date. The keys are kept on
-  the device and out of problem reports. Code: `lib/episode-ratings.ts`, `lib/omdb.ts` and
-  `lib/tmdb.ts` in `packages/web/src`.
+- **Episode ratings.** Each episode's thumbnail on a show's page has its IMDb rating, from a
+  small service beside the server (`packages/imdb-ratings`) that reads IMDb's daily data files.
+  Its data has no air dates, so a season is matched by the number of episodes in each season, and
+  left alone where that isn't certain. Then, or with no such service, it is OMDb's with an OMDb
+  key in Settings, Browsing, or TMDB's with only a TMDB key, matched by number where the air dates
+  agree, else by air date. The keys are kept on the device and out of problem reports. Code:
+  `lib/episode-ratings.ts`, `lib/imdb.ts`, `lib/omdb.ts` and `lib/tmdb.ts` in `packages/web/src`.
+- **IMDb service.** `python packages/imdb-ratings/make-compose.py` prints the whole stack for
+  Dockhand; print and deploy it again after changing `server.py`. The proxy sends the path prefix
+  `/jellyfin/imdb-ratings` of AIOMetadata's address to `imdb-ratings:8080`. It answers only those
+  signed in to that AIOMetadata, as IMDb's files are for personal use and not for publishing.
 - The repo variable `DESKTOP_PLATFORMS` (set to `windows`) limits which apps the nightly builds.
 
 The mpv config (`%APPDATA%\AIOStreams Desktop\mpv`) and the AI engine in `C:\mpv-ai` are local

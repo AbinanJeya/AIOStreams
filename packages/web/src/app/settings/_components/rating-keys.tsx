@@ -16,12 +16,12 @@ const states = (site: string) => ({
 
 const OMDB: Record<KeyState, string> = {
   ...states('OMDb'),
-  none: 'Shows each episode’s IMDb rating on a show’s page. Get a free key at omdbapi.com/apikey.aspx and paste it here.',
+  none: 'Only needed where your server has no IMDb ratings of its own. Get a free key at omdbapi.com/apikey.aspx and paste it here.',
 };
 
 const TMDB: Record<KeyState, string> = {
   ...states('TMDB'),
-  none: 'Shows TMDB’s ratings while there is no OMDb key. Get a free key at themoviedb.org, under Settings, API.',
+  none: 'Shows TMDB’s ratings where there are none from IMDb. Get a free key at themoviedb.org, under Settings, API.',
 };
 
 export function OmdbKeyRow() {

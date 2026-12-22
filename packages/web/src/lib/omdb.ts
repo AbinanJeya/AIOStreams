@@ -70,13 +70,14 @@ async function episodesOf(
 
 /** Nothing without a key. */
 export function useImdbEpisodes(
-  id: string | null | undefined
+  id: string | null | undefined,
+  enabled: boolean
 ): RatedEpisode[] | undefined {
   const [key] = useSetting(omdbKey);
   return useQuery({
     queryKey: ['imdb-episodes', id, !!key],
     queryFn: ({ signal }) => episodesOf(key, id!, signal),
-    enabled: !!key && !!id,
+    enabled: enabled && !!key && !!id,
     staleTime: DAY,
     // Each season asked for counts towards the key's daily limit.
     gcTime: DAY,

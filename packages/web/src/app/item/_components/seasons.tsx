@@ -70,7 +70,7 @@ export const Seasons = React.memo(function Seasons({
   const rateSeason =
     !tvLayout() && list.filter((s) => (s.IndexNumber ?? 0) > 0).length > 1;
   const episodes = useEpisodes(series.Id!, seasonId);
-  const items = useRatedEpisodes(series, episodes.data?.Items);
+  const items = useRatedEpisodes(series, list, episodes.data?.Items);
   const loading = seasons.isLoading || episodes.isLoading;
   const summary = seasonSummary(season, items);
   // Seasons without art of their own carry the show's poster.
