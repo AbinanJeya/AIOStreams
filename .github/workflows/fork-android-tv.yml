@@ -7,7 +7,7 @@ name: Fork Android TV
 
 on:
   push:
-    branches: [main, android-tv]
+    branches: [main]
     paths:
       - 'packages/android/**'
       - '!packages/android/**/*.md'
