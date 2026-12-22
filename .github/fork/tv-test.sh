@@ -28,14 +28,18 @@ key DPAD_DOWN DPAD_RIGHT; sleep 2; shot 6-episodes-on
 link "aiostreams://open?url=http%3A%2F%2F10.0.2.2%3A8080%2F1080.mp4&name=Test"
 sleep 15; shot 7-video
 key DPAD_UP; shot 8-controls
-# A computer upscales anime: its picture has its colours inverted. Pairing is written for the app.
-adb root; sleep 3
-prefs=/data/data/$app/shared_prefs
+# Pairs with a computer that upscales anime, whose picture has its colours inverted. The search leaves
+# one card of the settings, and a field opens and closes its keyboard with the remote's middle button.
+type() { key DPAD_CENTER; adb shell input text "$1"; sleep 1; key ENTER; }
+key BACK BACK; sleep 3
 adb shell am force-stop "$app"
-adb shell "echo '<map><string name=\"name\">Test PC</string><string name=\"address\">10.0.2.2:47610</string><string name=\"token\">made-up</string></map>' >$prefs/pc-upscaling.xml"
-adb shell "chown \$(stat -c %u:%g $prefs) $prefs/pc-upscaling.xml; restorecon $prefs/pc-upscaling.xml"
 adb shell monkey -p "$app" -c android.intent.category.LEANBACK_LAUNCHER 1
 sleep 15
+key DPAD_LEFT DPAD_LEFT DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_CENTER
+sleep 3; key DPAD_UP; type upscaling%sby; shot pc-0-settings
+key DPAD_DOWN DPAD_RIGHT DPAD_DOWN; type 10.0.2.2
+key DPAD_DOWN; type 424242; shot pc-0-typed
+key DPAD_DOWN DPAD_CENTER; sleep 3; shot pc-0-paired
 link "aiostreams://play/00000000000000000000000000000065"
 sleep 6; shot pc-1-original
 for n in 2 3 4 5; do sleep 4; shot "pc-$n"; done
@@ -63,7 +67,7 @@ cp videos.log pc.log tv/ 2>/dev/null
 ! grep -E "FATAL EXCEPTION|Fatal signal" tv/logcat.txt || exit 1
 # Each step has to have got as far as asking for what it shows.
 for step in "server.log AuthenticateByName" "server.log /Episodes" "server.log imdb-ratings" "videos.log 1080.mp4" \
-  "tv/logcat.txt showing the computer's picture" "tv/logcat.txt back to the original" \
+  "pc.log /pair" "tv/logcat.txt showing the computer's picture" "tv/logcat.txt back to the original" \
   "server.log QuickConnect/Authorize" "server.log AuthenticateWithQuickConnect"; do
   read -r file text <<<"$step"
   grep -q "$text" "$file" || { echo "::error::The app never asked for $text"; exit 1; }

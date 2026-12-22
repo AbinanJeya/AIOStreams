@@ -55,6 +55,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or "{}")
         with lock:
+            if self.path == "/pair":
+                right = body["code"] == "424242"
+                return self.answer({"token": "made-up", "name": "Test PC"} if right else {}, 200 if right else 403)
             if self.path == "/start":
                 if self.headers.get("Authorization") != "Bearer made-up":
                     return self.answer({}, 403)
