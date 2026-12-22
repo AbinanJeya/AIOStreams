@@ -23,6 +23,8 @@ import {
 import { ItemMenu } from '@/components/media/item-menu';
 import { SeasonPills } from '@/components/media/season-pills';
 import { RatingButton } from './rating';
+import { EpisodeRatings } from './episode-ratings';
+import { useEpisodeRatings } from '@/lib/tmdb';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
 import { navWait, tab, tabList } from '@/lib/input';
 import { CachedImage } from '@/components/cached-image';
@@ -69,7 +71,15 @@ export const Seasons = React.memo(function Seasons({
   const rateSeason =
     !tvLayout() && list.filter((s) => (s.IndexNumber ?? 0) > 0).length > 1;
   const episodes = useEpisodes(series.Id!, seasonId);
-  const items = episodes.data?.Items ?? [];
+  const ratings = useEpisodeRatings(series, episodes.data?.Items);
+  const items = React.useMemo(
+    () =>
+      (episodes.data?.Items ?? []).map((e) => {
+        const rating = e.CommunityRating ? undefined : ratings.get(e.Id!);
+        return rating ? { ...e, CommunityRating: rating.value } : e;
+      }),
+    [episodes.data, ratings]
+  );
   const loading = seasons.isLoading || episodes.isLoading;
   const summary = seasonSummary(season, items);
   // Seasons without art of their own carry the show's poster.
@@ -115,6 +125,16 @@ export const Seasons = React.memo(function Seasons({
           {season.Overview}
         </p>
       )}
+      <EpisodeRatings
+        episodes={items}
+        ratings={ratings}
+        onSelect={(episode) =>
+          navigate(
+            `${to.item(series.Id!)}?season=${seasonId}&episode=${episode.Id}`,
+            { replace: true, keepScroll: true }
+          )
+        }
+      />
       {layout === 'list' && summaryLine}
       {layout === 'row' ? (
         loading ? (
@@ -129,7 +149,8 @@ export const Seasons = React.memo(function Seasons({
         ) : (
           <div ref={focusIndex >= 0 ? focused : undefined}>
             <MediaRow
-              key={seasonId}
+              // A rating picked above opens the row at its episode.
+              key={`${seasonId}:${focusEpisodeId ?? ''}`}
               id={`episodes:${seasonId}`}
               shape="wide"
               itemClass={ROW_WIDTH}

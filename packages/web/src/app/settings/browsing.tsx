@@ -19,6 +19,7 @@ import {
 } from '@/lib/settings';
 import { SettingsCard } from './_components/settings-card';
 import { seconds, deviceOnly, DeviceOnly } from './_components/common';
+import { TmdbKeyRow } from './_components/tmdb-key';
 
 const NOTHING = 'none';
 
@@ -266,6 +267,9 @@ export function BrowsingSection() {
           value={markUnaired}
           onValueChange={setMarkUnaired}
         />
+        <DeviceOnly>
+          <TmdbKeyRow />
+        </DeviceOnly>
       </SettingsCard>
     </>
   );
