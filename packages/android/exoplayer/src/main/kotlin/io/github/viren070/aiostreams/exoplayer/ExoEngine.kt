@@ -564,8 +564,9 @@ class ExoEngine(private val context: Context, pc: PcLink? = null) : Engine {
             val picture = HlsMediaSource.Factory(DefaultHttpDataSource.Factory().setReadTimeoutMs(PC_READ_MS))
                 .createMediaSource(MediaItem.fromUri(playlist))
             val rest = FilteringMediaSource(file, setOf(C.TRACK_TYPE_AUDIO, C.TRACK_TYPE_TEXT))
-            // The picture first, whose length stands for both.
-            MergingMediaSource(false, true, picture, rest)
+            // The picture first, whose length stands for both, without the captions track HLS always
+            // adds: that would take the first subtitle's number.
+            MergingMediaSource(false, true, FilteringMediaSource(picture, C.TRACK_TYPE_VIDEO), rest)
         }
         player.setMediaSource(source, positionMs)
         player.prepare()
