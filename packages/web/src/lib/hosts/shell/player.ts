@@ -15,7 +15,7 @@ import {
   subtitleScale,
 } from '@/lib/subtitles/style';
 import { parseChapters } from '@/lib/playback/chapters';
-import { upscalingOn } from '@/lib/playback/upscaling';
+import { playingAnime, upscalingOn } from '@/lib/playback/upscaling';
 import type { Span } from '@/lib/subtitles/align';
 import {
   ownTrackLabel,
@@ -563,6 +563,7 @@ export function playerSettings() {
     ac3Encode: audio.ac3Encode.read(),
     cacheMb: Number(settings.player.cacheSize.read()) || 0,
     upscaling: upscalingOn(),
+    anime: playingAnime(),
     frameRate: video.frameRate.read(),
     tunneling: video.tunneling.read(),
     gpuSubtitles: video.gpuSubtitles.read(),

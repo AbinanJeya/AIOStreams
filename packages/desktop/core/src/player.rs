@@ -55,12 +55,38 @@ enum Request {
     /// Fork: the upscaler menu's requests.
     Upscalers,
     Upscaler(Option<String>),
+    /// What plays is anime, or not.
+    Anime(bool),
     /// Undoes the applied upscaler before another file replaces this one.
     UpscalerReset,
 }
 
 /// Fork: mpv.conf profiles the upscaler menu lists are named with this prefix.
 const UPSCALER_PREFIX: &str = "upscaler-";
+/// Fork: `yes`, `no`, or `switching` for a moment between them.
+const ANIME_FLAG: &str = "user-data/aiostreams/anime";
+/// Long enough for mpv's auto profiles to act on a changed flag.
+const PROFILES_SETTLE: Duration = Duration::from_millis(250);
+
+/// Tells mpv.conf's auto profiles whether anime plays. mpv may apply the new profile before it
+/// undoes the old one, which would drop the new filters too, so while a file plays both are off
+/// in between, and a picked upscaler comes off first and goes back on last.
+fn switch_anime(mpv: &Mpv, anime: bool, picked: Option<&str>) -> Result<(), String> {
+    let playing = mpv.get_property("idle-active", Kind::Flag) == Some(Value::Bool(false));
+    if playing {
+        if let Some(name) = picked {
+            mpv.command(&["apply-profile", name, "restore"])?;
+        }
+        mpv.set_property(ANIME_FLAG, "switching")?;
+        std::thread::sleep(PROFILES_SETTLE);
+    }
+    mpv.set_property(ANIME_FLAG, if anime { "yes" } else { "no" })?;
+    if playing && let Some(name) = picked {
+        std::thread::sleep(PROFILES_SETTLE);
+        mpv.command(&["apply-profile", name])?;
+    }
+    Ok(())
+}
 
 fn upscaler_profiles(mpv: &Mpv) -> Vec<crate::bridge::UpscalerProfile> {
     let list = match mpv.get_property("profile-list", Kind::Json) {
@@ -634,6 +660,7 @@ impl Player {
         }
         self.set_dolby_vision(settings.dolby_vision);
         self.set_upscaling(settings.upscaling);
+        self.send(Request::Anime(settings.anime));
         self.set_super_resolution(settings.super_resolution);
         self.set_sound(settings.sound);
     }
@@ -745,6 +772,7 @@ fn serve(mpv: &Mpv, emit: &Emit, inbox: &mpsc::Receiver<Request>) {
         emit(Outbound::Error { message });
     };
     let mut upscaler: Option<String> = None;
+    let mut anime: Option<bool> = None;
     let report_upscalers = |active: &Option<String>| {
         emit(Outbound::PlayerUpscalers {
             profiles: upscaler_profiles(mpv),
@@ -776,6 +804,14 @@ fn serve(mpv: &Mpv, emit: &Emit, inbox: &mpsc::Receiver<Request>) {
                     log::info!("upscaler profile=auto");
                 }
                 report_upscalers(&upscaler);
+            }
+            Request::Anime(on) => {
+                if anime.replace(on) != Some(on) {
+                    log::info!("set anime={on}");
+                    if let Err(e) = switch_anime(mpv, on, upscaler.as_deref()) {
+                        fail(format!("mpv anime profiles: {e}"));
+                    }
+                }
             }
             Request::UpscalerReset => {
                 if let Some(old) = upscaler.take() {

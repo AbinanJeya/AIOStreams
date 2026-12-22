@@ -26,6 +26,9 @@ export function onUpscalingChange(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
+/** Fork: what plays is anime, whatever the setting, for mpv.conf's own profiles. */
+export const playingAnime = () => anime;
+
 export const upscalingOn = () =>
   picked ?? (anime && settings.video.upscaling.read());
 

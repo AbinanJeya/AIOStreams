@@ -17,6 +17,9 @@ desktop-app changes, built on GitHub Actions.
   applies one; Auto undoes it. A pick lasts until another file loads. Code: the
   `player-upscaler(s)` messages in `packages/desktop/core` and
   `packages/web/src/lib/hosts/shell/upscalers.ts`.
+- **Anime flag.** The app tells mpv whether anime plays (AniList, Kitsu, MyAnimeList or AniDB ids,
+  or an Anime genre or tag) as `user-data/aiostreams/anime`: `yes`, `no`, or `switching` for a
+  moment in between, when no upscaling profile should match. mpv.conf's `profile-cond`s read it.
 - The repo variable `DESKTOP_PLATFORMS` (set to `windows`) limits which apps the nightly builds.
 
 The mpv config (`%APPDATA%\AIOStreams Desktop\mpv`) and the AI engine in `C:\mpv-ai` are local

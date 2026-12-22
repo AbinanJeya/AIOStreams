@@ -196,6 +196,9 @@ pub struct Settings {
     pub dolby_vision: bool,
     #[serde(default)]
     pub upscaling: bool,
+    /// Fork: what plays is anime, which mpv.conf's profiles read as `user-data/aiostreams/anime`.
+    #[serde(default)]
+    pub anime: bool,
     /// The graphics card's own upscaling, where the app has it.
     #[serde(default)]
     pub super_resolution: bool,
