@@ -10,6 +10,8 @@ desktop-app changes, built on GitHub Actions.
   `packages/desktop/scripts/fork-swap-libmpv.ps1` swaps in after the stock libs are fetched.
 - **Updates come from this fork.** `packages/desktop/app/src/updates.rs` points at this fork's
   releases, so the app's own updater installs fork nightlies and keeps the custom libmpv.
+- **Fork Pages** (`.github/workflows/fork-pages.yml`) publishes the web app to
+  <https://abinanjeya.github.io/AIOStreams/> on every change to it, for trying it in a browser.
 - **Fork Sync** (`.github/workflows/fork-sync.yml`) merges upstream `main` every 4 hours and
   dispatches Desktop Nightly when app code changed. On a merge conflict it opens an issue.
 - **Upscalers.** mpv.conf's `[upscaler-*]` profiles (labelled by `profile-desc`, each with

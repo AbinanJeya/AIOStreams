@@ -1,0 +1,53 @@
+name: Fork Pages
+
+# Fork only. Publishes the web app's standalone build, which holds no accounts or keys, to
+# GitHub Pages, to try the fork's pages in any browser.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'packages/web/**'
+      - 'packages/ui/**'
+      - '.github/workflows/fork-pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter "@aiostreams/web..."
+      - run: pnpm -F @aiostreams/web build:standalone
+      # Keeps the test page out of search engines.
+      - run: sed -i 's|<head>|<head><meta name="robots" content="noindex">|' packages/web/dist-standalone/index.html
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: packages/web/dist-standalone
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
