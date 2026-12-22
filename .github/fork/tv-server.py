@@ -18,6 +18,12 @@ EPISODES = [{"Id": "%032x" % (100 + n), "Name": f"Episode number {n}", "Type": "
              "SeriesId": SHOW, "SeriesName": "Made-up Show", "SeasonId": SEASON, "ParentIndexNumber": 1,
              "IndexNumber": n, "PremiereDate": f"2020-01-0{n}T00:00:00Z", "UserData": UNSEEN, "ImageTags": {}}
             for n in range(1, 7)]
+# Anime, which a computer upscales.
+EPISODES[0]["ProviderIds"] = {"AniList": "1"}
+EPISODES[0]["RunTimeTicks"] = 1200000000
+SOURCE = {"Id": "%032x" % 900, "Name": "anime", "Type": "Default", "Protocol": "Http", "Container": "mkv",
+          "Path": "http://10.0.2.2:8080/anime.mkv", "IsRemote": True, "RunTimeTicks": 1200000000,
+          "SupportsDirectPlay": True, "SupportsDirectStream": True, "SupportsTranscoding": False, "MediaStreams": []}
 # One sign-in to approve at a time.
 CODE = {"Code": "123456", "Secret": "quick", "Authenticated": False}
 RATINGS = [[1, n, 8 + n / 10, 2020] for n in range(1, 7)]
@@ -47,6 +53,8 @@ class Handler(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or "{}")
         session = {"User": USER, "AccessToken": "test", "ServerId": ID, "SessionInfo": {}}
         phone = "TV setup" in self.headers.get("Authorization", "")
+        if "/PlaybackInfo" in self.path:
+            return self.answer({"MediaSources": [SOURCE], "PlaySessionId": "test"})
         if "AuthenticateByName" in self.path:
             # Only the phone's page is asked for the password.
             if phone and body.get("Pw") != "made-up":
