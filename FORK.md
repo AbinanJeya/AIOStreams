@@ -23,7 +23,9 @@ desktop-app changes, built on GitHub Actions.
   videos up to 1080p; the player's Upscaler button picks one for what plays, and U turns it off
   and on. Automatic leaves it to mpv.conf's own `profile-cond` rules. A preset that can't keep up
   with the video for about ten seconds comes off for that file. While the video is sped up an AI
-  (VapourSynth) preset gets every second frame or fewer instead, so it stays on and keeps up.
+  (VapourSynth) preset is off with its model kept loaded: the app sets `AIOSTREAMS_SPED_UP` in its
+  own environment, on which the scripts in `C:\mpv-ai` pass frames on (`aiostreams_speed.py`). A
+  script that doesn't mention either gets every second frame or fewer instead.
   While mpv.conf has presets they replace the app's own Anime upscaling and Super resolution. Code: `core/src/upscalers.rs` in
   `packages/desktop`, and `packages/web/src/lib/hosts/shell/upscalers.ts`.
 - **Anime flag.** The app sets `user-data/aiostreams/anime` in mpv to `yes` or `no` for anime

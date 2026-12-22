@@ -17,8 +17,33 @@ const FLAG: &str = "user-data/aiostreams/anime";
 const SETTLE: Duration = Duration::from_millis(250);
 /// Leaves frames out ahead of an AI filter while the video is sped up.
 const SKIP: &str = "@aiostreams-skip";
+/// Set while the video is sped up, for an upscaling script that then passes frames on as they are.
+/// Such a script names it, or the helper that reads it.
+const SPED_UP: &str = "AIOSTREAMS_SPED_UP";
+const SPED_UP_HELPER: &str = "aiostreams_speed";
 /// Past every fourth frame the lag is something else.
 const MAX_SKIP: u32 = 4;
+
+/// The script of the VapourSynth filter in `vf`, which mpv writes as `file=%12%C:/a/b.vpy`.
+fn script(filters: &str) -> Option<&str> {
+    let (_, rest) = filters.split_once("vapoursynth=")?;
+    let (_, rest) = rest.split_once("file=")?;
+    let path = &rest[..rest.find(".vpy")? + ".vpy".len()];
+    let counted = path.strip_prefix('%').and_then(|p| p.split_once('%'));
+    Some(
+        counted
+            .map_or(path, |(_, path)| path)
+            .trim_start_matches('"'),
+    )
+}
+
+/// Whether an upscaling script stops on `SPED_UP`.
+fn can_be_told(filters: &str) -> bool {
+    cfg!(windows)
+        && script(filters)
+            .and_then(|file| std::fs::read_to_string(file).ok())
+            .is_some_and(|script| script.contains(SPED_UP) || script.contains(SPED_UP_HELPER))
+}
 
 /// Keeps every nth frame, so that an AI filter sees about as many a second as at normal speed.
 fn keep_every(speed: f64, extra: u32) -> u32 {
@@ -96,6 +121,8 @@ pub struct Upscalers {
     keeping: u32,
     /// Left out on top, where this speed was still too much.
     extra: u32,
+    /// Whether `SPED_UP` is set.
+    told: bool,
 }
 
 pub fn presets(mpv: &Mpv) -> Vec<UpscalerProfile> {
@@ -156,6 +183,7 @@ impl Upscalers {
             speed: 1.0,
             keeping: 1,
             extra: 0,
+            told: false,
         }
     }
 
@@ -216,7 +244,8 @@ impl Upscalers {
         block
     }
 
-    /// Leaves out frames to match the speed. Adding or taking off `SKIP` keeps the AI filter's
+    /// Tells an upscaling script to stop while the video is sped up, or, where it can't be told,
+    /// leaves out frames to match the speed. Adding or taking off `SKIP` keeps the AI filter's
     /// model loaded, which switching the upscaler off and on again would not.
     pub fn pace(&mut self, mpv: &Mpv) -> Result<(), String> {
         let speed = mpv.get_property("speed", Kind::Double);
@@ -233,11 +262,30 @@ impl Upscalers {
         if !filters.contains(SKIP) {
             self.keeping = 1;
         }
-        let keep = if filters.contains("vapoursynth") {
+        let mut keep = if filters.contains("vapoursynth") {
             keep_every(speed, self.extra)
         } else {
             1
         };
+        let told = keep > 1 && can_be_told(&filters);
+        if told != self.told {
+            // SAFETY: Windows guards its environment; elsewhere no such script exists.
+            #[cfg(windows)]
+            unsafe {
+                if told {
+                    std::env::set_var(SPED_UP, "1");
+                } else {
+                    std::env::remove_var(SPED_UP);
+                }
+            }
+            self.told = told;
+            log::info!("upscaling speed={speed} on={}", !told);
+        }
+        if told {
+            // Leaves frames out as well only where that alone was too slow.
+            let enough = u32::from(keep_every(speed, 0) == 1);
+            keep = 1 + self.extra - enough;
+        }
         if keep == self.keeping {
             return Ok(());
         }
@@ -359,6 +407,12 @@ impl DropWatch {
     /// A seek, a pause or a wait for the network, across which nothing can be told.
     pub fn disturbed(&mut self) {
         self.last = None;
+    }
+
+    /// The upscaler takes a moment to catch up, which isn't held against it.
+    pub fn speed_changed(&mut self) {
+        self.last = None;
+        self.slow = 0;
     }
 
     /// `ours` is a filter of the app's own, which is no upscaler.
@@ -508,6 +562,20 @@ mod tests {
     }
 
     #[test]
+    fn finds_the_script() {
+        let path = "C:/mpv-ai/a b.vpy";
+        for file in [
+            "%17%C:/mpv-ai/a b.vpy",
+            "C:/mpv-ai/a b.vpy",
+            "\"C:/mpv-ai/a b.vpy\"",
+        ] {
+            let vf = format!("@x:lavfi=[null],@ai:vapoursynth=file={file}:buffered-frames=8");
+            assert_eq!(script(&vf), Some(path));
+        }
+        assert_eq!(script("@vsr:d3d11vpp=scale=1.3"), None);
+    }
+
+    #[test]
     fn no_presets_leaves_mpv_conf_alone() {
         let mut u = Upscalers::new(Vec::new());
         u.defaults.live = preset("upscaler-a");
@@ -532,5 +600,16 @@ mod tests {
         assert!(!at("b", 30, 100.0, 24.0));
         assert!(!at("b", 60, 100.0, 24.0));
         assert!(at("b", 65, 100.0, 26.0));
+        // Late once, then sped up and back: that one doesn't count any more.
+        let read = |clock, time| Reading {
+            at: start + Duration::from_secs(clock),
+            drops: 100.0,
+            time,
+        };
+        assert!(!w.check("b".into(), read(70, 28.0), 24.0, 1.0));
+        w.speed_changed();
+        assert!(!w.check("b".into(), read(75, 30.0), 24.0, 1.0));
+        assert!(!w.check("b".into(), read(80, 32.0), 24.0, 1.0));
+        assert!(w.check("b".into(), read(85, 34.0), 24.0, 1.0));
     }
 }

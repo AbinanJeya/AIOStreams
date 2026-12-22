@@ -1174,12 +1174,13 @@ fn pump(
                 }
                 Event::Property { name, value, .. } => {
                     if name == "speed"
-                        && let Some((_, requests)) = &watch
+                        && let Some((drops, requests)) = &mut watch
                     {
+                        drops.speed_changed();
                         let _ = requests.send(Request::UpscalerPace);
                     }
                     follow_subtitle(mpv, subtitles, &name, &value);
-                    if matches!(&*name, "pause" | "paused-for-cache" | "speed")
+                    if matches!(&*name, "pause" | "paused-for-cache")
                         && let Some((drops, _)) = &mut watch
                     {
                         drops.disturbed();
