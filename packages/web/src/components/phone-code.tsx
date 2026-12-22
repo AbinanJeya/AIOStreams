@@ -1,6 +1,5 @@
+/* eslint-disable lingui/no-unlocalized-strings -- fork only: a text without a translation shows as its id */
 import React from 'react';
-import { t } from '@lingui/core/macro';
-import { Trans } from '@lingui/react/macro';
 import { QrCode } from '@/components/qr-code';
 import { currentHost } from '@/lib/hosts';
 import type { PhoneState } from '@/lib/phone-setup';
@@ -35,13 +34,11 @@ export function PhoneCode({
     <div data-ui="phone-code" className="w-48 shrink-0 space-y-3 text-center">
       <QrCode
         text={url}
-        label={t`QR code to sign in with a phone`}
+        label="QR code to sign in with a phone"
         className="mx-auto size-40 rounded-lg"
       />
       <p className="text-sm text-[--muted]">
-        <Trans>
-          Or scan this with a phone on the same Wi-Fi to sign in there.
-        </Trans>
+        Or scan this with a phone on the same Wi-Fi to sign in there.
       </p>
     </div>
   );

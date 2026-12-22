@@ -564,7 +564,8 @@ export function SignInScreen({
     ? [
         {
           label: currentHost().phoneSetup
-            ? t`Sign in with your phone`
+            ? // eslint-disable-next-line lingui/no-unlocalized-strings -- fork only
+              'Sign in with your phone'
             : t`Quick Connect`,
           onClick: () => setQuickConnect(true),
         },
