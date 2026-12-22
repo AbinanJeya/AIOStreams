@@ -14,7 +14,7 @@ adb shell monkey -p "$app" -c android.intent.category.LEANBACK_LAUNCHER 1
 sleep 25; shot 1-start
 link "aiostreams://server?url=$server"
 sleep 8; shot 2-server
-key DPAD_CENTER; sleep 6; shot 3-picked
+key DPAD_DOWN DPAD_CENTER; sleep 8; shot 3-connected
 key DPAD_CENTER; sleep 10; shot 4-home
 link "aiostreams://item/00000000000000000000000000000001"
 sleep 10; shot 5-show
@@ -25,6 +25,11 @@ key DPAD_CENTER; sleep 1; shot 8-controls
 adb logcat -d > tv/logcat.txt
 adb shell dumpsys package "$app" | grep -E "versionName|versionCode|flags=" | tee tv/package.txt
 cp server.log tv/ 2>/dev/null
-grep -E "imdb-ratings" server.log | head -3
+cp videos.log tv/ 2>/dev/null
 ! grep -E "FATAL EXCEPTION|Fatal signal" tv/logcat.txt || exit 1
+# Each step has to have got as far as asking for what it shows.
+for step in "server.log AuthenticateByName" "server.log /Episodes" "server.log imdb-ratings" "videos.log 1080.mp4"; do
+  read -r file text <<<"$step"
+  grep -q "$text" "$file" || { echo "::error::The app never asked for $text"; exit 1; }
+done
 adb shell pidof "$app"

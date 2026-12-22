@@ -163,7 +163,7 @@ jobs:
           mkdir videos
           ffmpeg -loglevel error -f lavfi -i "testsrc2=size=1920x1080:rate=24:duration=60" -f lavfi -i "sine=duration=60" \
             -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac -movflags +faststart videos/1080.mp4
-          nohup python3 -m http.server 8080 -d videos >/dev/null 2>&1 &
+          nohup python3 -u -m http.server 8080 -d videos >videos.log 2>&1 &
           nohup python3 .github/fork/tv-server.py >server.log 2>&1 &
       - name: Allow KVM
         run: |
