@@ -413,38 +413,30 @@ function ControlsCard() {
   );
 }
 
-/* eslint-disable lingui/no-unlocalized-strings -- fork only */
 /** Fork: mpv.conf's upscaler profiles, in place of the app's own upscaling. */
-function UpscalerRows({
+function UpscalerRow({
+  label,
+  help,
   options,
+  setting,
 }: {
+  label: string;
+  help: string;
   options: { value: string; label: string }[];
+  setting: typeof settings.video.animeUpscaler;
 }) {
-  const [anime, setAnime] = useSetting(settings.video.animeUpscaler);
-  const [live, setLive] = useSetting(settings.video.liveUpscaler);
-  // A profile since removed from mpv.conf plays as Automatic.
-  const known = (value: string) =>
-    options.some((o) => o.value === value) ? value : options[0].value;
+  const [value, setValue] = useSetting(setting);
   return (
-    <>
-      <Select
-        label="Anime upscaler"
-        help="For titles marked as anime or with Japanese audio. Automatic follows the rules in mpv.conf. Applies to videos up to 1080p, and turns itself off for a video that drops frames with it. U in the player turns it off and on for what's playing."
-        options={options}
-        value={known(anime)}
-        onValueChange={setAnime}
-      />
-      <Select
-        label="Live action upscaler"
-        help="The same for everything else. The Upscaler button in the player picks another for one video."
-        options={options}
-        value={known(live)}
-        onValueChange={setLive}
-      />
-    </>
+    <Select
+      label={label}
+      help={help}
+      options={options}
+      // A profile since removed from mpv.conf plays as Automatic.
+      value={options.some((o) => o.value === value) ? value : options[0].value}
+      onValueChange={setValue}
+    />
   );
 }
-/* eslint-enable lingui/no-unlocalized-strings */
 
 function VideoCard() {
   const host = currentHost();
@@ -497,7 +489,24 @@ function VideoCard() {
           onValueChange={setDolbyVision}
         />
       )}
-      {upscalers && <UpscalerRows options={upscalers} />}
+      {/* eslint-disable lingui/no-unlocalized-strings -- fork only */}
+      {upscalers && (
+        <UpscalerRow
+          label="Anime upscaler"
+          help="For titles marked as anime or with Japanese audio. Automatic follows the rules in mpv.conf. Applies to videos up to 1080p, and turns itself off for a video this PC can't keep up with. U in the player turns it off and on for what's playing."
+          options={upscalers}
+          setting={settings.video.animeUpscaler}
+        />
+      )}
+      {upscalers && (
+        <UpscalerRow
+          label="Live action upscaler"
+          help="The same for everything else. The Upscaler button in the player picks another for one video."
+          options={upscalers}
+          setting={settings.video.liveUpscaler}
+        />
+      )}
+      {/* eslint-enable lingui/no-unlocalized-strings */}
       {!upscalers && (shell ? canUpscale() : webGpu) && (
         <Switch
           side="right"

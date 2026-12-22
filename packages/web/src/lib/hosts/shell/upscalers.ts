@@ -73,12 +73,12 @@ export function toggleUpscaler(): string | null {
   return 'Upscaling: on';
 }
 
-/** Says so when the app takes an upscaler off a video that drops frames with it. */
+/** Says so when the app takes an upscaler off a video that plays too slowly with it. */
 export function useSlowUpscalerNotice(
   notice: (text: string, ms?: number) => void
 ): void {
   const slow = !!store().use()?.slow;
   React.useEffect(() => {
-    if (slow) notice('Upscaling off: too many dropped frames', 4000);
+    if (slow) notice("Upscaling off: this PC can't keep up", 4000);
   }, [slow, notice]);
 }
