@@ -44,7 +44,7 @@ sleep 6; shot pc-1-original
 for n in 2 3 4 5; do sleep 4; shot "pc-$n"; done
 key DPAD_CENTER; shot pc-6-paused; key DPAD_CENTER
 # Far past what is ready, where the original comes back first.
-key DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_CENTER; shot pc-7-skipped
+key DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT; shot pc-7-skipped
 for n in 8 9; do sleep 7; shot "pc-$n"; done
 # Without the computer the original goes on.
 pkill -f tv-pc.py; sleep 25; shot pc-10-gone
