@@ -72,6 +72,11 @@ class Handler(BaseHTTPRequestHandler):
         self.answer({})
 
     def do_GET(self):
+        if "/stream?" in self.path:
+            self.send_response(302)
+            self.send_header("Location", SOURCE["Path"])
+            self.send_header("Content-Length", "0")
+            return self.end_headers()
         path, _, query = self.path.partition("?")
         if path.startswith("/jellyfin/imdb-ratings/"):
             return self.answer({"episodes": RATINGS})

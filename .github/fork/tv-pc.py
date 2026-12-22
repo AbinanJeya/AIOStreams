@@ -11,6 +11,8 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+# The address the TV sends only leads there from inside the emulator.
+VIDEO = "http://127.0.0.1:8080/anime.mkv"
 FRAMES, FPS = 48, 24000 / 1001
 PIECE = FRAMES / FPS
 now = {"worker": None, "dir": None, "first": 0, "asked": None}
@@ -27,7 +29,7 @@ def work(position_ms):
     folder = tempfile.mkdtemp()
     start = max(0, first * PIECE - 0.5 / FPS)
     now.update(first=first, dir=folder, worker=subprocess.Popen([
-        "ffmpeg", "-loglevel", "error", "-copyts", "-ss", f"{start:.6f}", "-i", now["asked"]["url"], "-an", "-sn",
+        "ffmpeg", "-loglevel", "error", "-copyts", "-ss", f"{start:.6f}", "-i", VIDEO, "-an", "-sn",
         "-vf", "fps=24000/1001,negate", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "30", "-pix_fmt", "yuv420p",
         "-g", str(FRAMES), "-keyint_min", str(FRAMES), "-sc_threshold", "0", "-bf", "0", "-muxdelay", "0",
         "-muxpreload", "0", "-f", "hls", "-hls_time", f"{PIECE - 0.1:.3f}", "-hls_list_size", "0", "-hls_flags",
