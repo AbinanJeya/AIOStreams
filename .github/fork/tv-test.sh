@@ -28,14 +28,27 @@ key DPAD_DOWN DPAD_RIGHT; sleep 2; shot 6-episodes-on
 link "aiostreams://open?url=http%3A%2F%2F10.0.2.2%3A8080%2F1080.mp4&name=Test"
 sleep 15; shot 7-video
 key DPAD_UP; shot 8-controls
+# Again from the start, signing in from a phone that scans the code on the screen.
+adb shell pm clear "$app"
+adb shell monkey -p "$app" -c android.intent.category.LEANBACK_LAUNCHER 1
+sleep 25; shot 9-code
+page=$(zbarimg -q --raw tv/9-code.png)
+port=$(sed -E 's|.*:([0-9]+)/.*|\1|' <<<"$page")
+adb forward tcp:8900 "tcp:$port"
+# The emulator's own network can't be reached from outside, so its ports are forwarded.
+python3 .github/fork/tv-phone.py "http://127.0.0.1:8900/${page##*/}" "$server" tv || phone=failed
+shot 10-signing-in
+sleep 12; shot 11-signed-in
 adb logcat -d > tv/logcat.txt
 adb shell dumpsys package "$app" | grep -E "versionName|versionCode|flags=" | tee tv/package.txt
 cp server.log tv/ 2>/dev/null
 cp videos.log tv/ 2>/dev/null
 ! grep -E "FATAL EXCEPTION|Fatal signal" tv/logcat.txt || exit 1
 # Each step has to have got as far as asking for what it shows.
-for step in "server.log AuthenticateByName" "server.log /Episodes" "server.log imdb-ratings" "videos.log 1080.mp4"; do
+for step in "server.log AuthenticateByName" "server.log /Episodes" "server.log imdb-ratings" "videos.log 1080.mp4" \
+  "server.log QuickConnect/Authorize" "server.log AuthenticateWithQuickConnect"; do
   read -r file text <<<"$step"
   grep -q "$text" "$file" || { echo "::error::The app never asked for $text"; exit 1; }
 done
+[ -z "$phone" ] || { echo "::error::Signing in from a phone failed"; exit 1; }
 adb shell pidof "$app"

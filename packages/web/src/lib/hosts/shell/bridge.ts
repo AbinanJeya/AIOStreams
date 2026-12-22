@@ -183,6 +183,9 @@ export type ShellMessage =
       message: string | null;
     }
   | { type: 'link'; url: string }
+  /** Fork: the page the app serves a phone, null without a network, and the server's address one sent. */
+  | { type: 'phone-setup'; url: string | null }
+  | { type: 'phone-server'; url: string }
   | { type: 'voice-hearing'; level?: number; text: string | null }
   | {
       type: 'voice-result';

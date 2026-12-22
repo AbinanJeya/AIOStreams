@@ -25,8 +25,11 @@ import {
   ConfirmationDialog,
   useConfirmationDialog,
 } from '@aiostreams/ui/shared/confirmation-dialog';
+import { PhoneCode } from '@/components/phone-code';
 import { UserAvatar } from '@/components/user-avatar';
+import { setPhoneGave } from '@/lib/phone-setup';
 import { tvLayout } from '@/lib/device';
+import { currentHost } from '@/lib/hosts';
 import { JellyfinClient } from '@/lib/jellyfin/client';
 import { readCredentials } from '@/lib/jellyfin/credentials';
 import { endSession } from '@/lib/jellyfin/session';
@@ -67,20 +70,28 @@ function AddServer({
   const [error, setError] = React.useState<string | null>(null);
   const [scope, shake] = useShake<HTMLFormElement>();
 
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const [unreachable, setUnreachable] = React.useState(false);
+  const add = async (typed: string, fromPhone: boolean) => {
     setBusy(true);
     setError(null);
+    setUnreachable(false);
     try {
-      onAdded(await findServer(address));
+      const server = await findServer(typed);
+      setPhoneGave(fromPhone ? server.base : null);
+      onAdded(server);
     } catch (err) {
       setError((err as Error).message);
+      setUnreachable(fromPhone);
       shake();
       setBusy(false);
     }
   };
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    void add(address, false);
+  };
 
-  return (
+  const form = (
     <form
       ref={scope}
       onSubmit={submit}
@@ -119,6 +130,19 @@ function AddServer({
       </Button>
       <LinkRow links={[!!onBack && { label: t`Back`, onClick: onBack }]} />
     </form>
+  );
+  if (!currentHost().phoneSetup) return form;
+  return (
+    <div className="flex items-center justify-center gap-8">
+      <div className="w-full max-w-sm">{form}</div>
+      <PhoneCode
+        state={unreachable ? { problem: 'unreachable' } : {}}
+        onServer={(sent) => {
+          setAddress(sent);
+          void add(sent, true);
+        }}
+      />
+    </div>
   );
 }
 

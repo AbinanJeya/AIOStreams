@@ -116,6 +116,7 @@ class MainActivity : ComponentActivity() {
     }
     private val voice = Voice(this) { page.send(it) }
     private lateinit var frameRates: FrameRateMatch
+    private val phone = PhoneSetup(this) { message -> runOnUiThread { page.send(message) } }
     /** False when onCreate only showed the outdated WebView message. */
     private val started get() = ::page.isInitialized
     /** The page's renderer ended, leaving a web view that can't be used. */
@@ -269,7 +270,7 @@ class MainActivity : ComponentActivity() {
         // Loaded, so its storage can be read; it stays under the splash until it moves.
         if (renderer.moveDue) return chooseRenderer(true)
         if (player.handle(type, message) || downloads.handle(type, message) || updater.handle(type, message)) return
-        if (toEngine(type, message)) return
+        if (toEngine(type, message) || phone.handle(type, message)) return
         when (type) {
             "app-info" -> page.send(buildJsonObject {
                 put("type", "app-info")
@@ -730,6 +731,7 @@ class MainActivity : ComponentActivity() {
         if (!started) return super.onDestroy()
         updater.release()
         voice.release()
+        phone.release()
         Downloads.queue(this).send = null
         Engines.send = null
         MediaController.releaseFuture(controller)

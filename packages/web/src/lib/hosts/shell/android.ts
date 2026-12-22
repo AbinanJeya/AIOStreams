@@ -7,6 +7,7 @@ import { appBridge, appRenderer, ask } from './bridge';
 import { shellCrashReports } from './reports';
 import { shellDownloads } from './downloads';
 import { leaveOnSecondBack } from './leave';
+import { phoneSetup } from './phone';
 import { shellStreams } from './streams';
 import { appEngine, keepSubtitleFont, setEngine } from './player';
 import { shellUpdates } from './updates';
@@ -146,6 +147,12 @@ export const androidHost = appHost({
   crashReports: shellCrashReports,
   nowPlaying: appNowPlaying,
   returnLinks: true,
+  get phoneSetup() {
+    return appBridge()?.tv ? phoneSetup : undefined;
+  },
+  signedIn: () => {
+    if (appBridge()?.tv) phoneSetup.stop();
+  },
   // Our renderer opens its keyboard only on OK, and lays the page out above it.
   get focusOpensKeyboard() {
     return !appRenderer().active;

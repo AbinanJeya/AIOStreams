@@ -48,6 +48,11 @@ desktop-app changes, built on GitHub Actions.
   Dockhand; print and deploy it again after changing `server.py`. The proxy sends the path prefix
   `/jellyfin/imdb-ratings` of AIOMetadata's address to `imdb-ratings:8080`. It answers only those
   signed in to that AIOMetadata, as IMDb's files are for personal use and not for publishing.
+- **Signing in from a phone.** On a TV, adding a server and "Sign in with your phone" show a QR code
+  for a page the app serves on the home network while signing in (`PhoneSetup.kt`,
+  `res/raw/phone_setup.html`). The phone gives the TV the server's address and approves its Quick
+  Connect code; the password goes from the phone to the server only. The page's side is
+  `components/phone-code.tsx` and `lib/hosts/shell/phone.ts` in `packages/web/src`.
 - The repo variable `DESKTOP_PLATFORMS` (set to `windows`) limits which apps the nightly builds.
 
 The mpv config (`%APPDATA%\AIOStreams Desktop\mpv`) and the AI engine in `C:\mpv-ai` are local

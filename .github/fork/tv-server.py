@@ -18,6 +18,8 @@ EPISODES = [{"Id": "%032x" % (100 + n), "Name": f"Episode number {n}", "Type": "
              "SeriesId": SHOW, "SeriesName": "Made-up Show", "SeasonId": SEASON, "ParentIndexNumber": 1,
              "IndexNumber": n, "PremiereDate": f"2020-01-0{n}T00:00:00Z", "UserData": UNSEEN, "ImageTags": {}}
             for n in range(1, 7)]
+# One sign-in to approve at a time.
+CODE = {"Code": "123456", "Secret": "quick", "Authenticated": False}
 RATINGS = [[1, n, 8 + n / 10, 2020] for n in range(1, 7)]
 
 
@@ -28,9 +30,9 @@ def listed(items):
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
-    def answer(self, body):
+    def answer(self, body, status=200):
         body = b"" if body is None else json.dumps(body).encode()
-        self.send_response(200)
+        self.send_response(status)
         for name, value in (("Content-Type", "application/json"), ("Content-Length", str(len(body))),
                             ("Access-Control-Allow-Origin", "*"), ("Access-Control-Allow-Headers", "*"),
                             ("Access-Control-Allow-Methods", "*")):
@@ -42,9 +44,24 @@ class Handler(BaseHTTPRequestHandler):
         self.answer(None)
 
     def do_POST(self):
-        self.rfile.read(int(self.headers.get("Content-Length") or 0))
-        signing_in = "AuthenticateByName" in self.path
-        self.answer({"User": USER, "AccessToken": "test", "ServerId": ID, "SessionInfo": {}} if signing_in else {})
+        body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or "{}")
+        session = {"User": USER, "AccessToken": "test", "ServerId": ID, "SessionInfo": {}}
+        phone = "TV setup" in self.headers.get("Authorization", "")
+        if "AuthenticateByName" in self.path:
+            # Only the phone's page is asked for the password.
+            if phone and body.get("Pw") != "made-up":
+                return self.answer({}, 401)
+            return self.answer({**session, "AccessToken": "phone"} if phone else session)
+        if "AuthenticateWithQuickConnect" in self.path:
+            return self.answer(session if CODE["Authenticated"] else {}, 200 if CODE["Authenticated"] else 401)
+        if "QuickConnect/Initiate" in self.path:
+            CODE["Authenticated"] = False
+            return self.answer(CODE)
+        if "QuickConnect/Authorize" in self.path:
+            right = f"code={CODE['Code']}" in self.path and 'Token="phone"' in self.headers.get("Authorization", "")
+            CODE["Authenticated"] = right
+            return self.answer(right)
+        self.answer({})
 
     def do_GET(self):
         path, _, query = self.path.partition("?")
@@ -59,7 +76,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/Users/Public":
             return self.answer([USER])
         if path == "/QuickConnect/Enabled":
-            return self.answer(False)
+            return self.answer(True)
+        if path == "/QuickConnect/Connect":
+            return self.answer(CODE)
         if path.endswith("/Seasons"):
             return self.answer(listed(SEASONS))
         if path.endswith("/Episodes"):

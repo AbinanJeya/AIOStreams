@@ -9,6 +9,7 @@ import { TextInput } from '@aiostreams/ui/text-input';
 import { PasswordInput } from '@aiostreams/ui/password-input';
 import { cn } from '@aiostreams/ui/core/styling';
 import { LoadingOverlay, LoadingSpinner } from '@aiostreams/ui/loading-spinner';
+import { PhoneCode } from '@/components/phone-code';
 import { UserAvatar } from '@/components/user-avatar';
 import { BrandLogo } from '@/components/brand-logo';
 import {
@@ -16,7 +17,9 @@ import {
   JellyfinError,
   type JellyfinClient,
 } from '@/lib/jellyfin/client';
+import { currentHost } from '@/lib/hosts';
 import { useAction } from '@/lib/input';
+import { phoneGave, setPhoneGave } from '@/lib/phone-setup';
 import { configureUrl } from '@/lib/paths';
 import { useServerInfo } from '@/lib/jellyfin/server-info';
 import type { SavedServer } from '@/lib/jellyfin/servers';
@@ -431,61 +434,75 @@ function QuickConnectPage({
     onApproved(secret).catch((e: unknown) => setError(signInError(e)));
   }, [approved, secret, onApproved]);
 
+  const card = (
+    <motion.div
+      {...RISE}
+      data-ui="auth-card"
+      className={cn(AUTH_CARD, 'text-center')}
+    >
+      <h1 data-ui="page-title" className="text-xl font-semibold">
+        <Trans>Quick Connect</Trans>
+      </h1>
+      <p className="text-sm text-[--muted]">
+        {configureUrl(client.base, info)
+          ? t`Enter this code under Quick Connect in an app already signed in, or approve it on the configuration page.`
+          : t`Enter this code under Quick Connect in an app already signed in to this server.`}
+      </p>
+      <div className="flex h-14 items-center justify-center">
+        {request.data ? (
+          <span
+            data-ui="quick-connect-code"
+            className="select-all font-mono text-4xl font-semibold tracking-[0.3em]"
+          >
+            {request.data.Code}
+          </span>
+        ) : (
+          !request.isError && <LoadingSpinner />
+        )}
+      </div>
+      {request.data && !error && (
+        <p className="text-sm text-[--muted]">
+          {expired
+            ? t`This code has expired.`
+            : approved
+              ? t`Approved. Signing in…`
+              : t`Waiting for approval…`}
+        </p>
+      )}
+      <ErrorLine
+        error={
+          error ?? (request.isError ? quickConnectError(request.error) : null)
+        }
+      />
+      {(expired || request.isError || error) && (
+        <Button
+          intent="white"
+          className="w-full rounded-full"
+          onClick={() => {
+            setError(null);
+            setAttempt((n) => n + 1);
+          }}
+        >
+          <Trans>New code</Trans>
+        </Button>
+      )}
+      <LinkRow links={[{ label: t`Back`, onClick: onBack }]} />
+    </motion.div>
+  );
+  if (!currentHost().phoneSetup)
+    return <Screen name="quick-connect">{card}</Screen>;
   return (
     <Screen name="quick-connect">
-      <motion.div
-        {...RISE}
-        data-ui="auth-card"
-        className={cn(AUTH_CARD, 'text-center')}
-      >
-        <h1 data-ui="page-title" className="text-xl font-semibold">
-          <Trans>Quick Connect</Trans>
-        </h1>
-        <p className="text-sm text-[--muted]">
-          {configureUrl(client.base, info)
-            ? t`Enter this code under Quick Connect in an app already signed in, or approve it on the configuration page.`
-            : t`Enter this code under Quick Connect in an app already signed in to this server.`}
-        </p>
-        <div className="flex h-14 items-center justify-center">
-          {request.data ? (
-            <span
-              data-ui="quick-connect-code"
-              className="select-all font-mono text-4xl font-semibold tracking-[0.3em]"
-            >
-              {request.data.Code}
-            </span>
-          ) : (
-            !request.isError && <LoadingSpinner />
-          )}
-        </div>
-        {request.data && !error && (
-          <p className="text-sm text-[--muted]">
-            {expired
-              ? t`This code has expired.`
-              : approved
-                ? t`Approved. Signing in…`
-                : t`Waiting for approval…`}
-          </p>
-        )}
-        <ErrorLine
-          error={
-            error ?? (request.isError ? quickConnectError(request.error) : null)
-          }
+      <div className="flex items-center justify-center gap-8">
+        <div className="w-full max-w-sm">{card}</div>
+        <PhoneCode
+          state={{
+            server: client.base,
+            code: expired ? undefined : request.data?.Code,
+            problem: request.isError ? 'no-quick-connect' : undefined,
+          }}
         />
-        {(expired || request.isError || error) && (
-          <Button
-            intent="white"
-            className="w-full rounded-full"
-            onClick={() => {
-              setError(null);
-              setAttempt((n) => n + 1);
-            }}
-          >
-            <Trans>New code</Trans>
-          </Button>
-        )}
-        <LinkRow links={[{ label: t`Back`, onClick: onBack }]} />
-      </motion.div>
+      </div>
     </Screen>
   );
 }
@@ -522,14 +539,19 @@ export function SignInScreen({
   });
   const [chosen, setChosen] = React.useState<UserDto | null>(null);
   const [typing, setTyping] = React.useState(false);
-  const [quickConnect, setQuickConnect] = React.useState(false);
+  const [quickConnect, setQuickConnect] = React.useState(() =>
+    phoneGave(client.base)
+  );
   if (listed.isLoading) return <LoadingOverlay />;
   if (quickConnect)
     return (
       <QuickConnectPage
         client={client}
         onApproved={onQuickConnect}
-        onBack={() => setQuickConnect(false)}
+        onBack={() => {
+          setPhoneGave(null);
+          setQuickConnect(false);
+        }}
       />
     );
 
@@ -539,7 +561,14 @@ export function SignInScreen({
     ? null
     : (chosen ?? (personal && users.length === 1 ? users[0] : null));
   const quickConnectLinks: SignInLink[] = quickConnectEnabled.data
-    ? [{ label: t`Quick Connect`, onClick: () => setQuickConnect(true) }]
+    ? [
+        {
+          label: currentHost().phoneSetup
+            ? t`Sign in with your phone`
+            : t`Quick Connect`,
+          onClick: () => setQuickConnect(true),
+        },
+      ]
     : [];
 
   if (users.length && !user && !typing) {

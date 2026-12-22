@@ -1,3 +1,4 @@
+import type { PhoneState } from '@/lib/phone-setup';
 import type { JellyfinClient } from '@/lib/jellyfin/client';
 import type { DownloadsHost } from '@/lib/downloads/types';
 import type { PlayerFeature, PlayerOption } from '@/lib/playback/controller';
@@ -181,6 +182,15 @@ export interface Host {
     next: string[]
   ): void;
   selectServer?(): void;
+  /** Fork: a phone on the same network signs this TV in, through a page the app serves it. */
+  phoneSetup?: {
+    tell(state: PhoneState): void;
+    listen(on: {
+      url(url: string | null): void;
+      server(address: string): void;
+    }): () => void;
+    stop(): void;
+  };
   /** The app's own settings, which get a tab. */
   settings?: { label: string; description: string; help: string; open(): void };
   updates?: AppUpdates;
