@@ -26,7 +26,7 @@ import { createLive, useLive } from '@/lib/live-value';
 
 export type RandomSource =
   | { kind: 'episode'; series: BaseItemDto }
-  | { kind: 'favourite'; types: string };
+  | { kind: 'favourite'; types: string; items?: BaseItemDto[] };
 
 interface Opening {
   open: boolean;
@@ -101,6 +101,8 @@ function useRoll(source: RandomSource) {
             { userId: user.Id }
           );
           pool = Items.filter((e) => pickable(e) && e.ParentIndexNumber !== 0);
+        } else if (source.items) {
+          pool = source.items;
         } else {
           const first = await favourites(0);
           total = first.TotalRecordCount ?? first.Items?.length ?? 0;

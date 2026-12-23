@@ -3,10 +3,9 @@ import { Trans } from '@lingui/react/macro';
 import React from 'react';
 import { BiShuffle } from 'react-icons/bi';
 import { Button } from '@aiostreams/ui/button';
-import { Skeleton } from '@aiostreams/ui/skeleton';
 import { LuffyError } from '@aiostreams/ui/shared/luffy-error';
 import { useSession } from '@/lib/jellyfin/session';
-import { useItemPages } from '@/lib/jellyfin/queries';
+import { useWatched, useWatchlist } from '@/lib/jellyfin/watched-lists';
 import {
   FAVOURITES,
   useChannelPages,
@@ -24,7 +23,6 @@ import { ChannelCard } from '@/features/live-tv/channel-card';
 import { BATCH } from '@/features/live-tv/channel-list';
 import { openRandom } from '@/components/media/random-pick';
 import {
-  SORTS,
   SortPicker,
   useSortParam,
   type SortKey,
@@ -54,35 +52,45 @@ const KINDS = [
 /* eslint-disable-next-line lingui/no-unlocalized-strings -- Jellyfin's item type */
 const CHANNELS = 'TvChannel';
 
+/** Fork: what is watched to its end, and what isn't yet. */
+const LISTS = [
+  {
+    value: 'watched',
+    get label() {
+      return t`Watched`;
+    },
+  },
+  {
+    value: 'watchlist',
+    get label() {
+      return t`Watchlist`;
+    },
+  },
+];
+
 const FAVOURITE_SORTS: SortKey[] = ['added', 'name', 'released', 'rating'];
 
-export function FavouritesPage({ kind }: { kind?: string }) {
+export function FavouritesPage({
+  kind,
+  list,
+}: {
+  kind?: string;
+  list?: string;
+}) {
   const { client } = useSession();
   const live = useLiveTvShown();
+  const watched = list !== 'watchlist';
   const kinds = live
     ? [...KINDS, { value: CHANNELS, label: t`Channels` }]
     : KINDS;
   const types = kinds.find((k) => k.value === kind)?.value ?? KINDS[0].value;
   const channels = types === CHANNELS;
   const [, setKind] = useSearchParam('kind');
+  const [, setList] = useSearchParam('list');
   const [sort, setSort] = useSortParam(FAVOURITE_SORTS, 'added');
-  const pages = useItemPages('', {
-    filter: 'favorite',
-    types,
-    recursive: true,
-    enabled: !channels,
-    sortBy: SORTS[sort.key],
-    descending: sort.descending,
-  });
-  const items = pages.data?.pages.flatMap((p) => p.Items ?? []) ?? [];
-  const sentinel = useInView<HTMLDivElement>(
-    () => {
-      if (pages.hasNextPage && !pages.isFetchingNextPage)
-        void pages.fetchNextPage();
-    },
-    '800px',
-    [items.length, types]
-  );
+  const watchedList = useWatched(types, sort, watched && !channels);
+  const watchlist = useWatchlist(types, sort, !watched && !channels);
+  const { items, loading, isError } = watched ? watchedList : watchlist;
 
   return (
     <PageBody>
@@ -104,7 +112,9 @@ export function FavouritesPage({ kind }: { kind?: string }) {
                     intent="gray-subtle"
                     className="rounded-full"
                     leftIcon={<BiShuffle />}
-                    onClick={() => openRandom({ kind: 'favourite', types })}
+                    onClick={() =>
+                      openRandom({ kind: 'favourite', types, items })
+                    }
                   >
                     <Trans>Random pick</Trans>
                   </Button>
@@ -113,6 +123,18 @@ export function FavouritesPage({ kind }: { kind?: string }) {
             )
           }
         />
+        {!channels && (
+          <PillTabs
+            name="list"
+            options={LISTS.map((l) =>
+              (l.value === 'watched') === watched && !loading && !isError
+                ? { ...l, note: String(items.length) }
+                : l
+            )}
+            value={watched ? 'watched' : 'watchlist'}
+            onChange={(next) => setList(next === 'watched' ? undefined : next)}
+          />
+        )}
         <PillTabs
           name="kind"
           options={kinds}
@@ -123,28 +145,31 @@ export function FavouritesPage({ kind }: { kind?: string }) {
         />
         {channels ? (
           <FavouriteChannels />
-        ) : pages.isError ? (
+        ) : isError ? (
           <LuffyError title={t`Could not load your favourites`} />
         ) : (
           <>
             <div data-nav-start>
               <MixedGrid
-                items={items}
+                items={loading ? [] : items}
                 client={client}
-                loading={pages.isLoading}
+                loading={loading}
               />
             </div>
-            {!pages.isLoading && !items.length && (
+            {!loading && !items.length && (
               <p className="text-[--muted]">
-                <Trans>Nothing marked as a favourite yet.</Trans>
+                {watched ? (
+                  <Trans>Nothing watched to the end yet.</Trans>
+                ) : (
+                  <Trans>
+                    Nothing left to watch. Favourites you haven't finished show
+                    up here.
+                  </Trans>
+                )}
               </p>
             )}
           </>
         )}
-        {pages.isFetchingNextPage && (
-          <Skeleton className="h-40 w-full rounded-xl" />
-        )}
-        <div ref={sentinel} />
       </div>
     </PageBody>
   );

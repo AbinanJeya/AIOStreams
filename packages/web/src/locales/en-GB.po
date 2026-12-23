@@ -3244,6 +3244,9 @@ msgid "Nothing is playing there."
 msgstr "Nothing is playing there."
 
 #: src/app/favourites/page.tsx
+msgid "Nothing left to watch. Favourites you haven't finished show up here."
+msgstr "Nothing left to watch. Favourites you haven't finished show up here."
+
 #: src/components/media/random-pick.tsx
 msgid "Nothing marked as a favourite yet."
 msgstr "Nothing marked as a favourite yet."
@@ -3269,6 +3272,10 @@ msgstr "Nothing plays on this channel right now."
 #: src/lib/hosts/shell/android.ts
 msgid "Nothing was heard"
 msgstr "Nothing was heard"
+
+#: src/app/favourites/page.tsx
+msgid "Nothing watched to the end yet."
+msgstr "Nothing watched to the end yet."
 
 #: src/app/history/page.tsx
 msgid "Nothing watched yet."
@@ -6413,6 +6420,7 @@ msgid "Watch together"
 msgstr "Watch together"
 
 #: src/app/discover/page.tsx
+#: src/app/favourites/page.tsx
 #: src/app/history/page.tsx
 #: src/app/item/_components/actions.tsx
 msgid "Watched"
@@ -6442,6 +6450,10 @@ msgstr "Watching {name}"
 #: src/features/party/not-in-party.tsx
 msgid "Watching {name}, {at} in"
 msgstr "Watching {name}, {at} in"
+
+#: src/app/favourites/page.tsx
+msgid "Watchlist"
+msgstr "Watchlist"
 
 #: src/app/settings/about.tsx
 msgid "Web app"

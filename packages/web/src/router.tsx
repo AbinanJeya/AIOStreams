@@ -69,9 +69,12 @@ const favouritesRoute = createRoute({
   path: '/favourites',
   validateSearch: (search: Record<string, unknown>) => ({
     kind: search.kind == null ? undefined : String(search.kind),
+    list: search.list == null ? undefined : String(search.list),
   }),
   staticData: {
-    page: ({ search }) => <FavouritesPage kind={search.kind} />,
+    page: ({ search }) => (
+      <FavouritesPage kind={search.kind} list={search.list} />
+    ),
   },
 });
 
