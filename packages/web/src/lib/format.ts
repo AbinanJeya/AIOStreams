@@ -117,14 +117,19 @@ export function progressOf(item: BaseItemDto): number | null {
   return null;
 }
 
-/** Fork: how much of a started show was watched, of the episodes that aired: "7% · 11/153". */
-export function completionOf(item: BaseItemDto): string | undefined {
-  const { PlayedPercentage: percent, UnplayedItemCount: left } =
-    item.UserData ?? {};
-  if (item.Type !== 'Series' || !left || !percent || percent >= 100) return;
+/** Fork: how much of a show was watched, of the episodes that aired: 11/153, and 7% once started. */
+export function completionOf(
+  item: BaseItemDto
+): { episodes: string; percent?: string } | undefined {
+  const { PlayedPercentage, UnplayedItemCount: left } = item.UserData ?? {};
+  const percent = PlayedPercentage ?? 0;
+  if (item.Type !== 'Series' || !left || percent >= 100) return;
   const total = Math.round(left / (1 - percent / 100));
   const shown = percent < 1 ? '<1' : Math.min(99, Math.round(percent));
-  return `${shown}% · ${total - left}/${total}`;
+  return {
+    episodes: `${total - left}/${total}`,
+    percent: percent > 0 ? `${shown}%` : undefined,
+  };
 }
 
 export function remainingMs(item: BaseItemDto): number {
