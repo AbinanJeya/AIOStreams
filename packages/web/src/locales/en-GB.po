@@ -2065,6 +2065,10 @@ msgstr "Filler"
 msgid "Filmography"
 msgstr "Filmography"
 
+#: src/app/watchlist/page.tsx
+msgid "Films"
+msgstr "Films"
+
 #: src/app/discover/page.tsx
 msgid "Filter"
 msgstr "Filter"
@@ -4799,6 +4803,10 @@ msgstr "Sends this device's torrent and usenet traffic through a VPN. While the 
 #: src/app/settings/streaming.tsx
 msgid "Sent when this device downloads a release's NZB. Some indexers only answer download programs they know."
 msgstr "Sent when this device downloads a release's NZB. Some indexers only answer download programs they know."
+
+#: src/app/watchlist/page.tsx
+msgid "Series"
+msgstr "Series"
 
 #: src/app/settings/subtitles.tsx
 msgid "Serif"

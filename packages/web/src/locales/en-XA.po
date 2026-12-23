@@ -2065,6 +2065,10 @@ msgstr ""
 msgid "Filmography"
 msgstr ""
 
+#: src/app/watchlist/page.tsx
+msgid "Films"
+msgstr ""
+
 #: src/app/discover/page.tsx
 msgid "Filter"
 msgstr ""
@@ -4798,6 +4802,10 @@ msgstr ""
 
 #: src/app/settings/streaming.tsx
 msgid "Sent when this device downloads a release's NZB. Some indexers only answer download programs they know."
+msgstr ""
+
+#: src/app/watchlist/page.tsx
+msgid "Series"
 msgstr ""
 
 #: src/app/settings/subtitles.tsx

@@ -32,13 +32,16 @@ const LAST_PLAYED = 'DatePlayed';
 /* eslint-enable lingui/no-unlocalized-strings */
 
 /** The tabs of each list: everything, or films, shows and anime, each apart from the others. */
-export type Kind = 'all' | 'movies' | 'shows' | 'anime';
+export type Kind =
+  'all' | 'movies' | 'shows' | 'anime' | 'anime-films' | 'anime-series';
 
 export function isKind(item: BaseItemDto, kind: Kind): boolean {
   if (item.Type !== 'Movie' && item.Type !== 'Series') return false;
   if (kind === 'all') return true;
-  if (isAnime(item)) return kind === 'anime';
-  return kind === (item.Type === 'Movie' ? 'movies' : 'shows');
+  const film = item.Type === 'Movie';
+  if (isAnime(item))
+    return kind === 'anime' || kind === (film ? 'anime-films' : 'anime-series');
+  return kind === (film ? 'movies' : 'shows');
 }
 
 const NONE: BaseItemDto[] = [];

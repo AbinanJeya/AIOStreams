@@ -27,7 +27,12 @@ import {
 
 /* Fork only. Watchlist, Watched and the user's own favourites. */
 
-const KINDS: { value: Kind; readonly label: string }[] = [
+interface KindTab {
+  value: Kind;
+  readonly label: string;
+}
+
+const KINDS: KindTab[] = [
   {
     value: 'all',
     get label() {
@@ -54,6 +59,28 @@ const KINDS: { value: Kind; readonly label: string }[] = [
   },
 ];
 
+/** Under the Anime tab. */
+const ANIME_KINDS: KindTab[] = [
+  {
+    value: 'anime',
+    get label() {
+      return t`All`;
+    },
+  },
+  {
+    value: 'anime-films',
+    get label() {
+      return t`Films`;
+    },
+  },
+  {
+    value: 'anime-series',
+    get label() {
+      return t`Series`;
+    },
+  },
+];
+
 const ADDED_SORTS: SortKey[] = ['added', 'name', 'released', 'rating'];
 const FAVOURITE_SORTS: SortKey[] = [
   'added',
@@ -76,7 +103,7 @@ const RATE = {
 };
 
 const kindOf = (kind?: string): Kind =>
-  KINDS.find((k) => k.value === kind)?.value ?? 'all';
+  [...KINDS, ...ANIME_KINDS].find((k) => k.value === kind)?.value ?? 'all';
 
 export function FavouritesPage({ kind: param }: { kind?: string }) {
   const [sort, setSort] = useSortParam(FAVOURITE_SORTS, 'added');
@@ -159,6 +186,14 @@ function TitlesPage({
 }) {
   const { client } = useSession();
   const [, setKind] = useSearchParam('kind');
+  const anime = ANIME_KINDS.some((k) => k.value === kind);
+  const plain = ({ value, label }: KindTab) => ({ value, label });
+  const counted = (tab: KindTab) => ({
+    ...plain(tab),
+    ...(tab.value === kind &&
+      !loading &&
+      !isError && { note: String(items.length) }),
+  });
   return (
     <PageBody>
       <div className="space-y-6">
@@ -188,18 +223,22 @@ function TitlesPage({
             </>
           }
         />
-        <PillTabs
-          name="kind"
-          options={KINDS.map((k) => ({
-            value: k.value,
-            label: k.label,
-            ...(k.value === kind &&
-              !loading &&
-              !isError && { note: String(items.length) }),
-          }))}
-          value={kind}
-          onChange={(next) => setKind(next === 'all' ? undefined : next)}
-        />
+        <div className="space-y-2">
+          <PillTabs
+            name="kind"
+            options={KINDS.map(anime ? plain : counted)}
+            value={anime ? 'anime' : kind}
+            onChange={(next) => setKind(next === 'all' ? undefined : next)}
+          />
+          {anime && (
+            <PillTabs
+              name="anime-kind"
+              options={ANIME_KINDS.map(counted)}
+              value={kind}
+              onChange={setKind}
+            />
+          )}
+        </div>
         {isError ? (
           <LuffyError title={error} />
         ) : (

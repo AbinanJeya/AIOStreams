@@ -718,6 +718,10 @@ msgstr ""
 msgid "Android's own player, which uses less battery: the screen shows the video as the device decodes it, at the video's frame rate. Plays video the device can decode. Styled subtitles look as they do in mpv."
 msgstr ""
 
+#: src/app/watchlist/page.tsx
+msgid "Anime"
+msgstr ""
+
 #: src/app/settings/player.tsx
 #: src/lib/input/actions.ts
 msgid "Anime upscaling"
@@ -2058,6 +2062,10 @@ msgstr ""
 
 #: src/app/person/page.tsx
 msgid "Filmography"
+msgstr ""
+
+#: src/app/watchlist/page.tsx
+msgid "Films"
 msgstr ""
 
 #: src/app/discover/page.tsx
@@ -4793,6 +4801,10 @@ msgstr ""
 
 #: src/app/settings/streaming.tsx
 msgid "Sent when this device downloads a release's NZB. Some indexers only answer download programs they know."
+msgstr ""
+
+#: src/app/watchlist/page.tsx
+msgid "Series"
 msgstr ""
 
 #: src/app/settings/subtitles.tsx
