@@ -59,10 +59,14 @@ desktop-app changes, built on GitHub Actions.
   with Windows and only answers paired TVs. It upscales with an AI preset of `mpv.conf` and encodes
   the picture alone, in pieces of 48 frames. The TV (`exoplayer/pc/`) plays the file itself, changes
   to the computer's picture where enough of it is ready, and keeps the file's own sound and
-  subtitles. It goes back to the file's picture after a skip, when the computer falls behind, and
-  above 1.25x speed. The player's statistics say what the computer is doing. A new picture size
+  subtitles. The computer makes the whole video, from where the TV is on, then the next episode,
+  which can start with its picture. Pieces are kept in `AIOStreams upscaled` on the drive with the
+  most room, or the one picked in Settings: up to 60 GB for a week, with 20 GB left free. The TV
+  goes back to the file's picture after a skip to a part not made yet, when the computer falls
+  behind, and above 1.25x speed. The player's statistics say what the computer is doing. A new picture size
   first has an engine built for it, which takes a few minutes. Set `AIOSTREAMS_TV_DIR` to try the
-  service with settings of its own, on this computer only.
+  service with settings and pieces of its own, on this computer only, and `AIOSTREAMS_TV_PORT` to run
+  it beside the installed one.
 - The repo variable `DESKTOP_PLATFORMS` (set to `windows`) limits which apps the nightly builds.
 
 The mpv config (`%APPDATA%\AIOStreams Desktop\mpv`) and the AI engine in `C:\mpv-ai` are local

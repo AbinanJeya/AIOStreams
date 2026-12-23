@@ -905,3 +905,18 @@ pub fn load_vulkan_loader(libmpv: &Path) {
         log::info!("Windows has no vulkan-1.dll; loaded {}", bundled.display());
     }
 }
+
+#[cfg(test)]
+mod drive_tests {
+    #[test]
+    fn finds_the_system_drive() {
+        let drives = super::drives();
+        println!("{drives:?}");
+        let system = std::env::var("SystemDrive").unwrap() + "\\";
+        assert!(
+            drives
+                .iter()
+                .any(|(path, _)| path.as_os_str() == system.as_str())
+        );
+    }
+}
