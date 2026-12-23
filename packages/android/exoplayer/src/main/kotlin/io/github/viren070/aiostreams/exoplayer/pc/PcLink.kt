@@ -107,7 +107,7 @@ class PcLink(context: Context) {
             put("frameRate", frameRate)
             put("width", width)
             put("height", height)
-        }, token)
+        }, token, START_MS)
         if (status == 403) throw Refused("pair this TV with the computer again")
         answer?.text("error")?.let { throw Refused(it) }
         return session(base, answer) ?: throw Refused("the computer answered $status")
@@ -165,7 +165,7 @@ class PcLink(context: Context) {
         val connection = URL(url).openConnection() as HttpURLConnection
         try {
             connection.requestMethod = method
-            connection.connectTimeout = timeoutMs
+            connection.connectTimeout = minOf(timeoutMs, TIMEOUT_MS)
             connection.readTimeout = timeoutMs
             token?.let { connection.setRequestProperty("Authorization", "Bearer $it") }
             if (body != null) {
@@ -187,6 +187,9 @@ class PcLink(context: Context) {
     private companion object {
         const val PORT = 47610
         const val TIMEOUT_MS = 5000
+
+        /** Its hard drive may be asleep. */
+        const val START_MS = 20_000
         const val SOON_MS = 1000
         const val ANSWER_MS = 700
         const val TRIES = 2

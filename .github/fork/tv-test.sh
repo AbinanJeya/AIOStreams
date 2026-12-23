@@ -70,6 +70,8 @@ adb logcat -d > tv/logcat.txt
 adb shell dumpsys package "$app" | grep -E "versionName|versionCode|flags=" | tee tv/package.txt
 cp server.log tv/ 2>/dev/null
 cp videos.log pc.log tv/ 2>/dev/null
+# A computer that is only slow to answer keeps its picture: it went away just once.
+[ "$(grep -c "stopped answering" tv/logcat.txt)" = 1 ] || { echo "::error::The app gave up on a slow computer"; exit 1; }
 # The next episode, ready before it opened, has to have kept the computer's picture for a while.
 sed -n "/computer's picture from 0 ms/,\$p" tv/logcat.txt | grep -m1 "back to the original" | grep -q "stopped answering" ||
   { echo "::error::The next episode didn't keep the computer's picture"; exit 1; }

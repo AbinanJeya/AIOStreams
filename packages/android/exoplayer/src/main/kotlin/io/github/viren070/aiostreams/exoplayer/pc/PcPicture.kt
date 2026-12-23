@@ -46,6 +46,9 @@ internal class PcPicture(
     private var planned: PlayerMessage? = null
     private var falls = 0
     private var asking = false
+
+    /** Questions in a row that went unanswered: a computer waking its hard drive takes a while. */
+    private var misses = 0
     private var askedForMs = 0L
     private var askedAt = 0L
     private var stalledAt = 0L
@@ -155,6 +158,7 @@ internal class PcPicture(
         next = null
         showing = false
         asking = false
+        misses = 0
         stalledAt = 0
         status = null
     }
@@ -261,6 +265,8 @@ internal class PcPicture(
             main.post {
                 if (asked != round) return@post
                 asking = false
+                misses = if (answer.isFailure) misses + 1 else 0
+                if (misses in 1..<MAX_MISSES) return@post
                 // From before the last skip.
                 if (at != askedAt) return@post
                 val report = answer.getOrNull()
@@ -369,6 +375,7 @@ internal class PcPicture(
         const val STALL_MS = 2500L
         const val OPEN_MS = 8000L
         const val MAX_FALLS = 3
+        const val MAX_MISSES = 3
         const val MAX_SPEED = 1.25f
     }
 }

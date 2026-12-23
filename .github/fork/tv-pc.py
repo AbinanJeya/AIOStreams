@@ -88,6 +88,8 @@ class Handler(BaseHTTPRequestHandler):
                 print(self.path, json.dumps(body), flush=True)
                 video = video_for(body["key"])
                 video["duration"] = now["video"]["duration"]
+                # As while a hard drive wakes, which the TV has to put up with.
+                time.sleep(7)
                 work(video)
             if self.path == "/s/test/seek":
                 work(now["video"], body["positionMs"])
