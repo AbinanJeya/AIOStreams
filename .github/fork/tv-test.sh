@@ -46,6 +46,13 @@ key DPAD_CENTER; shot pc-6-paused; key DPAD_CENTER
 # Far past what is ready, where the original comes back first.
 key DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT; shot pc-7-skipped
 for n in 8 9; do sleep 7; shot "pc-$n"; done
+# Back to what is ready still, where its picture stays.
+key DPAD_LEFT DPAD_LEFT; sleep 1; shot pc-9-back
+# The computer is told of the next episode a minute in, which then starts with its picture.
+for wait in $(seq 40); do grep -q /s/test/next pc.log && break; sleep 2; done
+sleep 8
+link "aiostreams://play/00000000000000000000000000000066"
+for n in 1 2 3; do sleep 3; shot "pc-9-next-$n"; done
 # Without the computer the original goes on.
 pkill -f tv-pc.py; sleep 25; shot pc-10-gone
 # Again from the start, signing in from a phone that scans the code on the screen.
@@ -63,10 +70,15 @@ adb logcat -d > tv/logcat.txt
 adb shell dumpsys package "$app" | grep -E "versionName|versionCode|flags=" | tee tv/package.txt
 cp server.log tv/ 2>/dev/null
 cp videos.log pc.log tv/ 2>/dev/null
+# A computer that is only slow to answer keeps its picture: it went away just once.
+[ "$(grep -c "stopped answering" tv/logcat.txt)" = 1 ] || { echo "::error::The app gave up on a slow computer"; exit 1; }
+# The next episode, ready before it opened, has to have kept the computer's picture for a while.
+sed -n "/computer's picture from 0 ms/,\$p" tv/logcat.txt | grep -m1 "back to the original" | grep -q "stopped answering" ||
+  { echo "::error::The next episode didn't keep the computer's picture"; exit 1; }
 ! grep -E "FATAL EXCEPTION|Fatal signal" tv/logcat.txt || exit 1
 # Each step has to have got as far as asking for what it shows.
 for step in "server.log AuthenticateByName" "server.log /Episodes" "server.log imdb-ratings" "videos.log 1080.mp4" \
-  "pc.log /pair" "tv/logcat.txt showing the computer's picture" "tv/logcat.txt back to the original" \
+  "pc.log /pair" "pc.log /s/test/next" "pc.log /resume" "tv/logcat.txt computer's picture from 0 ms" "tv/logcat.txt showing the computer's picture" "tv/logcat.txt back to the original" \
   "server.log QuickConnect/Authorize" "server.log AuthenticateWithQuickConnect"; do
   read -r file text <<<"$step"
   grep -q "$text" "$file" || { echo "::error::The app never asked for $text"; exit 1; }

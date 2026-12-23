@@ -617,9 +617,11 @@ pub fn handle(
     };
     let player = player.borrow();
     match message {
-        Inbound::TvUpscaling { enabled, forget } => {
-            tv_upscaling::answer(paths.data.clone(), enabled, forget, emit)
-        }
+        Inbound::TvUpscaling {
+            enabled,
+            forget,
+            drive,
+        } => tv_upscaling::answer(paths.data.clone(), enabled, forget, drive, emit),
         Inbound::PlayerLoad {
             load,
             external: to_external,

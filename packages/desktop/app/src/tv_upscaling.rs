@@ -55,6 +55,17 @@ fn serve(config_dir: &Path, data_dir: &Path) {
         mpv_conf: config_dir.join("mpv/mpv.conf"),
         library: std::path::absolute(&library).unwrap_or(library),
         cache: folder.join("pieces"),
+        // Trying it out keeps its pieces beside its settings.
+        drives: if std::env::var_os("AIOSTREAMS_TV_DIR").is_some() {
+            || Vec::new()
+        } else {
+            platform::drives
+        },
+        // Another port lets a copy for trying things run beside the user's own.
+        port: std::env::var("AIOSTREAMS_TV_PORT")
+            .ok()
+            .and_then(|p| p.parse().ok())
+            .unwrap_or(tv_upscaling::PORT),
         name: platform::device_name(),
         version: env!("CARGO_PKG_VERSION"),
         bind: if std::env::var_os("AIOSTREAMS_TV_DIR").is_some() {
@@ -85,7 +96,13 @@ pub fn start(store: &Store) {
 }
 
 /// Changes the setting where asked to, then says how it stands.
-pub fn answer(data_dir: PathBuf, enabled: Option<bool>, forget: bool, emit: impl Fn(Outbound)) {
+pub fn answer(
+    data_dir: PathBuf,
+    enabled: Option<bool>,
+    forget: bool,
+    drive: Option<String>,
+    emit: impl Fn(Outbound),
+) {
     let store = store(&data_dir);
     if let Some(on) = enabled {
         if let Err(e) = store.enable(on) {
@@ -93,12 +110,30 @@ pub fn answer(data_dir: PathBuf, enabled: Option<bool>, forget: bool, emit: impl
         }
         platform::run_at_login(on.then_some(SERVER));
     }
+    let drives = platform::drives();
+    if let Some(drive) = drive.filter(|d| drives.iter().any(|(p, _)| p.as_path() == Path::new(d)))
+        && let Err(e) = store.keep_on(&drive)
+    {
+        log::warn!("upscaling for TVs: {e}");
+    }
     if forget && let Err(e) = store.forget() {
         log::warn!("upscaling for TVs: {e}");
     }
     start(&store);
     let config = store.config();
+    let roomiest = drives.iter().max_by_key(|(_, free)| *free);
+    let drive = config
+        .drive
+        .as_ref()
+        .and_then(|d| drives.iter().find(|(p, _)| p.as_path() == Path::new(d)))
+        .or(roomiest)
+        .map(|(path, _)| path.display().to_string());
     emit(Outbound::TvUpscaling {
+        drive,
+        drives: drives
+            .iter()
+            .map(|(path, free)| (path.display().to_string(), *free))
+            .collect(),
         enabled: config.enabled,
         code: config.enabled.then(|| store.code().ok()).flatten(),
         address: tv_upscaling::address(),

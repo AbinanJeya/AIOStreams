@@ -13,7 +13,12 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
 /** Fork only. The page's side of pairing this TV with a computer that upscales for it. */
-class PcUpscaling(context: Context, private val tvName: () -> String, private val send: (JsonObject) -> Unit) {
+class PcUpscaling(
+    context: Context,
+    private val tvName: () -> String,
+    private val upNext: (key: String, url: String, headers: Map<String, String>) -> Unit,
+    private val send: (JsonObject) -> Unit,
+) {
     val link = PcLink(context)
     private val work = Executors.newSingleThreadExecutor { Thread(it, "pc-pairing") }
     private var found = emptyList<PcLink.Found>()
@@ -22,6 +27,11 @@ class PcUpscaling(context: Context, private val tvName: () -> String, private va
         if (type != "pc-upscaling") return false
         fun text(key: String) = message[key]?.jsonPrimitive?.contentOrNull.orEmpty()
         val action = text("action")
+        if (action == "next") {
+            val headers = (message["headers"] as? JsonObject)?.mapValues { it.value.jsonPrimitive.contentOrNull.orEmpty() }.orEmpty()
+            if (text("key").isNotEmpty() && text("url").startsWith("http")) upNext(text("key"), text("url"), headers)
+            return true
+        }
         work.execute {
             var error: String? = null
             when (action) {

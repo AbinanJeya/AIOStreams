@@ -64,6 +64,10 @@ internal class StreamCache(
     @Volatile
     var limitMb = 0
 
+    /** Fork: only a little of the file is fetched ahead, leaving the link to a computer's picture. */
+    @Volatile
+    var heldBack = false
+
     /** Memory stays short with the cache already at its least. */
     var onMemoryShort by memory::onShort
 
@@ -77,7 +81,7 @@ internal class StreamCache(
 
     fun play(url: String?) {
         stream?.close()
-        stream = url?.let(Uri::parse)?.takeIf(::cacheable)?.let { Stream(it, link, player, memory, budget(), aheadCap()) }
+        stream = url?.let(Uri::parse)?.takeIf(::cacheable)?.let { Stream(it, link, player, memory, budget(), aheadCap()) { heldBack } }
     }
 
     fun setDurationUs(us: Long) {

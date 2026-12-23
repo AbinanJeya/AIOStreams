@@ -3,8 +3,12 @@
 //! mpv.conf's `[upscaler-*]` AI presets encoding to HLS pieces. Every piece holds the same number of
 //! frames and keeps the video's own times, so a worker started anywhere makes the same pieces.
 //! Only the picture is sent: the TV plays the file's own sound and subtitles.
+//!
+//! Each video's pieces are kept in a folder of its own on a roomy drive, so skipping and watching
+//! again need no work twice. What the TV is about to need comes first, then the rest of the video,
+//! then the episode after it. The oldest go once they take too much room.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{IpAddr, TcpListener, TcpStream, UdpSocket};
 use std::path::{Path, PathBuf};
@@ -16,7 +20,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::mpv::{Event, Mpv};
+use crate::mpv::{Event, Kind, Mpv};
 
 pub const PORT: u16 = 47610;
 /// What a TV broadcasts to find computers.
@@ -25,9 +29,24 @@ const HELLO: &[u8] = b"aiostreams-upscaling?";
 const CODE_LIFE: Duration = Duration::from_secs(600);
 const CODE_TRIES: usize = 5;
 const PIECE_SECONDS: f64 = 2.0;
-/// Pieces made ahead of the last one asked for, and kept behind it.
+/// Where the drive is full, only this many pieces ahead of the last one asked for are made, and this
+/// many kept behind it.
 const AHEAD: u64 = 25;
 const BEHIND: u64 = 15;
+/// A gap at least this many pieces ahead can wait for what is being made now.
+const URGENT: u64 = 30;
+/// The most room all kept videos may take, and what stays free on their drive.
+const KEEP_BYTES: u64 = 60 << 30;
+const SPARE_BYTES: u64 = 20 << 30;
+const KEEP_FOR: Duration = Duration::from_secs(7 * 24 * 3600);
+/// The folder on the drive.
+const FOLDER: &str = "AIOStreams upscaled";
+/// How long the next episode is still worked on once nothing plays.
+const GRACE: Duration = Duration::from_secs(90);
+/// How often the room left is looked at.
+const ROOM_EVERY: Duration = Duration::from_secs(5);
+/// How often a video whose worker broke off is taken up again.
+const TRIES: u32 = 4;
 /// Within this many pieces of the newest one a request waits instead of starting over there.
 const NEAR: u64 = 4;
 const PIECE_WAIT: Duration = Duration::from_secs(20);
@@ -51,6 +70,8 @@ pub struct Config {
     pub tvs: Vec<Tv>,
     /// The app's own choice for anime, used where it is an AI preset.
     pub anime_upscaler: Option<String>,
+    /// The drive to keep pieces on, by its root; else the one with the most room.
+    pub drive: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -117,6 +138,10 @@ impl Store {
 
     pub fn enable(&self, on: bool) -> Result<Config, String> {
         self.change(|c| c.enabled = on)
+    }
+
+    pub fn keep_on(&self, drive: &str) -> Result<Config, String> {
+        self.change(|c| c.drive = Some(drive.to_owned()))
     }
 
     pub fn forget(&self) -> Result<Config, String> {
@@ -244,6 +269,9 @@ impl Rate {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Start {
+    /// Names the video whatever its address, which can change from one time to the next.
+    #[serde(default)]
+    key: Option<String>,
     url: String,
     #[serde(default)]
     headers: HashMap<String, String>,
@@ -254,18 +282,32 @@ pub struct Start {
     height: u64,
 }
 
+/// The episode after the one that plays, taken to be like it.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Next {
+    key: String,
+    url: String,
+    #[serde(default)]
+    headers: HashMap<String, String>,
+}
+
 /// `%n%` quotes the next `n` bytes in mpv's lists.
 fn quoted(value: &str) -> String {
     format!("%{}%{value}", value.len())
 }
 
 /// What the worker gives mpv to make pieces from `piece` on into `dir`.
-fn options(start: &Start, rate: Rate, vf: &str, piece: u64, dir: &Path) -> Vec<(String, String)> {
+fn options(
+    headers: &HashMap<String, String>,
+    rate: Rate,
+    vf: &str,
+    piece: u64,
+    dir: &Path,
+) -> Vec<(String, String)> {
     let path = |name: &str| dir.join(name).to_string_lossy().replace('\\', "/");
     // Half a frame early, so rounded times still start on the piece's first frame.
     let from = (piece as f64 * rate.piece() - 0.5 / rate.fps()).max(0.0);
-    let headers: Vec<String> = start
-        .headers
+    let headers: Vec<String> = headers
         .iter()
         .map(|(k, v)| quoted(&format!("{k}: {v}")))
         .collect();
@@ -306,7 +348,7 @@ fn options(start: &Start, rate: Rate, vf: &str, piece: u64, dir: &Path) -> Vec<(
                 quoted(&path("%d.ts"))
             ),
         ),
-        ("o", path("list.m3u8")),
+        ("o", path(&format!("{piece}.m3u8"))),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v))
@@ -382,6 +424,18 @@ pub fn work(prepare: impl Fn(&Path)) -> i32 {
                     println!("log {level} {prefix}: {text}");
                 }
             }
+            Some(Event::FileLoaded) => {
+                let read = |name| {
+                    mpv.get_property(name, Kind::Double)
+                        .and_then(|v| v.as_f64())
+                };
+                println!(
+                    "source {} {} {}",
+                    read("duration").unwrap_or(0.0),
+                    read("current-tracks/video/demux-fps").unwrap_or(0.0),
+                    read("current-tracks/video/demux-h").unwrap_or(0.0)
+                );
+            }
             Some(Event::EndFile { reason: "eof", .. }) => break,
             Some(Event::EndFile { error, .. }) => {
                 println!("failed {}", error.unwrap_or_else(|| "stopped".into()));
@@ -397,16 +451,44 @@ pub fn work(prepare: impl Fn(&Path)) -> i32 {
     std::process::exit(0)
 }
 
+/// What a worker says of the file it opened.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Source {
+    seconds: f64,
+    fps: f64,
+    height: f64,
+}
+
+impl Source {
+    fn read(text: &str) -> Option<Self> {
+        let mut numbers = text.split(' ').map(|n| n.parse().ok());
+        let mut next = || numbers.next().flatten();
+        Some(Self {
+            seconds: next()?,
+            fps: next()?,
+            height: next()?,
+        })
+    }
+}
+
+/// Makes the pieces of one gap.
 struct Worker {
     child: Child,
     control: TcpStream,
+    /// The video it is for, by its folder's name.
+    video: String,
     dir: PathBuf,
     first: u64,
+    /// The piece it makes now.
+    at: u64,
+    /// The piece after its gap, which is there already.
+    end: u64,
     started: Instant,
     paused: bool,
     /// Every piece it will make is there.
     done: Arc<AtomicBool>,
     failed: Arc<Mutex<Option<String>>>,
+    source: Arc<Mutex<Option<Source>>>,
 }
 
 impl Worker {
@@ -425,53 +507,169 @@ impl Worker {
         self.failed.lock().ok().and_then(|f| f.clone())
     }
 
-    /// The first piece it hasn't made, whether or not earlier ones were dropped.
-    fn next(&self, dropped: u64) -> u64 {
-        let mut n = self.first.max(dropped);
-        while self.dir.join(format!("{n}.ts")).is_file() {
-            n += 1;
-        }
-        n
-    }
-
     fn end(mut self) {
         let _ = self.child.kill();
         let _ = self.child.wait();
-        let _ = std::fs::remove_dir_all(&self.dir);
+        let Ok(files) = std::fs::read_dir(&self.dir) else {
+            return;
+        };
+        for file in files.flatten() {
+            let name = file.file_name();
+            let name = name.to_string_lossy();
+            if name.ends_with(".tmp") || name.ends_with(".m3u8") {
+                let _ = std::fs::remove_file(file.path());
+            }
+        }
     }
 }
 
-struct Session {
+/// What is kept beside a video's pieces.
+#[derive(Debug, Default, Clone, Serialize, Deserialize)]
+struct Info {
+    seconds: Option<f64>,
+    /// The picture's last piece is the one before.
+    finish: Option<u64>,
+}
+
+struct Video {
+    /// Its folder's name.
     id: String,
-    start: Start,
+    dir: PathBuf,
+    url: String,
+    headers: HashMap<String, String>,
     rate: Rate,
     vf: String,
     /// The picture size and filter an AI engine is built for.
     engine: String,
-    worker: Option<Worker>,
-    /// The piece the TV last asked for or skipped to.
-    wanted: u64,
-    /// Pieces before this one are deleted.
-    dropped: u64,
-    seen: Instant,
-    failed: Option<String>,
+    info: Info,
+    /// The pieces there are, by their size.
+    have: BTreeMap<u64, u64>,
+    tries: u32,
 }
 
-impl Session {
-    fn pieces(&self) -> u64 {
-        (self.start.duration_ms / 1000.0 / self.rate.piece())
-            .ceil()
-            .max(1.0) as u64
+/// The same for the same text on every start, unlike the standard library's.
+fn hash(text: &str) -> String {
+    let fnv = |seed: u64| {
+        text.bytes().fold(seed, |h, b| {
+            (h ^ u64::from(b)).wrapping_mul(0x0000_0100_0000_01b3)
+        })
+    };
+    format!(
+        "{:016x}{:016x}",
+        fnv(0xcbf2_9ce4_8422_2325),
+        fnv(0x9ae1_6a3b_2f90_404f)
+    )
+}
+
+impl Video {
+    fn id(key: &str, rate: Rate, vf: &str) -> String {
+        hash(&format!("{key}\n{}/{}\n{vf}", rate.num, rate.den))
+    }
+
+    fn open(
+        root: &Path,
+        key: &str,
+        (url, headers): (String, HashMap<String, String>),
+        rate: Rate,
+        (vf, engine): (String, String),
+    ) -> Result<Self, String> {
+        let id = Self::id(key, rate, &vf);
+        let dir = root.join(&id);
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        // Its time is when the video was last wanted.
+        std::fs::write(dir.join("used"), "").map_err(|e| e.to_string())?;
+        let info = std::fs::read_to_string(dir.join("info.json"))
+            .ok()
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or_default();
+        Ok(Self {
+            have: pieces_in(&dir),
+            id,
+            dir,
+            url,
+            headers,
+            rate,
+            vf,
+            engine,
+            info,
+            tries: 0,
+        })
+    }
+
+    fn save(&self) {
+        if let Ok(text) = serde_json::to_string(&self.info) {
+            let _ = std::fs::write(self.dir.join("info.json"), text);
+        }
+    }
+
+    /// How many pieces the file's length makes.
+    fn pieces(&self) -> Option<u64> {
+        self.info
+            .seconds
+            .map(|s| (s / self.rate.piece()).ceil().max(1.0) as u64)
+    }
+
+    /// The piece after the last there is a picture for, as far as known.
+    fn end(&self) -> u64 {
+        self.info.finish.or(self.pieces()).unwrap_or(u64::MAX)
+    }
+
+    fn missing(&self, from: u64) -> Option<u64> {
+        let end = self.end();
+        let mut n = from;
+        for (&there, _) in self.have.range(from..) {
+            if there != n {
+                break;
+            }
+            n += 1;
+        }
+        (n < end).then_some(n)
+    }
+
+    /// Where the gap `piece` is in ends.
+    fn gap_end(&self, piece: u64) -> u64 {
+        self.have
+            .range(piece..)
+            .next()
+            .map_or(self.end(), |(&n, _)| n)
+    }
+
+    /// The stretches there are, each as its first piece and the one after its last.
+    fn stretches(&self) -> Vec<(u64, u64)> {
+        let mut found: Vec<(u64, u64)> = Vec::new();
+        for &n in self.have.keys() {
+            match found.last_mut() {
+                Some((_, to)) if *to == n => *to += 1,
+                _ => found.push((n, n + 1)),
+            }
+        }
+        // Past the picture there is nothing to wait for.
+        if let (Some(finish), Some(pieces)) = (self.info.finish, self.pieces())
+            && let Some((_, to)) = found.last_mut()
+            && *to == finish
+        {
+            *to = pieces.max(finish);
+        }
+        found
+    }
+
+    fn bytes(&self) -> u64 {
+        self.have.values().sum()
+    }
+
+    fn drop_piece(&mut self, n: u64) {
+        self.have.remove(&n);
+        let _ = std::fs::remove_file(self.dir.join(format!("{n}.ts")));
     }
 
     fn playlist(&self) -> String {
         let piece = self.rate.piece();
-        let total = self.start.duration_ms / 1000.0;
+        let total = self.info.seconds.unwrap_or(0.0);
         let mut text = format!(
             "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXT-X-TARGETDURATION:{}\n#EXT-X-MEDIA-SEQUENCE:0\n#EXT-X-INDEPENDENT-SEGMENTS\n",
             piece.ceil()
         );
-        for n in 0..self.pieces() {
+        for n in 0..self.pieces().unwrap_or(0) {
             let length = (total - n as f64 * piece).clamp(0.001, piece);
             text += &format!("#EXTINF:{length:.6},\n{n}.ts\n");
         }
@@ -479,31 +677,215 @@ impl Session {
     }
 }
 
+fn pieces_in(dir: &Path) -> BTreeMap<u64, u64> {
+    let Ok(files) = std::fs::read_dir(dir) else {
+        return BTreeMap::new();
+    };
+    files
+        .flatten()
+        .filter_map(|file| {
+            let name = file.file_name();
+            let n = name.to_str()?.strip_suffix(".ts")?.parse().ok()?;
+            Some((n, file.metadata().ok()?.len()))
+        })
+        .collect()
+}
+
+/// The folders of videos in `root`, which nothing else is touched beside.
+fn kept(root: &Path) -> Vec<(String, PathBuf)> {
+    let Ok(dirs) = std::fs::read_dir(root) else {
+        return Vec::new();
+    };
+    dirs.flatten()
+        .filter(|d| d.file_type().is_ok_and(|t| t.is_dir()))
+        .filter_map(|d| Some((d.file_name().into_string().ok()?, d.path())))
+        .filter(|(name, _)| name.len() == 32 && name.bytes().all(|b| b.is_ascii_hexdigit()))
+        .collect()
+}
+
+fn clear(root: &Path) {
+    for (_, dir) in kept(root) {
+        let _ = std::fs::remove_dir_all(dir);
+    }
+    // Only once empty.
+    let _ = std::fs::remove_dir(root);
+}
+
+/// A video nobody plays now.
+struct Old {
+    dir: PathBuf,
+    bytes: u64,
+    used: SystemTime,
+}
+
+struct Session {
+    id: String,
+    /// What plays, by its folder's name.
+    video: String,
+    /// The piece the TV last asked for or skipped to.
+    wanted: u64,
+    seen: Instant,
+    failed: Option<String>,
+}
+
 #[derive(Default)]
 struct State {
+    root: PathBuf,
     session: Option<Session>,
-    /// A worker let go of while its AI engine was still being built, which it may finish.
-    building: Option<(String, Worker)>,
+    /// What plays and what plays next.
+    videos: Vec<Video>,
+    next: Option<String>,
+    /// When the last session ended.
+    ended: Option<Instant>,
+    worker: Option<Worker>,
     /// Engines that have worked before, so their workers can be ended at any time.
     built: HashSet<String>,
-    next_dir: u64,
+    old: Vec<Old>,
+    room_at: Option<Instant>,
+}
+
+/// What to do about the worker.
+#[derive(Debug, PartialEq)]
+enum Plan {
+    Keep,
+    Make { video: String, piece: u64 },
+    Rest,
 }
 
 impl State {
-    /// Ends the session's worker, or leaves it to finish an engine nobody would otherwise get.
-    fn release_worker(&mut self) {
-        let Some(session) = self.session.as_mut() else {
-            return;
-        };
-        let Some(worker) = session.worker.take() else {
-            return;
-        };
-        let fresh = worker.next(0) == worker.first && worker.failure().is_none();
-        if fresh && !self.built.contains(&session.engine) && self.building.is_none() {
-            self.building = Some((session.engine.clone(), worker));
-        } else {
-            worker.end();
+    fn video(&mut self, id: &str) -> Option<&mut Video> {
+        self.videos.iter_mut().find(|v| v.id == id)
+    }
+
+    /// What is worth making: what plays from where the TV is on, then its earlier gaps, then the next.
+    fn plan(&self) -> Plan {
+        let running = |id: &str| self.worker.as_ref().filter(|w| w.video == id);
+        let find = |id: &str| self.videos.iter().find(|v| v.id == id);
+        if let Some(session) = self.session.as_ref().filter(|s| s.failed.is_none())
+            && let Some(video) = find(&session.video)
+        {
+            let worker = running(&video.id);
+            if let Some(piece) = video.missing(session.wanted) {
+                let reached = worker.is_some_and(|w| w.at <= piece && piece <= w.at + NEAR);
+                if reached || (worker.is_some() && piece - session.wanted >= URGENT) {
+                    return Plan::Keep;
+                }
+                return Plan::Make {
+                    video: video.id.clone(),
+                    piece,
+                };
+            }
+            if let Some(piece) = video.missing(0) {
+                return if worker.is_some() {
+                    Plan::Keep
+                } else {
+                    Plan::Make {
+                        video: video.id.clone(),
+                        piece,
+                    }
+                };
+            }
         }
+        let wanted = self.session.is_some() || self.ended.is_some_and(|at| at.elapsed() < GRACE);
+        if let Some(video) = self.next.as_deref().filter(|_| wanted).and_then(find)
+            && let Some(piece) = video.missing(0)
+        {
+            return if running(&video.id).is_some() {
+                Plan::Keep
+            } else {
+                Plan::Make {
+                    video: video.id.clone(),
+                    piece,
+                }
+            };
+        }
+        Plan::Rest
+    }
+
+    /// Ending a worker that builds an engine would have the next one start on it all over.
+    fn builds(&self) -> bool {
+        self.worker.as_ref().is_some_and(|w| {
+            w.at == w.first
+                && w.failure().is_none()
+                && w.started.elapsed() < BUILD_LIMIT
+                && self
+                    .videos
+                    .iter()
+                    .any(|v| v.id == w.video && !self.built.contains(&v.engine))
+        })
+    }
+
+    fn failed(&mut self, id: &str, why: String) {
+        log::warn!("worker: {why}");
+        if self.next.as_deref() == Some(id) {
+            self.next = None;
+        }
+        if let Some(session) = self.session.as_mut().filter(|s| s.video == id) {
+            session.failed = Some(why);
+        }
+    }
+
+    /// Lets go of what neither plays nor plays next.
+    fn tidy(&mut self) {
+        let playing = self.session.as_ref().map(|s| s.video.clone());
+        let working = self.worker.as_ref().map(|w| w.video.clone());
+        let (keep, gone) = std::mem::take(&mut self.videos)
+            .into_iter()
+            .partition(|v| [&playing, &self.next, &working].contains(&&Some(v.id.clone())));
+        self.videos = keep;
+        for video in gone {
+            self.old.push(Old {
+                bytes: video.bytes(),
+                dir: video.dir,
+                used: SystemTime::now(),
+            });
+        }
+    }
+
+    /// Makes room on the drive; true where what plays may only be made a little ahead.
+    fn make_room(&mut self, free: Option<u64>) -> bool {
+        let used: u64 = self.videos.iter().map(Video::bytes).sum::<u64>()
+            + self.old.iter().map(|o| o.bytes).sum::<u64>();
+        let limit = free.map_or(KEEP_BYTES, |free| {
+            KEEP_BYTES.min((used + free).saturating_sub(SPARE_BYTES))
+        });
+        let mut over = used.saturating_sub(limit);
+        self.old.sort_by_key(|o| std::cmp::Reverse(o.used));
+        while let Some(oldest) = self.old.last() {
+            let stale = oldest.used.elapsed().is_ok_and(|age| age > KEEP_FOR);
+            if over == 0 && !stale {
+                break;
+            }
+            let _ = std::fs::remove_dir_all(&oldest.dir);
+            over = over.saturating_sub(oldest.bytes);
+            self.old.pop();
+        }
+        if over == 0 {
+            return false;
+        }
+        // The next episode is only worth what the one that plays leaves.
+        if let Some(next) = self.next.take() {
+            if self.worker.as_ref().is_some_and(|w| w.video == next)
+                && let Some(worker) = self.worker.take()
+            {
+                worker.end();
+            }
+            self.tidy();
+            return true;
+        }
+        if let Some((id, wanted)) = self.session.as_ref().map(|s| (s.video.clone(), s.wanted))
+            && let Some(video) = self.video(&id)
+        {
+            let before = wanted.saturating_sub(BEHIND);
+            while over > 0
+                && let Some((&n, &bytes)) = video.have.iter().next()
+                && n < before
+            {
+                video.drop_piece(n);
+                over = over.saturating_sub(bytes);
+            }
+        }
+        true
     }
 }
 
@@ -511,7 +893,11 @@ pub struct Setup {
     pub store: Store,
     pub mpv_conf: PathBuf,
     pub library: PathBuf,
+    /// Where to keep pieces if no drive will do.
     pub cache: PathBuf,
+    /// The computer's own drives by their roots, with their free bytes.
+    pub drives: fn() -> Vec<(PathBuf, u64)>,
+    pub port: u16,
     pub name: String,
     pub version: &'static str,
     pub bind: &'static str,
@@ -528,9 +914,7 @@ struct Server {
 
 /// Runs until the setting is turned off; false where another copy already does.
 pub fn serve(setup: Setup) -> Result<(), String> {
-    let listener = TcpListener::bind((setup.bind, PORT)).map_err(|e| e.to_string())?;
-    let _ = std::fs::remove_dir_all(&setup.cache);
-    std::fs::create_dir_all(&setup.cache).map_err(|e| e.to_string())?;
+    let listener = TcpListener::bind((setup.bind, setup.port)).map_err(|e| e.to_string())?;
     let built = setup
         .store
         .read::<HashSet<String>>("engines.json")
@@ -544,7 +928,7 @@ pub fn serve(setup: Setup) -> Result<(), String> {
         tries: AtomicUsize::new(0),
         connections: AtomicUsize::new(0),
     });
-    log::info!("upscaling for TVs on port {PORT}");
+    log::info!("upscaling for TVs on port {}", server.setup.port);
     let found = server.clone();
     std::thread::spawn(move || found.answer_search());
     let accepted = server.clone();
@@ -573,9 +957,16 @@ pub fn serve(setup: Setup) -> Result<(), String> {
         }
     }
     log::info!("turned off");
-    server.stop(None);
-    if let Some((_, worker)) = server.lock().building.take() {
+    let mut state = server.lock();
+    state.session = None;
+    state.next = None;
+    if let Some(worker) = state.worker.take() {
         worker.end();
+    }
+    if !server.setup.store.config().enabled
+        && let Some(root) = server.setup.store.read::<PathBuf>("folder.json")
+    {
+        clear(&root);
     }
     Ok(())
 }
@@ -666,7 +1057,7 @@ impl Server {
     }
 
     fn answer_search(&self) {
-        let Ok(socket) = UdpSocket::bind((self.setup.bind, PORT)) else {
+        let Ok(socket) = UdpSocket::bind((self.setup.bind, self.setup.port)) else {
             return;
         };
         let mut buffer = [0; 64];
@@ -682,7 +1073,7 @@ impl Server {
     }
 
     fn hello(&self) -> Value {
-        json!({ "name": self.setup.name, "port": PORT, "version": self.setup.version })
+        json!({ "name": self.setup.name, "port": self.setup.port, "version": self.setup.version })
     }
 
     fn answer(&self, mut client: TcpStream) -> Result<(), String> {
@@ -719,18 +1110,28 @@ impl Server {
                     Err(_) => Reply::error(BAD),
                 }
             }
-            ("GET", ["paired"]) | ("POST", ["start"]) => Reply::error(FORBIDDEN),
+            ("POST", ["resume"]) if self.paired(request) => {
+                let body = body();
+                match (body["key"].as_str(), body["positionMs"].as_f64()) {
+                    (Some(key), Some(ms)) => self.resume(key, ms),
+                    _ => Reply::error(BAD),
+                }
+            }
+            ("GET", ["paired"]) | ("POST", ["start" | "resume"]) => Reply::error(FORBIDDEN),
             // A session's id is as secret as the token, so the player needs no header.
-            ("GET", ["s", id, "list.m3u8"]) => self.with(id, |s| Reply {
+            ("GET", ["s", id, "list.m3u8"]) => self.with(id, |_, video| Reply {
                 status: "200 OK",
                 kind: "application/vnd.apple.mpegurl",
-                body: s.playlist().into_bytes(),
+                body: video.playlist().into_bytes(),
             }),
             ("GET", ["s", id, "state"]) => self.report(id),
             ("POST", ["s", id, "seek"]) => match body()["positionMs"].as_f64() {
                 Some(ms) => self.seek(id, ms),
                 None => Reply::error(BAD),
             },
+            ("POST", ["s", id, "next"]) => {
+                self.prepare(id, serde_json::from_slice(&request.body).ok())
+            }
             ("POST", ["s", id, "stop"]) => {
                 self.stop(Some(id));
                 Reply::json(json!({}))
@@ -793,15 +1194,55 @@ impl Server {
         }
     }
 
-    fn with(&self, id: &str, answer: impl FnOnce(&mut Session) -> Reply) -> Reply {
+    fn with(&self, id: &str, answer: impl FnOnce(&mut Session, &Video) -> Reply) -> Reply {
         let mut state = self.lock();
-        match state.session.as_mut().filter(|s| same(&s.id, id)) {
-            Some(session) => {
-                session.seen = Instant::now();
-                answer(session)
-            }
-            None => Reply::error(NOT_FOUND),
+        let State {
+            session, videos, ..
+        } = &mut *state;
+        if let Some(session) = session.as_mut().filter(|s| same(&s.id, id))
+            && let Some(video) = videos.iter().find(|v| v.id == session.video)
+        {
+            session.seen = Instant::now();
+            return answer(session, video);
         }
+        Reply::error(NOT_FOUND)
+    }
+
+    /// The folder for pieces, on the drive picked or else the one with the most room.
+    fn root(&self) -> PathBuf {
+        let chosen = self.setup.store.config().drive.map(PathBuf::from);
+        let mut drives = (self.setup.drives)();
+        drives
+            .sort_by_key(|(path, free)| (chosen.as_ref() != Some(path), std::cmp::Reverse(*free)));
+        let usable = |root: &PathBuf| {
+            let probe = root.join("used");
+            std::fs::create_dir_all(root).is_ok()
+                && std::fs::write(&probe, "").is_ok()
+                && std::fs::remove_file(&probe).is_ok()
+        };
+        let root = drives
+            .into_iter()
+            .map(|(path, _)| path.join(FOLDER))
+            .find(usable)
+            .unwrap_or_else(|| self.setup.cache.clone());
+        let store = &self.setup.store;
+        let before = store.read::<PathBuf>("folder.json");
+        if before.as_ref() != Some(&root) {
+            if let Some(before) = before {
+                clear(&before);
+            }
+            let _ = store.write("folder.json", &root);
+            log::info!("keeping pieces in {}", root.display());
+        }
+        root
+    }
+
+    /// Free bytes on the drive `root` is on, where that is known.
+    fn free(&self, root: &Path) -> Option<u64> {
+        (self.setup.drives)()
+            .into_iter()
+            .find(|(path, _)| root.starts_with(path))
+            .map(|(_, free)| free)
     }
 
     fn start(&self, start: Start) -> Reply {
@@ -822,111 +1263,316 @@ impl Server {
         let Some((preset, vf)) = filter(&conf, chosen.as_deref()) else {
             return no("this computer has no AI upscaler set up");
         };
-        let Ok(id) = secret() else {
-            return no("no randomness");
-        };
         log::info!(
             "start {}x{} at {:.3} fps with {preset}",
             start.width,
             start.height,
             rate.fps()
         );
-        self.stop(None);
+        let key = start.key.clone().unwrap_or_else(|| start.url.clone());
         let mut state = self.lock();
-        let wanted = rate.piece_at(start.position_ms);
+        let engine = format!("{}x{} {vf}", start.width, start.height);
+        let video = Video::id(&key, rate, &vf);
+        if state.video(&video).is_none() {
+            state.session = None;
+            state.next = None;
+            let root = self.root();
+            if root != state.root {
+                // The folder before is gone.
+                if let Some(worker) = state.worker.take() {
+                    worker.end();
+                }
+                state.videos.clear();
+                state.root = root;
+            }
+            let opened = Video::open(
+                &state.root,
+                &key,
+                (start.url.clone(), start.headers.clone()),
+                rate,
+                (vf, engine),
+            );
+            match opened {
+                Ok(opened) => state.videos.push(opened),
+                Err(e) => {
+                    log::warn!("folder: {e}");
+                    return no("its drive can't be written to");
+                }
+            }
+            let known: Vec<PathBuf> = state.videos.iter().map(|v| v.dir.clone()).collect();
+            state.old = kept(&state.root)
+                .into_iter()
+                .filter(|(_, dir)| !known.contains(dir))
+                .map(|(_, dir)| Old {
+                    bytes: pieces_in(&dir).values().sum(),
+                    used: std::fs::metadata(dir.join("used"))
+                        .and_then(|m| m.modified())
+                        .unwrap_or(UNIX_EPOCH),
+                    dir,
+                })
+                .collect();
+        }
+        if let Some(video) = state.video(&video) {
+            video.url = start.url;
+            video.headers = start.headers;
+            video.tries = 0;
+            video.info.seconds = Some(start.duration_ms / 1000.0);
+            video.save();
+        }
+        self.play(&mut state, video, start.position_ms)
+    }
+
+    /// Goes on with a video that is known here already, without the TV having opened it.
+    fn resume(&self, key: &str, position_ms: f64) -> Reply {
+        let mut state = self.lock();
+        let found = state
+            .videos
+            .iter()
+            .find(|v| {
+                v.info.seconds.is_some() && v.tries < TRIES && v.id == Video::id(key, v.rate, &v.vf)
+            })
+            .map(|v| (v.id.clone(), v.rate.piece_at(position_ms), v.missing(0)));
+        let Some((video, at, _)) = found else {
+            return Reply::json(json!({ "error": "not known" }));
+        };
+        // Enough to play until the rest is there.
+        let ready = state
+            .video(&video)
+            .is_some_and(|v| v.missing(at).is_none_or(|n| n >= at + NEAR));
+        if !ready {
+            return Reply::json(json!({ "error": "not ready" }));
+        }
+        self.play(&mut state, video, position_ms)
+    }
+
+    fn play(&self, state: &mut State, video: String, position_ms: f64) -> Reply {
+        let Ok(id) = secret() else {
+            return Reply::json(json!({ "error": "no randomness" }));
+        };
+        if state.next.as_ref() == Some(&video) {
+            state.next = None;
+        }
+        let Some(played) = state.video(&video) else {
+            return Reply::error(NOT_FOUND);
+        };
+        let (piece, seconds) = (played.rate.piece(), played.info.seconds.unwrap_or(0.0));
+        let wanted = played.rate.piece_at(position_ms);
         state.session = Some(Session {
             id: id.clone(),
-            engine: format!("{}x{} {vf}", start.width, start.height),
-            start,
-            rate,
-            vf,
-            worker: None,
+            video,
             wanted,
-            dropped: 0,
             seen: Instant::now(),
             failed: None,
         });
-        self.spawn(&mut state);
+        self.advance(state);
+        state.tidy();
         Reply::json(json!({
             "session": id,
-            "pieceMs": rate.piece() * 1000.0,
+            "pieceMs": piece * 1000.0,
+            "durationMs": seconds * 1000.0,
         }))
     }
 
-    /// Starts a worker at the piece wanted, unless another is still building an engine.
-    fn spawn(&self, state: &mut State) {
-        if state.building.is_some() {
+    /// Takes what is there to play next, or null for nothing.
+    fn prepare(&self, id: &str, next: Option<Next>) -> Reply {
+        let mut state = self.lock();
+        let playing = state
+            .session
+            .as_ref()
+            .filter(|s| same(&s.id, id))
+            .map(|s| s.video.clone());
+        let Some(playing) = playing.and_then(|p| state.videos.iter().find(|v| v.id == p)) else {
+            return Reply::error(NOT_FOUND);
+        };
+        let Some(next) =
+            next.filter(|n| n.url.starts_with("http://") || n.url.starts_with("https://"))
+        else {
+            state.next = None;
+            self.advance(&mut state);
+            state.tidy();
+            return Reply::json(json!({}));
+        };
+        let (rate, vf) = (playing.rate, playing.vf.clone());
+        let made_with = (vf.clone(), playing.engine.clone());
+        let video = Video::id(&next.key, rate, &vf);
+        if video == playing.id || state.next.as_ref() == Some(&video) {
+            return Reply::json(json!({}));
+        }
+        if state.video(&video).is_none() {
+            match Video::open(
+                &state.root,
+                &next.key,
+                (next.url, next.headers),
+                rate,
+                made_with,
+            ) {
+                Ok(opened) => {
+                    state.old.retain(|o| o.dir != opened.dir);
+                    state.videos.push(opened);
+                }
+                Err(e) => log::warn!("next: {e}"),
+            }
+        }
+        state.next = Some(video);
+        self.advance(&mut state);
+        state.tidy();
+        Reply::json(json!({}))
+    }
+
+    /// Takes in what the worker made, and has it make what is worth the most next.
+    fn advance(&self, state: &mut State) {
+        self.collect(state);
+        let plan = state.plan();
+        if plan == Plan::Keep || (state.worker.is_some() && state.builds()) {
             return;
         }
-        state.next_dir += 1;
-        let dir = self.setup.cache.join(state.next_dir.to_string());
-        let Some(session) = state.session.as_mut() else {
+        if let Some(worker) = state.worker.take() {
+            worker.end();
+        }
+        let Plan::Make { video: id, piece } = plan else {
             return;
         };
-        let first = session.wanted.min(session.pieces() - 1);
+        let Some(video) = state.videos.iter().find(|v| v.id == id) else {
+            return;
+        };
         let mut job = Job {
             library: self.setup.library.clone(),
-            url: session.start.url.clone(),
-            options: options(&session.start, session.rate, &session.vf, first, &dir),
+            url: video.url.clone(),
+            options: options(&video.headers, video.rate, &video.vf, piece, &video.dir),
             control: 0,
         };
-        session.dropped = session.dropped.min(first);
-        match run(&mut job, dir, first) {
-            Ok(worker) => session.worker = Some(worker),
-            Err(e) => {
-                log::warn!("worker: {e}");
-                session.failed = Some(e);
-            }
+        let playing = state.session.as_ref().is_some_and(|s| s.video == id);
+        log::info!(
+            "making {} from {:.0} s",
+            if playing {
+                "what plays"
+            } else {
+                "what plays next"
+            },
+            piece as f64 * video.rate.piece()
+        );
+        match run(&mut job, video, piece) {
+            Ok(worker) => state.worker = Some(worker),
+            Err(e) => state.failed(&id, e),
         }
     }
 
-    fn restart(&self, state: &mut State, piece: u64) {
-        if let Some(session) = state.session.as_mut() {
-            session.wanted = piece;
+    fn collect(&self, state: &mut State) {
+        let State {
+            worker: slot,
+            videos,
+            built,
+            ..
+        } = state;
+        let Some(worker) = slot.as_mut() else {
+            return;
+        };
+        let Some(video) = videos.iter_mut().find(|v| v.id == worker.video) else {
+            if let Some(worker) = slot.take() {
+                worker.end();
+            }
+            return;
+        };
+        // Before looking for pieces, as the last is there once this says so.
+        let done = worker.done.load(Ordering::SeqCst);
+        let failure = worker.failure();
+        while worker.at < worker.end
+            && let Ok(piece) = std::fs::metadata(video.dir.join(format!("{}.ts", worker.at)))
+        {
+            video.have.insert(worker.at, piece.len());
+            worker.at += 1;
         }
-        state.release_worker();
-        self.spawn(state);
+        let made = worker.at > worker.first;
+        if made && !built.contains(&video.engine) {
+            built.insert(video.engine.clone());
+            if let Err(e) = self.setup.store.write("engines.json", built) {
+                log::warn!("engines: {e}");
+            }
+        }
+        let id = video.id.clone();
+        let mut wrong = None;
+        // The next episode was only taken to be like the one before.
+        if video.info.seconds.is_none()
+            && let Some(source) = worker.source.lock().ok().and_then(|s| *s)
+        {
+            log::info!("what plays next: {source:?}");
+            // Not every file says its rate up front; the TV asks again with what it finds.
+            let other = source.fps > 0.0 && Rate::new(source.fps) != Some(video.rate);
+            if source.height > 1080.0 || other || source.seconds <= 0.0 {
+                wrong = Some("what plays next is not like this".to_owned());
+            } else {
+                video.info.seconds = Some(source.seconds);
+                worker.end = worker.end.min(video.end());
+                video.save();
+            }
+        }
+        let over = worker.at >= worker.end;
+        if wrong.is_none() && !over && !done && failure.is_none() {
+            return;
+        }
+        if wrong.is_none() && !over {
+            let short = video.pieces().is_some_and(|all| worker.at + 5 < all);
+            if done && !short {
+                video.info.finish = Some(worker.at);
+                video.save();
+            } else {
+                // The link broke off, so the last piece may be cut short.
+                if done && made {
+                    video.drop_piece(worker.at - 1);
+                }
+                video.tries += 1;
+                let why = failure.unwrap_or_else(|| "the video broke off".into());
+                if made && video.tries < TRIES {
+                    log::warn!("worker: {why}; going on");
+                } else {
+                    wrong = Some(why);
+                }
+            }
+        }
+        if let Some(worker) = slot.take() {
+            worker.end();
+        }
+        if let Some(why) = wrong {
+            state.failed(&id, why);
+        }
     }
 
     fn seek(&self, id: &str, ms: f64) -> Reply {
         let mut state = self.lock();
-        let Some(session) = state.session.as_mut().filter(|s| same(&s.id, id)) else {
+        let State {
+            session, videos, ..
+        } = &mut *state;
+        let Some(session) = session.as_mut().filter(|s| same(&s.id, id)) else {
             return Reply::error(NOT_FOUND);
         };
         session.seen = Instant::now();
-        let piece = session.rate.piece_at(ms).min(session.pieces() - 1);
-        session.wanted = piece;
-        if !reaches(session, piece) {
-            self.restart(&mut state, piece);
+        if let Some(video) = videos.iter().find(|v| v.id == session.video) {
+            session.wanted = video.rate.piece_at(ms).min(video.end().saturating_sub(1));
         }
+        self.advance(&mut state);
         Reply::json(json!({}))
     }
 
-    /// Which stretch is ready, from the piece wanted on.
+    /// Which stretches are ready, and the one from the piece wanted on for TVs that know only one.
     fn report(&self, id: &str) -> Reply {
-        let mut state = self.lock();
-        let building = state.building.is_some();
-        let built = state
-            .session
-            .as_ref()
-            .is_some_and(|s| state.built.contains(&s.engine));
-        let Some(session) = state.session.as_mut().filter(|s| same(&s.id, id)) else {
-            return Reply::error(NOT_FOUND);
+        let building = {
+            let mut state = self.lock();
+            self.advance(&mut state);
+            state.builds()
         };
-        session.seen = Instant::now();
-        let piece = session.rate.piece() * 1000.0;
-        let from = session
-            .worker
-            .as_ref()
-            .map(|w| w.first.max(session.dropped));
-        let to = session.worker.as_ref().map(|w| w.next(session.dropped));
-        let made = from.zip(to).filter(|(from, to)| to > from);
-        Reply::json(json!({
-            "failed": session.failed,
-            "building": building || (made.is_none() && !built),
-            "fromMs": made.map(|(from, _)| from as f64 * piece),
-            "toMs": made.map(|(_, to)| to as f64 * piece),
-        }))
+        self.with(id, |session, video| {
+            let piece = video.rate.piece() * 1000.0;
+            let ms = |n: u64| n as f64 * piece;
+            let stretches = video.stretches();
+            let near = stretches.iter().find(|(_, to)| *to > session.wanted);
+            Reply::json(json!({
+                "failed": session.failed,
+                "building": building,
+                "fromMs": near.map(|(from, _)| ms(*from)),
+                "toMs": near.map(|(_, to)| ms(*to)),
+                "ready": stretches.iter().map(|(from, to)| [ms(*from), ms(*to)]).collect::<Vec<_>>(),
+            }))
+        })
     }
 
     fn piece(&self, id: &str, n: u64) -> Reply {
@@ -935,23 +1581,24 @@ impl Server {
         loop {
             let found = {
                 let mut state = self.lock();
-                let Some(session) = state.session.as_mut().filter(|s| same(&s.id, id)) else {
+                let State {
+                    session, videos, ..
+                } = &mut *state;
+                let Some(session) = session.as_mut().filter(|s| same(&s.id, id)) else {
+                    return Reply::error(NOT_FOUND);
+                };
+                let Some(video) = videos.iter().find(|v| v.id == session.video) else {
                     return Reply::error(NOT_FOUND);
                 };
                 session.seen = Instant::now();
-                if session.failed.is_some() || n >= session.pieces() {
+                if video.pieces().is_none_or(|all| n >= all) {
                     return Reply::error(NOT_FOUND);
                 }
                 if !asked {
                     asked = true;
                     session.wanted = n;
                 }
-                let worker = session.worker.as_ref();
-                let file = worker
-                    .map(|w| w.dir.join(format!("{n}.ts")))
-                    .filter(|f| f.is_file());
-                let ended = worker.is_some_and(|w| w.done.load(Ordering::SeqCst) && n >= w.first);
-                if file.is_none() && ended {
+                if video.info.finish.is_some_and(|finish| n >= finish) {
                     // Sound that goes on after the picture.
                     return Reply {
                         status: "200 OK",
@@ -959,10 +1606,14 @@ impl Server {
                         body: Vec::new(),
                     };
                 }
-                if file.is_none() && !reaches(session, n) {
-                    self.restart(&mut state, n);
+                if video.have.contains_key(&n) {
+                    Some(video.dir.join(format!("{n}.ts")))
+                } else if session.failed.is_some() {
+                    return Reply::error(NOT_FOUND);
+                } else {
+                    self.advance(&mut state);
+                    None
                 }
-                file
             };
             if let Some(file) = found {
                 return match std::fs::read(&file) {
@@ -988,91 +1639,53 @@ impl Server {
             .as_ref()
             .is_some_and(|s| id.is_none_or(|id| same(&s.id, id)))
         {
-            state.release_worker();
             state.session = None;
+            state.ended = Some(Instant::now());
+            self.advance(&mut state);
+            // What just played stays known for a while, for going back to it.
         }
     }
 
-    /// Twice a second: holds and drops pieces, and notices what ended. True while a TV plays.
+    /// Twice a second. True while there is work or a TV plays.
     fn tend(&self) -> bool {
         let mut state = self.lock();
-        let state = &mut *state;
-        if let Some((engine, worker)) = state.building.take() {
-            let made = worker.next(0) > worker.first;
-            let over = worker.failure().is_some() || worker.started.elapsed() > BUILD_LIMIT;
-            if made || over {
-                log::info!(
-                    "engine for {engine}: {}",
-                    if made { "built" } else { "gave up" }
-                );
-                if made {
-                    self.note_built(&mut state.built, engine);
-                }
-                worker.end();
-                if state.session.as_ref().is_some_and(|s| s.worker.is_none()) {
-                    self.spawn(state);
-                }
-            } else {
-                state.building = Some((engine, worker));
-            }
-        }
         if state
             .session
             .as_ref()
             .is_some_and(|s| s.seen.elapsed() > QUIET)
         {
             log::info!("the TV went quiet");
-            state.release_worker();
             state.session = None;
+            state.ended = Some(Instant::now());
         }
-        let Some(session) = state.session.as_mut() else {
-            return state.building.is_some();
-        };
-        let Some(worker) = session.worker.as_mut() else {
-            return true;
-        };
-        if session.failed.is_none()
-            && let Some(e) = worker.failure()
-        {
-            log::warn!("worker: {e}");
-            session.failed = Some(e);
+        self.advance(&mut state);
+        if state.session.is_none() && state.ended.is_some_and(|at| at.elapsed() > GRACE) {
+            state.ended = None;
+            state.next = None;
+            state.tidy();
         }
-        let next = worker.next(session.dropped);
-        if next > worker.first && !state.built.contains(&session.engine) {
-            self.note_built(&mut state.built, session.engine.clone());
-        }
-        // Only while playing back what this worker makes.
-        if session.wanted >= worker.first {
-            let ahead = next.saturating_sub(session.wanted);
-            if ahead >= AHEAD {
-                worker.pause(true);
-            } else if ahead < AHEAD - 5 {
-                worker.pause(false);
+        if state.worker.is_some() && state.room_at.is_none_or(|at| at.elapsed() > ROOM_EVERY) {
+            state.room_at = Some(Instant::now());
+            let free = self.free(&state.root);
+            let tight = state.make_room(free);
+            let State {
+                session,
+                worker,
+                videos,
+                ..
+            } = &mut *state;
+            if let Some(worker) = worker.as_mut() {
+                let far = session.as_ref().is_some_and(|s| {
+                    videos
+                        .iter()
+                        .any(|v| v.id == s.video && s.video == worker.video)
+                        && worker.at > s.wanted + AHEAD
+                });
+                worker.pause(tight && far);
             }
-            let keep = session.wanted.saturating_sub(BEHIND).min(next);
-            for n in session.dropped.max(worker.first)..keep {
-                let _ = std::fs::remove_file(worker.dir.join(format!("{n}.ts")));
-            }
-            session.dropped = session.dropped.max(keep);
         }
-        true
+        state.session.is_some() || state.worker.is_some()
     }
-
-    fn note_built(&self, built: &mut HashSet<String>, engine: String) {
-        built.insert(engine);
-        if let Err(e) = self.setup.store.write("engines.json", built) {
-            log::warn!("engines: {e}");
-        }
-    }
-}
-
-/// Whether the session's worker has or soon makes `piece`.
-fn reaches(session: &Session, piece: u64) -> bool {
-    let Some(worker) = &session.worker else {
-        // One starts once the engine being built is done.
-        return true;
-    };
-    piece >= worker.first.max(session.dropped) && piece <= worker.next(session.dropped) + NEAR
 }
 
 fn accept(listener: &TcpListener) -> Result<TcpStream, String> {
@@ -1090,8 +1703,7 @@ fn accept(listener: &TcpListener) -> Result<TcpStream, String> {
     }
 }
 
-fn run(job: &mut Job, dir: PathBuf, first: u64) -> Result<Worker, String> {
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+fn run(job: &mut Job, video: &Video, first: u64) -> Result<Worker, String> {
     let listener = TcpListener::bind(("127.0.0.1", 0)).map_err(|e| e.to_string())?;
     job.control = listener.local_addr().map_err(|e| e.to_string())?.port();
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
@@ -1124,8 +1736,9 @@ fn run(job: &mut Job, dir: PathBuf, first: u64) -> Result<Worker, String> {
     };
     let done = Arc::new(AtomicBool::new(false));
     let failed = Arc::new(Mutex::new(None));
+    let source = Arc::new(Mutex::new(None));
     if let Some(output) = child.stdout.take() {
-        let (done, failed) = (done.clone(), failed.clone());
+        let (done, failed, source) = (done.clone(), failed.clone(), source.clone());
         std::thread::spawn(move || {
             for line in BufReader::new(output).lines().map_while(Result::ok) {
                 match line.split_once(' ') {
@@ -1133,6 +1746,11 @@ fn run(job: &mut Job, dir: PathBuf, first: u64) -> Result<Worker, String> {
                     Some(("failed", why)) => {
                         if let Ok(mut failed) = failed.lock() {
                             *failed = Some(why.to_owned());
+                        }
+                    }
+                    Some(("source", text)) => {
+                        if let Ok(mut source) = source.lock() {
+                            *source = Source::read(text);
                         }
                     }
                     _ if line == "done" => done.store(true, Ordering::SeqCst),
@@ -1150,12 +1768,16 @@ fn run(job: &mut Job, dir: PathBuf, first: u64) -> Result<Worker, String> {
     Ok(Worker {
         child,
         control,
-        dir,
+        video: video.id.clone(),
+        dir: video.dir.clone(),
         first,
+        at: first,
+        end: video.gap_end(first),
         started: Instant::now(),
         paused: false,
         done,
         failed,
+        source,
     })
 }
 
@@ -1163,15 +1785,47 @@ fn run(job: &mut Job, dir: PathBuf, first: u64) -> Result<Worker, String> {
 mod tests {
     use super::*;
 
-    fn start() -> Start {
-        Start {
-            url: "http://host/a.mkv".into(),
-            headers: HashMap::from([("X-A".into(), "b, c".into())]),
-            position_ms: 13_000.0,
-            duration_ms: 10_000.0,
-            frame_rate: 23.976,
-            width: 1920,
-            height: 1080,
+    fn film() -> Rate {
+        Rate::new(23.976).unwrap()
+    }
+
+    fn video(id: &str, seconds: Option<f64>, have: &[u64]) -> Video {
+        Video {
+            id: id.into(),
+            dir: PathBuf::new(),
+            url: String::new(),
+            headers: HashMap::new(),
+            rate: film(),
+            vf: String::new(),
+            engine: "e".into(),
+            info: Info {
+                seconds,
+                finish: None,
+            },
+            have: have.iter().map(|&n| (n, 10)).collect(),
+            tries: 0,
+        }
+    }
+
+    fn state(videos: Vec<Video>, wanted: u64) -> State {
+        State {
+            session: Some(Session {
+                id: "s".into(),
+                video: videos[0].id.clone(),
+                wanted,
+                seen: Instant::now(),
+                failed: None,
+            }),
+            next: videos.get(1).map(|v| v.id.clone()),
+            videos,
+            ..State::default()
+        }
+    }
+
+    fn makes(video: &str, piece: u64) -> Plan {
+        Plan::Make {
+            video: video.into(),
+            piece,
         }
     }
 
@@ -1201,9 +1855,15 @@ mod tests {
     #[test]
     fn starts_on_a_piece() {
         let rate = Rate::new(23.976).unwrap();
-        let made: HashMap<_, _> = options(&start(), rate, "x", 6, Path::new(r"C:\a b"))
-            .into_iter()
-            .collect();
+        let made: HashMap<_, _> = options(
+            &HashMap::from([("X-A".into(), "b, c".into())]),
+            rate,
+            "x",
+            6,
+            Path::new(r"C:\a b"),
+        )
+        .into_iter()
+        .collect();
         assert_eq!(made["start"], "11.991146");
         assert_eq!(made["http-header-fields"], "%9%X-A: b, c");
         assert!(made["ofopts"].ends_with("start_number=6,hls_segment_filename=%12%C:/a b/%d.ts"));
@@ -1211,22 +1871,83 @@ mod tests {
 
     #[test]
     fn lists_every_piece() {
-        let start = start();
-        let session = Session {
-            id: "a".into(),
-            rate: Rate::new(start.frame_rate).unwrap(),
-            start,
-            vf: String::new(),
-            engine: String::new(),
-            worker: None,
-            wanted: 0,
-            dropped: 0,
-            seen: Instant::now(),
-            failed: None,
-        };
-        let list = session.playlist();
+        let list = video("a", Some(10.0), &[]).playlist();
         assert_eq!(list.matches("#EXTINF").count(), 5);
         assert!(list.contains("#EXTINF:2.002000,\n3.ts\n#EXTINF:1.992000,\n4.ts"));
+    }
+
+    #[test]
+    fn knows_its_gaps() {
+        let mut v = video("a", Some(20.0), &[0, 1, 4, 5]);
+        assert_eq!(v.pieces(), Some(10));
+        assert_eq!(
+            (v.missing(0), v.missing(4), v.missing(3)),
+            (Some(2), Some(6), Some(3))
+        );
+        assert_eq!((v.gap_end(2), v.gap_end(6)), (4, 10));
+        assert_eq!(v.stretches(), [(0, 2), (4, 6)]);
+        // The picture ends before the sound does.
+        v.info.finish = Some(6);
+        assert_eq!(v.missing(4), None);
+        assert_eq!(v.stretches(), [(0, 2), (4, 10)]);
+        // How long it is isn't known yet.
+        assert_eq!(video("b", None, &[0]).missing(0), Some(1));
+    }
+
+    #[test]
+    fn makes_what_is_needed_first() {
+        let all: Vec<u64> = (0..10).collect();
+        // From where the TV is, then the gap behind it, then the next episode, then nothing.
+        let first = || video("a", Some(20.0), &[0, 1, 4, 5]);
+        let next = |have: &[u64]| video("b", Some(20.0), have);
+        assert_eq!(state(vec![first(), next(&[])], 4).plan(), makes("a", 6));
+        let behind = video("a", Some(20.0), &[0, 5, 6, 7, 8, 9]);
+        assert_eq!(state(vec![behind, next(&[])], 5).plan(), makes("a", 1));
+        let whole = || video("a", Some(20.0), &all);
+        assert_eq!(state(vec![whole(), next(&[0])], 5).plan(), makes("b", 1));
+        assert_eq!(state(vec![whole(), next(&all)], 5).plan(), Plan::Rest);
+        // The next episode goes on for a moment after the TV stops, then no more.
+        let mut stopped = state(vec![whole(), next(&[0])], 5);
+        stopped.session = None;
+        assert_eq!(stopped.plan(), Plan::Rest);
+        stopped.ended = Some(Instant::now());
+        assert_eq!(stopped.plan(), makes("b", 1));
+    }
+
+    #[test]
+    fn makes_room_from_the_oldest() {
+        let dir = std::env::temp_dir().join(format!("aio-room-{}", std::process::id()));
+        let old = |name: &str, bytes, days: u64| Old {
+            dir: dir.join(name),
+            bytes,
+            used: SystemTime::now() - Duration::from_secs(days * 24 * 3600),
+        };
+        let mut state = state(vec![video("a", Some(20.0), &[0])], 0);
+        state.old = vec![
+            old("new", 10 << 30, 1),
+            old("older", 10 << 30, 3),
+            old("stale", 1, 30),
+        ];
+        // Plenty of room: only what is long unused goes.
+        assert!(!state.make_room(Some(500 << 30)));
+        assert_eq!(state.old.len(), 2);
+        // 15 GB free where 20 should be.
+        assert!(!state.make_room(Some(15 << 30)));
+        assert_eq!(state.old.len(), 1);
+        assert!(state.old[0].dir.ends_with("new"));
+        // Nothing left to remove, so it may only stay a little ahead.
+        assert!(state.make_room(Some(0)));
+    }
+
+    #[test]
+    fn clears_only_its_own() {
+        let root = std::env::temp_dir().join(format!("aio-clear-{}", std::process::id()));
+        std::fs::create_dir_all(root.join(hash("a"))).unwrap();
+        std::fs::create_dir_all(root.join("holiday")).unwrap();
+        clear(&root);
+        assert!(!root.join(hash("a")).exists() && root.join("holiday").exists());
+        std::fs::remove_dir_all(&root).unwrap();
+        assert_eq!(hash("a").len(), 32);
     }
 
     #[test]
