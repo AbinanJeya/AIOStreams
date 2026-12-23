@@ -246,7 +246,8 @@ internal class PcPicture(
     }
 
     private fun restartAt(positionMs: Long, afterMs: Long = 0) {
-        askedForMs = positionMs + headStartMs + afterMs
+        // Too little costs nothing, as the computer is faster than playback; too much is waited for.
+        askedForMs = positionMs + minOf(headStartMs, SKIP_START_MS) + afterMs
         askedAt = now()
         measured = false
         status = "starting"
@@ -360,6 +361,7 @@ internal class PcPicture(
         const val SHOWING_TICK_MS = 1000L
         /** How far ahead of playback the computer starts, until it is known how long it takes to have some ready. */
         const val HEAD_START_MS = 7000L
+        const val SKIP_START_MS = 4000L
         const val LEAST_START_MS = 3000L
         const val MOST_START_MS = 12_000L
         const val SPARE_MS = 1000L

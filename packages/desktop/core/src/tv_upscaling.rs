@@ -307,6 +307,11 @@ fn options(
     let path = |name: &str| dir.join(name).to_string_lossy().replace('\\', "/");
     // Half a frame early, so rounded times still start on the piece's first frame.
     let from = (piece as f64 * rate.piece() - 0.5 / rate.fps()).max(0.0);
+    let trim = if piece > 0 {
+        format!("trim=start={from:.6},")
+    } else {
+        String::new()
+    };
     let headers: Vec<String> = headers
         .iter()
         .map(|(k, v)| quoted(&format!("{k}: {v}")))
@@ -322,14 +327,18 @@ fn options(
         ("demuxer-max-bytes", "256MiB".into()),
         ("rebase-start-time", "no".into()),
         ("orawts", "yes".into()),
-        ("hr-seek", "yes".into()),
+        // An exact seek would upscale everything from the keyframe on, only to drop it.
+        ("hr-seek", "no".into()),
         ("start", format!("{from:.6}")),
         (
             "stream-lavf-o",
             "reconnect=1,reconnect_streamed=1,reconnect_delay_max=15".into(),
         ),
         ("http-header-fields", headers.join(",")),
-        ("vf", format!("fps=fps={}/{},{vf}", rate.num, rate.den)),
+        (
+            "vf",
+            format!("fps=fps={}/{},{trim}{vf}", rate.num, rate.den),
+        ),
         ("ovc", "hevc_nvenc".into()),
         (
             "ovcopts",
@@ -1865,6 +1874,7 @@ mod tests {
         .into_iter()
         .collect();
         assert_eq!(made["start"], "11.991146");
+        assert_eq!(made["vf"], "fps=fps=24000/1001,trim=start=11.991146,x");
         assert_eq!(made["http-header-fields"], "%9%X-A: b, c");
         assert!(made["ofopts"].ends_with("start_number=6,hls_segment_filename=%12%C:/a b/%d.ts"));
     }
