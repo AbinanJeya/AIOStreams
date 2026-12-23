@@ -430,6 +430,9 @@ function AnimatedPoster({ src }: { src: string }) {
   );
 }
 
+/** Fork: lets two badges fit side by side on a phone's narrow posters. */
+const COMPACT = 'max-sm:px-1.5 max-sm:text-[0.625rem] max-sm:leading-4';
+
 export function PosterCard(props: PosterCardProps) {
   const { href, image, title, subtitle, itemType, watched } = props;
   const { favourite, unwatched, progress, rating, completion } = props;
@@ -484,7 +487,11 @@ export function PosterCard(props: PosterCardProps) {
         {!watched && !!unwatched && (
           <span
             data-ui="unwatched-count"
-            className="absolute end-2 top-2 z-[2] rounded-full bg-brand-500 px-2 py-0.5 text-xs font-semibold text-white shadow"
+            className={cn(
+              'absolute end-2 top-2 z-[2] rounded-full bg-brand-500 px-2 py-0.5 text-xs font-semibold text-white shadow',
+              completion && COMPACT,
+              completion && 'max-sm:end-1'
+            )}
           >
             {completion?.episodes ?? unwatched}
           </span>
@@ -504,6 +511,8 @@ export function PosterCard(props: PosterCardProps) {
             data-ui="completion"
             className={cn(
               'absolute start-2 z-[2] rounded-full bg-black/70 px-2 py-0.5 text-xs font-semibold tabular-nums text-white shadow',
+              COMPACT,
+              'max-sm:start-1',
               mine == null ? 'top-2' : 'top-9'
             )}
           >
