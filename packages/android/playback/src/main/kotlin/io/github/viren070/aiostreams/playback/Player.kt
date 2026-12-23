@@ -32,6 +32,8 @@ data class LoadRequest(
     val audioLanguages: List<String>,
     val subtitleLanguages: List<String>,
     val subtitleMode: SubtitleMode,
+    /** Fork: names the version whatever its address, for a computer that upscales it. */
+    val key: String? = null,
 )
 
 /** A track to show, or none at all with a null id. */
@@ -209,6 +211,7 @@ object PlayerProtocol {
             audioLanguages = languages(message["audioLanguages"]),
             subtitleLanguages = languages(message["subtitleLanguages"]),
             subtitleMode = modes[message.text("subtitleMode")] ?: SubtitleMode.DEFAULT,
+            key = message.text("key"),
         )
     }
 

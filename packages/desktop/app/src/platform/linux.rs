@@ -824,3 +824,8 @@ pub fn libmpv_candidates() -> Vec<PathBuf> {
 pub fn run_at_login(_argument: Option<&str>) {}
 
 pub fn keep_running(_on: bool) {}
+
+/// Fork: only Windows upscales for TVs.
+pub fn drives() -> Vec<(PathBuf, u64)> {
+    Vec::new()
+}

@@ -201,6 +201,9 @@ export type ShellMessage =
       code: string | null;
       address: string | null;
       tvs: string[];
+      /** Where upscaled video is kept, and where it could be, with the bytes free. */
+      drive: string | null;
+      drives: [path: string, free: number][];
     }
   | { type: 'voice-hearing'; level?: number; text: string | null }
   | {

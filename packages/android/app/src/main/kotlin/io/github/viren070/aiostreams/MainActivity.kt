@@ -116,7 +116,12 @@ class MainActivity : ComponentActivity() {
     }
     private val voice = Voice(this) { page.send(it) }
     private lateinit var frameRates: FrameRateMatch
-    private val pc by lazy { if (onTv()) PcUpscaling(this, ::deviceName) { message -> runOnUiThread { page.send(message) } } else null }
+    private val pc by lazy {
+        if (!onTv()) return@lazy null
+        PcUpscaling(this, ::deviceName, { key, url, headers -> runOnUiThread { playback.upNext(key, url, headers) } }) { message ->
+            runOnUiThread { page.send(message) }
+        }
+    }
     private val phone = PhoneSetup(this) { message -> runOnUiThread { page.send(message) } }
     /** False when onCreate only showed the outdated WebView message. */
     private val started get() = ::page.isInitialized

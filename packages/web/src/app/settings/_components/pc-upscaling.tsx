@@ -1,6 +1,7 @@
 /* eslint-disable lingui/no-unlocalized-strings -- fork only: a text without a translation shows as its id */
 import React from 'react';
 import { Button } from '@aiostreams/ui/button';
+import { Select } from '@aiostreams/ui/select';
 import { Switch } from '@aiostreams/ui/switch';
 import { TextInput } from '@aiostreams/ui/text-input';
 import { useUpscalerOptions } from '@/lib/hosts/shell/upscalers';
@@ -8,6 +9,7 @@ import {
   findPcs,
   forgetPc,
   forgetTvs,
+  keepTvVideosOn,
   pairPc,
   upscaleForTvs,
   usePcUpscaling,
@@ -34,7 +36,7 @@ export function PcUpscalingCard() {
       <SettingsCard name="pc-upscaling" title="Upscaling by a computer">
         <SettingsRow
           label={`Paired with ${name}`}
-          help="Anime up to 1080p starts as it is, and changes to the computer's 4K picture once that is ready. The computer has to be on. Without it, everything plays as it is."
+          help="Anime up to 1080p starts as it is, and changes to the computer's larger picture once that is ready. The next episode is made ahead, so it can start with it. The computer has to be on. Without it, everything plays as it is."
         >
           <Button intent="gray-outline" onClick={forgetPc}>
             Unpair
@@ -93,7 +95,7 @@ export function PcUpscalingCard() {
 export function TvUpscalingCard() {
   const state = useTvUpscaling(!!useUpscalerOptions());
   if (!state) return null;
-  const { enabled, code, address, tvs } = state;
+  const { enabled, code, address, tvs, drive, drives = [] } = state;
   return (
     <SettingsCard name="tv-upscaling" title="Upscaling for a TV">
       <Switch
@@ -110,6 +112,18 @@ export function TvUpscalingCard() {
         >
           <span className="text-2xl font-semibold tracking-widest">{code}</span>
         </SettingsRow>
+      )}
+      {enabled && drive && (
+        <Select
+          label="Keep upscaled video on"
+          help="Whole episodes are made ahead, so skipping stays upscaled. They take up to 60 GB. The oldest go first, and 20 GB always stays free. A hard drive is fast enough."
+          options={drives.map(([path, free]) => ({
+            value: path,
+            label: `${path} (${Math.round(free / 2 ** 30)} GB free)`,
+          }))}
+          value={drive}
+          onValueChange={keepTvVideosOn}
+        />
       )}
       {enabled && tvs.length > 0 && (
         <SettingsRow label="Paired TVs" help={tvs.join(', ')}>

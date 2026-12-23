@@ -3,7 +3,6 @@ picture is the video with its colours inverted, so a screenshot tells which one 
 import json
 import math
 import re
-import shutil
 import subprocess
 import tempfile
 import threading
@@ -15,32 +14,42 @@ from pathlib import Path
 VIDEO = "http://127.0.0.1:8080/anime.mkv"
 FRAMES, FPS = 48, 24000 / 1001
 PIECE = FRAMES / FPS
-now = {"worker": None, "dir": None, "first": 0, "asked": None}
+videos = {}
+now = {"video": None}
 lock = threading.Lock()
 
 
-def work(position_ms):
-    """Makes pieces from the one `position_ms` is in."""
-    first = int(position_ms / 1000 / PIECE + 1e-6)
-    if now["worker"]:
-        now["worker"].kill()
-        now["worker"].wait()
-        shutil.rmtree(now["dir"], ignore_errors=True)
-    folder = tempfile.mkdtemp()
-    start = max(0, first * PIECE - 0.5 / FPS)
-    now.update(first=first, dir=folder, worker=subprocess.Popen([
+def work(video, position_ms=0):
+    """Makes the video's pieces from the one `position_ms` is in, unless that is there or soon will be."""
+    piece = int(position_ms / 1000 / PIECE + 1e-6)
+    if any(first <= piece < to + 4 for first, to in made(video)):
+        return
+    if video["worker"]:
+        video["worker"].kill()
+        video["worker"].wait()
+    start, folder = max(0, piece * PIECE - 0.5 / FPS), video["dir"]
+    video["firsts"].append(piece)
+    video["worker"] = subprocess.Popen([
         "ffmpeg", "-loglevel", "error", "-copyts", "-ss", f"{start:.6f}", "-i", VIDEO, "-an", "-sn",
         "-vf", "fps=24000/1001,negate", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "30", "-pix_fmt", "yuv420p",
         "-g", str(FRAMES), "-keyint_min", str(FRAMES), "-sc_threshold", "0", "-bf", "0", "-muxdelay", "0",
         "-muxpreload", "0", "-f", "hls", "-hls_time", f"{PIECE - 0.1:.3f}", "-hls_list_size", "0", "-hls_flags",
-        "temp_file", "-start_number", str(first), "-hls_segment_filename", f"{folder}/%d.ts", f"{folder}/list.m3u8"]))
+        "temp_file", "-start_number", str(piece), "-hls_segment_filename", f"{folder}/%d.ts", f"{folder}/{piece}.m3u8"])
 
 
-def made():
-    n = now["first"]
-    while Path(now["dir"], f"{n}.ts").is_file():
-        n += 1
-    return n
+def made(video):
+    """The stretches of pieces there are."""
+    found = []
+    for first in sorted(video["firsts"]):
+        to = first
+        while Path(video["dir"], f"{to}.ts").is_file():
+            to += 1
+        found.append((first, to))
+    return found
+
+
+def video_for(key):
+    return videos.setdefault(key, {"key": key, "worker": None, "dir": tempfile.mkdtemp(), "firsts": [], "duration": None})
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -52,32 +61,45 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def play(self, video):
+        now["video"] = video
+        self.answer({"session": "test", "pieceMs": PIECE * 1000, "durationMs": video["duration"]})
+
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or "{}")
         with lock:
             if self.path == "/pair":
                 right = body["code"] == "424242"
                 return self.answer({"token": "made-up", "name": "Test PC"} if right else {}, 200 if right else 403)
-            if self.path == "/start":
+            if self.path in ("/start", "/resume"):
                 if self.headers.get("Authorization") != "Bearer made-up":
                     return self.answer({}, 403)
-                print(json.dumps(body), flush=True)
-                now["asked"] = body
-                work(body["positionMs"])
-                return self.answer({"session": "test", "pieceMs": PIECE * 1000})
+                print(self.path, json.dumps(body), flush=True)
+                if self.path == "/resume":
+                    video = videos.get(body["key"])
+                    if not video or not video["duration"] or sum(to - first for first, to in made(video)) < 4:
+                        return self.answer({"error": "not ready"})
+                    return self.play(video)
+                video = video_for(body["key"])
+                video["duration"] = body["durationMs"]
+                work(video, body["positionMs"])
+                return self.play(video)
+            if self.path == "/s/test/next":
+                print(self.path, json.dumps(body), flush=True)
+                video = video_for(body["key"])
+                video["duration"] = now["video"]["duration"]
+                work(video)
             if self.path == "/s/test/seek":
-                if not now["first"] * PIECE <= body["positionMs"] / 1000 < (made() + 4) * PIECE:
-                    work(body["positionMs"])
+                work(now["video"], body["positionMs"])
             self.answer({})
 
     def do_GET(self):
         if self.path == "/s/test/state":
             with lock:
-                first, to = now["first"], made()
-            return self.answer({"failed": None, "building": False, "fromMs": first * PIECE * 1000 if to > first else None,
-                                "toMs": to * PIECE * 1000 if to > first else None})
+                ready = [[first * PIECE * 1000, to * PIECE * 1000] for first, to in made(now["video"]) if to > first]
+            return self.answer({"failed": None, "building": False, "ready": ready})
         if self.path == "/s/test/list.m3u8":
-            total = now["asked"]["durationMs"] / 1000
+            total = now["video"]["duration"] / 1000
             lines = ["#EXTM3U", "#EXT-X-VERSION:3", "#EXT-X-PLAYLIST-TYPE:VOD", f"#EXT-X-TARGETDURATION:{math.ceil(PIECE)}",
                      "#EXT-X-INDEPENDENT-SEGMENTS"]
             for n in range(math.ceil(total / PIECE)):
@@ -86,7 +108,7 @@ class Handler(BaseHTTPRequestHandler):
         piece = re.fullmatch(r"/s/test/(\d+)\.ts", self.path)
         if piece:
             for _ in range(200):
-                file = Path(now["dir"], f"{piece[1]}.ts")
+                file = Path(now["video"]["dir"], f"{piece[1]}.ts")
                 if file.is_file():
                     return self.answer(file.read_bytes(), kind="video/mp2t")
                 time.sleep(0.1)

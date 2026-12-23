@@ -24,6 +24,12 @@ import {
 import { playableSources } from '@/lib/playback/sources';
 import { playerUrl, requiredHeaders } from '@/lib/playback/stream';
 import { openFromEngine, streamsFromEngine } from '@/lib/playback/start';
+import {
+  pcKey,
+  tellPcNext,
+  usePcUpscaling,
+} from '@/lib/hosts/shell/pc-upscaling';
+import { playingAnime } from '@/lib/playback/upscaling';
 import type { EngineStream } from '@/lib/streams';
 import { useFindDownloaded } from '@/lib/downloads';
 import {
@@ -60,6 +66,8 @@ const MIN_DURATION_MS = 40_000;
 const CREDITS_TAIL_MS = 30_000;
 /** How long before the next episode comes up its versions are looked up. */
 const LIST_LEAD_MS = 2 * 60_000;
+/** Fork: how long into an episode a computer that upscales is told of the next one. */
+const PC_NEXT_MS = 60_000;
 /** With no prompt, how long before the end the version that plays on is opened. */
 const OPEN_LEAD_MS = 30_000;
 
@@ -433,6 +441,41 @@ export function useUpNextPrompt({
     queueNext,
     downloaded,
     upNext.playlist,
+  ]);
+
+  // Fork: a computer that upscales for this TV has the next episode ready by then.
+  const pc = !!usePcUpscaling()?.name;
+  const { started } = player.state;
+  React.useEffect(() => {
+    if (!pc || !started || group || !next || downloaded(next)) return;
+    let current = true;
+    // Later, as looking for versions is a search, which a look into an episode isn't worth.
+    const timer = setTimeout(async () => {
+      if (!playingAnime()) return;
+      const info = await queryClient
+        .fetchQuery(infoOptions(next.Id!, undefined, { full: true }))
+        .catch(() => undefined);
+      const target = carryOn(playableSources(info), source, fallbackFirst);
+      if (!current || !target?.Id || streamsFromEngine(target)) return;
+      const url = await playerUrl(client, next.Id!, target).catch(() => null);
+      if (current && url)
+        tellPcNext(pcKey(next.Id!, target.Id), url, requiredHeaders(target));
+    }, PC_NEXT_MS);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [
+    pc,
+    started,
+    group,
+    next,
+    queryClient,
+    infoOptions,
+    source,
+    fallbackFirst,
+    client,
+    downloaded,
   ]);
 
   const [leftMs, setLeftMs] = React.useState(countdown * 1000);

@@ -217,6 +217,9 @@ class ExoEngine(private val context: Context, pc: PcLink? = null) : Engine {
     // Exo has no queue of its own, so a file to play next waits for the page to load it.
     override fun load(request: LoadRequest) = post { if (!request.append) open(request) }
 
+    /** Fork: what plays after this, which a computer that upscales can have ready by then. */
+    fun upNext(key: String, url: String, headers: Map<String, String>) = post { pcPicture?.next(key, url, headers) }
+
     override fun stop() = post {
         // A file that ended or failed is no longer playing, yet still holds its cache and the player's decoders.
         val playing = url != null
@@ -527,7 +530,10 @@ class ExoEngine(private val context: Context, pc: PcLink? = null) : Engine {
                 main.post { if (opens == opening) prepare(request, type) }
             }
         } else {
-            prepare(request, null)
+            val upscaled = !request.live && pcPicture?.resume(
+                request.key, request.url, request.headers, request.startMs.toLong(),
+            ) { if (opens == opening) prepare(request, null) } == true
+            if (!upscaled) prepare(request, null)
         }
     }
 
@@ -543,17 +549,21 @@ class ExoEngine(private val context: Context, pc: PcLink? = null) : Engine {
     private fun offerToPc() {
         val request = request ?: return
         val format = player.videoFormat ?: return
+        if (pcPicture?.showing == true) return
         if (!anime || request.live || request.append || isHdr(format) || format.height > PC_MAX_HEIGHT) return
         if (!request.url.startsWith("http") || player.duration == C.TIME_UNSET) return
         pcPicture?.begin(
-            PcPicture.Video(request.url, request.headers, player.duration, format.frameRate, format.width, format.height),
+            PcPicture.Video(
+                request.key, request.url, request.headers, player.duration, format.frameRate, format.width, format.height,
+            ),
         )
     }
 
     /** Fork: plays on with the computer's picture and the file's own sound and subtitles, or with the file alone. */
     private fun showFrom(playlist: String?, positionMs: Long) {
         val request = request ?: return
-        carried = tracks.selected("audio") to tracks.selected("sub")
+        // Opening with it, the tracks there are belong to the file before.
+        carried = if (loaded) tracks.selected("audio") to tracks.selected("sub") else null
         buffers.pcPicture = playlist != null
         restarting = true
         seeking = true
@@ -570,6 +580,7 @@ class ExoEngine(private val context: Context, pc: PcLink? = null) : Engine {
         }
         player.setMediaSource(source, positionMs)
         player.prepare()
+        updatePolling()
     }
 
     private fun chooseTracks() {

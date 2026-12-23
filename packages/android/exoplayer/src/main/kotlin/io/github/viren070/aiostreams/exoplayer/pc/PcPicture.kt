@@ -24,6 +24,7 @@ internal class PcPicture(
     private val show: (playlist: String?, positionMs: Long) -> Unit,
 ) {
     class Video(
+        val key: String?,
         val url: String,
         val headers: Map<String, String>,
         val durationMs: Long,
@@ -32,16 +33,34 @@ internal class PcPicture(
         val height: Int,
     )
 
+    private class Next(val key: String, val url: String, val headers: Map<String, String>)
+
     private val calls = Executors.newSingleThreadExecutor { Thread(it, "pc-upscaling") }
     private var video: Video? = null
     private var session: PcLink.Session? = null
-    private var ready: PcLink.Ready? = null
+    private var ready = emptyList<PcLink.Ready>()
+    private var next: Next? = null
+
+    /** What the computer was told of, and so may have ready before it plays. */
+    private val known = mutableSetOf<String>()
     private var planned: PlayerMessage? = null
     private var falls = 0
     private var asking = false
     private var askedForMs = 0L
     private var askedAt = 0L
     private var stalledAt = 0L
+
+    /** How long the computer last took from a skip until its picture could show. */
+    private var headStartMs = HEAD_START_MS
+    private var measured = false
+
+    /** Tells the computer of a skip once no other follows. */
+    private val settle = Runnable {
+        val session = session ?: return@Runnable
+        askedAt = now()
+        val to = askedForMs
+        calls.execute { runCatching { link.seek(session, to) } }
+    }
 
     /** Bumped for each file and session, so late answers for another are dropped. */
     private var round = 0
@@ -68,20 +87,72 @@ internal class PcPicture(
         end()
         if (link.name == null) return
         this.video = video
+        video.key?.let(known::add)
         falls = 0
         connect(player.currentPosition)
         main.post(tick)
+    }
+
+    /**
+     * Opens a file with the computer's picture at once where that is ready already, else calls
+     * [otherwise]. False where there is no point in asking.
+     */
+    fun resume(key: String?, url: String, headers: Map<String, String>, positionMs: Long, otherwise: () -> Unit): Boolean {
+        if (key == null || key !in known || link.name == null || tooFast()) return false
+        end()
+        val asked = round
+        calls.execute {
+            val found = runCatching { link.resume(key, positionMs) }.getOrNull()
+            main.post {
+                if (asked != round) {
+                    found?.let { late -> calls.execute { runCatching { link.stop(late) } } }
+                    return@post
+                }
+                if (found == null) return@post otherwise()
+                video = Video(key, url, headers, found.durationMs, 0f, 0, 0)
+                session = found
+                falls = 0
+                showAt(found, positionMs)
+                main.post(tick)
+            }
+        }
+        return true
+    }
+
+    /** What plays after this, for the computer to have ready. */
+    fun next(key: String, url: String, headers: Map<String, String>) {
+        known.add(key)
+        next = Next(key, url, headers)
+        tellNext()
+    }
+
+    private fun tellNext() {
+        val session = session ?: return
+        val next = next?.takeIf { it.key != video?.key } ?: return
+        this.next = null
+        calls.execute { runCatching { link.next(session, next.key, next.url, next.headers) } }
+    }
+
+    private fun showAt(session: PcLink.Session, positionMs: Long) {
+        cancelPlan()
+        showing = true
+        stalledAt = 0
+        status = "on, by ${link.name}"
+        AppLog.i(TAG, "showing the computer's picture from $positionMs ms")
+        show("${session.url}/list.m3u8", positionMs)
     }
 
     /** Lets go of the file, whose own picture is left to the caller. */
     fun end() {
         round++
         main.removeCallbacks(tick)
+        main.removeCallbacks(settle)
         cancelPlan()
         session?.let { old -> calls.execute { runCatching { link.stop(old) } } }
         session = null
         video = null
-        ready = null
+        ready = emptyList()
+        next = null
         showing = false
         asking = false
         stalledAt = 0
@@ -97,10 +168,17 @@ internal class PcPicture(
     fun seek(positionMs: Long): Boolean {
         val session = session ?: return false
         cancelPlan()
-        val held = ready
-        if (showing && held != null && positionMs >= held.fromMs && positionMs + MIN_LEAD_MS <= held.toMs) return false
+        if (!tooFast() && ready.any { playsFrom(it, positionMs.toDouble()) }) {
+            if (showing) return false
+            // The computer goes on from there too.
+            askedForMs = positionMs
+            main.removeCallbacks(settle)
+            settle.run()
+            showAt(session, positionMs)
+            return true
+        }
         val was = showing
-        restartAt(session, positionMs)
+        restartAt(positionMs, SETTLE_MS)
         if (!was) return false
         showing = false
         show(null, positionMs)
@@ -116,7 +194,7 @@ internal class PcPicture(
 
     /** Faster playback than the computer keeps up with goes by the original. */
     fun speedChanged() {
-        val session = session ?: return
+        session ?: return
         if (tooFast()) {
             cancelPlan()
             if (showing) {
@@ -124,8 +202,13 @@ internal class PcPicture(
                 show(null, player.currentPosition)
             }
         } else if (!showing) {
-            restartAt(session, player.currentPosition)
+            restartAt(player.currentPosition)
         }
+    }
+
+    private fun playsFrom(ready: PcLink.Ready, positionMs: Double): Boolean {
+        val end = video?.durationMs ?: return false
+        return positionMs >= ready.fromMs && (positionMs + MIN_LEAD_MS <= ready.toMs || ready.toMs >= end)
     }
 
     private fun tooFast() = player.playbackParameters.speed > MAX_SPEED
@@ -134,11 +217,12 @@ internal class PcPicture(
         val video = video ?: return
         val asked = round
         status = "asking ${link.name}"
-        askedForMs = positionMs + HEAD_START_MS
+        askedForMs = positionMs + headStartMs
         askedAt = now()
+        measured = false
         calls.execute {
             val answer = runCatching {
-                link.start(video.url, video.headers, askedForMs, video.durationMs, video.frameRate, video.width, video.height)
+                link.start(video.key, video.url, video.headers, askedForMs, video.durationMs, video.frameRate, video.width, video.height)
             }
             main.post {
                 if (asked != round) {
@@ -148,6 +232,7 @@ internal class PcPicture(
                 answer.onSuccess {
                     session = it
                     status = "starting"
+                    tellNext()
                 }.onFailure {
                     AppLog.w(TAG, "couldn't start", it)
                     giveUp(if (it is PcLink.Refused) it.message.orEmpty() else "${link.name} can't be reached")
@@ -156,13 +241,13 @@ internal class PcPicture(
         }
     }
 
-    private fun restartAt(session: PcLink.Session, positionMs: Long) {
-        ready = null
-        askedForMs = positionMs + HEAD_START_MS
+    private fun restartAt(positionMs: Long, afterMs: Long = 0) {
+        askedForMs = positionMs + headStartMs + afterMs
         askedAt = now()
+        measured = false
         status = "starting"
-        val to = askedForMs
-        calls.execute { runCatching { link.seek(session, to) } }
+        main.removeCallbacks(settle)
+        main.postDelayed(settle, afterMs)
     }
 
     private fun ask() {
@@ -193,32 +278,34 @@ internal class PcPicture(
 
     private fun plan(session: PcLink.Session, report: PcLink.Report) {
         if (planned != null || tooFast()) return
-        val ready = report.ready
-        if (ready == null) {
-            status = if (report.building && now() - askedAt > BUILDING_AFTER_MS) "preparing for this picture size" else "starting"
-            return
-        }
         val position = player.currentPosition
         val end = video?.durationMs ?: return
         // Where a piece starts, so the player has no frames to decode before the first it shows.
         val next = ceil((position + NOTICE_MS) / session.pieceMs) * session.pieceMs
-        val at = max(next, ready.fromMs)
-        if (at + MIN_LEAD_MS <= ready.toMs || ready.toMs >= end) {
+        val at = report.ready.map { max(next, it.fromMs) }.zip(report.ready)
+            .filter { (at, ready) -> playsFrom(ready, at) }.minOfOrNull { it.first }
+        if (at != null && at <= position + SOON_MS) {
             if (at >= end - LAST_MS) return
+            if (!measured) {
+                measured = true
+                headStartMs = (now() - askedAt + SPARE_MS).coerceIn(LEAST_START_MS, MOST_START_MS)
+            }
             val asked = round
             planned = player.createMessage { _, _ ->
                 planned = null
                 if (asked != round || showing) return@createMessage
-                showing = true
-                stalledAt = 0
-                status = "on, by ${link.name}"
-                AppLog.i(TAG, "showing the computer's picture from ${at.toLong()} ms")
-                show("${session.url}/list.m3u8", max(player.currentPosition, at.toLong()))
+                showAt(session, max(player.currentPosition, at.toLong()))
             }.setLooper(main.looper).setPosition(at.toLong()).send()
             return
         }
-        // It started too late, as after building an engine, or playback went past what it makes.
-        if (position > ready.toMs - MIN_LEAD_MS && now() - askedAt > RETRY_MS) restartAt(session, position)
+        val made = report.ready.find { askedForMs >= it.fromMs - session.pieceMs && askedForMs < it.toMs }
+        if (made == null) {
+            val slow = report.building && now() - askedAt > BUILDING_AFTER_MS
+            status = if (slow) "preparing. This takes minutes for a new picture size, or while ${link.name} is busy" else "starting"
+        } else if (position > made.toMs - MIN_LEAD_MS && now() - askedAt > RETRY_MS) {
+            // It started too late, as after building an engine, or playback went past what it makes.
+            restartAt(position)
+        }
     }
 
     /** Waiting for the computer's picture for a while plays the original on. */
@@ -244,8 +331,7 @@ internal class PcPicture(
         stalledAt = 0
         show(null, position)
         falls++
-        val session = session
-        if (falls >= MAX_FALLS || session == null) giveUp(why) else restartAt(session, position)
+        if (falls >= MAX_FALLS || session == null) giveUp(why) else restartAt(position)
     }
 
     private fun giveUp(why: String) {
@@ -264,8 +350,15 @@ internal class PcPicture(
         const val TAG = "pc"
         const val WAITING_TICK_MS = 500L
         const val SHOWING_TICK_MS = 1000L
-        /** How far ahead of playback the computer starts, about what it takes to have some ready. */
-        const val HEAD_START_MS = 8000L
+        /** How far ahead of playback the computer starts, until it is known how long it takes to have some ready. */
+        const val HEAD_START_MS = 7000L
+        const val LEAST_START_MS = 3000L
+        const val MOST_START_MS = 12_000L
+        const val SPARE_MS = 1000L
+        /** Several skips in a row are one to the computer. */
+        const val SETTLE_MS = 700L
+        /** What is ready further ahead than this is no reason to stop looking for something nearer. */
+        const val SOON_MS = 15_000L
         const val MIN_LEAD_MS = 4000L
         const val NOTICE_MS = 300L
         const val LAST_MS = 15_000L

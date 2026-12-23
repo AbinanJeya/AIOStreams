@@ -57,6 +57,11 @@ class Playback(private val context: Context, private val pc: PcLink?, private va
             (engine as? ExoEngine)?.anime = value
         }
 
+    /** Fork: what plays after this, for a computer to upscale ahead. */
+    fun upNext(key: String, url: String, headers: Map<String, String>) {
+        (engine as? ExoEngine)?.upNext(key, url, headers)
+    }
+
     var subtitlesShown = true
         set(value) {
             field = value

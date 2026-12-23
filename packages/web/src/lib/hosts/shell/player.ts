@@ -42,6 +42,7 @@ import {
   type ShellMessage,
 } from './bridge';
 import { exoStats } from './exo-stats';
+import { pcKey } from './pc-upscaling';
 import { passthroughFormats } from './sound';
 
 const statsPages = (): Track[] => [
@@ -138,6 +139,11 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
     const live = !!played.source.IsInfiniteStream;
     send('player-load', {
       url: played.url,
+      // Fork: for a computer that upscales for this TV.
+      ...(file &&
+        !append &&
+        played.source.Id &&
+        shell.tv && { key: pcKey(file.item.Id!, played.source.Id) }),
       headers: live ? liveHeaders(played.headers) : played.headers,
       startMs: played.startMs,
       live,

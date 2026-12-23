@@ -9,11 +9,14 @@ import java.net.NetworkInterface
 import java.net.SocketTimeoutException
 import java.net.URL
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
@@ -25,10 +28,10 @@ import kotlinx.serialization.json.put
 class PcLink(context: Context) {
     class Found(val name: String, val address: String)
 
-    /** What the computer has ready, null while it still starts or builds its AI engine. */
+    /** A stretch the computer has ready. */
     internal class Ready(val fromMs: Double, val toMs: Double)
-    internal class Report(val ready: Ready?, val building: Boolean, val failed: String?)
-    internal class Session(val url: String, val pieceMs: Double)
+    internal class Report(val ready: List<Ready>, val building: Boolean, val failed: String?)
+    internal class Session(val url: String, val pieceMs: Double, val durationMs: Long)
 
     /** The computer said no, for the reason in the message. */
     internal class Refused(message: String) : Exception(message)
@@ -85,6 +88,7 @@ class PcLink(context: Context) {
     fun forget() = saved.edit().clear().apply()
 
     internal fun start(
+        key: String?,
         url: String,
         headers: Map<String, String>,
         positionMs: Long,
@@ -95,8 +99,9 @@ class PcLink(context: Context) {
     ): Session {
         val base = base ?: throw Refused("no computer paired")
         val (status, answer) = call("POST", "$base/start", buildJsonObject {
+            put("key", key)
             put("url", url)
-            put("headers", JsonObject(headers.mapValues { kotlinx.serialization.json.JsonPrimitive(it.value) }))
+            put("headers", JsonObject(headers.mapValues { JsonPrimitive(it.value) }))
             put("positionMs", positionMs)
             put("durationMs", durationMs)
             put("frameRate", frameRate)
@@ -105,20 +110,44 @@ class PcLink(context: Context) {
         }, token)
         if (status == 403) throw Refused("pair this TV with the computer again")
         answer?.text("error")?.let { throw Refused(it) }
-        val session = answer?.text("session")
-        val piece = answer?.get("pieceMs")?.jsonPrimitive?.doubleOrNull
-        if (session == null || piece == null) throw Refused("the computer answered $status")
-        return Session("$base/s/$session", piece)
+        return session(base, answer) ?: throw Refused("the computer answered $status")
+    }
+
+    /** A session for a video the computer has ready from there on already, or null; soon either way. */
+    internal fun resume(key: String, positionMs: Long): Session? {
+        val base = base ?: return null
+        val (_, answer) = call("POST", "$base/resume", buildJsonObject {
+            put("key", key)
+            put("positionMs", positionMs)
+        }, token, SOON_MS)
+        return session(base, answer)?.takeIf { it.durationMs > 0 }
+    }
+
+    /** What plays next, for the computer to make once it is done with this. */
+    internal fun next(session: Session, key: String, url: String, headers: Map<String, String>) {
+        call("POST", "${session.url}/next", buildJsonObject {
+            put("key", key)
+            put("url", url)
+            put("headers", JsonObject(headers.mapValues { JsonPrimitive(it.value) }))
+        })
+    }
+
+    private fun session(base: String, answer: JsonObject?): Session? {
+        val id = answer?.text("session") ?: return null
+        val piece = answer["pieceMs"]?.jsonPrimitive?.doubleOrNull ?: return null
+        return Session("$base/s/$id", piece, answer["durationMs"]?.jsonPrimitive?.doubleOrNull?.toLong() ?: 0)
     }
 
     /** Null once the computer has let go of the session. */
     internal fun report(session: Session): Report? {
         val (status, answer) = call("GET", "${session.url}/state")
         if (status != 200 || answer == null) return null
-        val from = answer["fromMs"]?.jsonPrimitive?.doubleOrNull
-        val to = answer["toMs"]?.jsonPrimitive?.doubleOrNull
+        // A computer yet to update names only the stretch it works on.
+        val stretches = (answer["ready"] as? JsonArray)?.map { it.jsonArray } ?: listOf(listOf(answer["fromMs"], answer["toMs"]))
         return Report(
-            ready = if (from != null && to != null) Ready(from, to) else null,
+            ready = stretches.mapNotNull { (from, to) ->
+                Ready(from?.jsonPrimitive?.doubleOrNull ?: return@mapNotNull null, to?.jsonPrimitive?.doubleOrNull ?: return@mapNotNull null)
+            },
             building = answer.text("building") == "true",
             failed = answer.text("failed"),
         )
@@ -132,12 +161,12 @@ class PcLink(context: Context) {
         call("POST", "${session.url}/stop", JsonObject(emptyMap()))
     }
 
-    private fun call(method: String, url: String, body: JsonObject? = null, token: String? = null): Pair<Int, JsonObject?> {
+    private fun call(method: String, url: String, body: JsonObject? = null, token: String? = null, timeoutMs: Int = TIMEOUT_MS): Pair<Int, JsonObject?> {
         val connection = URL(url).openConnection() as HttpURLConnection
         try {
             connection.requestMethod = method
-            connection.connectTimeout = TIMEOUT_MS
-            connection.readTimeout = TIMEOUT_MS
+            connection.connectTimeout = timeoutMs
+            connection.readTimeout = timeoutMs
             token?.let { connection.setRequestProperty("Authorization", "Bearer $it") }
             if (body != null) {
                 connection.doOutput = true
@@ -158,6 +187,7 @@ class PcLink(context: Context) {
     private companion object {
         const val PORT = 47610
         const val TIMEOUT_MS = 5000
+        const val SOON_MS = 1000
         const val ANSWER_MS = 700
         const val TRIES = 2
         val HELLO = "aiostreams-upscaling?".toByteArray()

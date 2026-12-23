@@ -64,6 +64,7 @@ pub enum Inbound {
         enabled: Option<bool>,
         #[serde(default)]
         forget: bool,
+        drive: Option<String>,
     },
     /// `external` messages go to the player started with `external-open`.
     PlayerLoad {
@@ -383,6 +384,9 @@ pub enum Outbound {
         code: Option<String>,
         address: Option<String>,
         tvs: Vec<String>,
+        /// Where upscaled video is kept, and where it could be, with the bytes free.
+        drive: Option<String>,
+        drives: Vec<(String, u64)>,
     },
     YoutubeResolved {
         request: String,

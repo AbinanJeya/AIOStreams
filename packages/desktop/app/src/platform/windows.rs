@@ -22,6 +22,9 @@ use windows_sys::Win32::Graphics::Gdi::{
     BLACK_BRUSH, CreateRoundRectRgn, GetMonitorInfoW, GetStockObject, MONITOR_DEFAULTTONEAREST,
     MONITORINFO, MonitorFromWindow, SetWindowRgn,
 };
+use windows_sys::Win32::Storage::FileSystem::{
+    GetDiskFreeSpaceExW, GetDriveTypeW, GetLogicalDrives,
+};
 use windows_sys::Win32::System::DataExchange::COPYDATASTRUCT;
 use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleW, LoadLibraryW};
 use windows_sys::Win32::System::Power::{
@@ -35,6 +38,7 @@ use windows_sys::Win32::System::SystemInformation::{
     GetLocalTime, GlobalMemoryStatusEx, MEMORYSTATUSEX,
 };
 use windows_sys::Win32::System::Threading::CreateMutexW;
+use windows_sys::Win32::System::WindowsProgramming::DRIVE_FIXED;
 use windows_sys::Win32::UI::Controls::Dialogs::{
     GetOpenFileNameW, OFN_FILEMUSTEXIST, OFN_NOCHANGEDIR, OFN_PATHMUSTEXIST, OPENFILENAMEW,
 };
@@ -289,6 +293,32 @@ pub fn keep_running(on: bool) {
         ES_CONTINUOUS
     };
     unsafe { SetThreadExecutionState(state) };
+}
+
+/// Fork: the computer's own drives by their roots, with the bytes free on each.
+pub fn drives() -> Vec<(PathBuf, u64)> {
+    // SAFETY: takes nothing; one bit for each letter.
+    let letters = unsafe { GetLogicalDrives() };
+    (0..26u8)
+        .filter(|n| letters & (1 << n) != 0)
+        .filter_map(|n| {
+            let root = format!("{}:\\", char::from(b'A' + n));
+            let name = wide(&root);
+            let mut free = 0;
+            // SAFETY: the name ends in a zero, and only the free bytes are asked for.
+            let known = unsafe {
+                GetDriveTypeW(name.as_ptr()) == DRIVE_FIXED
+                    && GetDiskFreeSpaceExW(
+                        name.as_ptr(),
+                        &mut free,
+                        std::ptr::null_mut(),
+                        std::ptr::null_mut(),
+                    ) != 0
+            };
+            // A drive of a few hundred megabytes is one Windows keeps for itself.
+            (known && free > 5 << 30).then(|| (PathBuf::from(root), free))
+        })
+        .collect()
 }
 
 pub fn unregister_links() {
