@@ -4,6 +4,7 @@ import { BiShuffle } from 'react-icons/bi';
 import { Button } from '@aiostreams/ui/button';
 import { LuffyError } from '@aiostreams/ui/shared/luffy-error';
 import { useSession } from '@/lib/jellyfin/session';
+import { useFavouriteTitles } from '@/lib/jellyfin/hearts';
 import { useWatched, useWatchlist } from '@/lib/jellyfin/watched-lists';
 import { useSearchParam } from '@/hooks/use-search-param';
 import { PageBody, PageHeader } from '@/components/shell/page';
@@ -17,7 +18,7 @@ import {
   type SortKey,
 } from '@/components/media/sort-picker';
 
-/* Fork only. Watchlist and Watched, which stand in for the favourites page. */
+/* Fork only. Watchlist, Watched and the user's own favourites. */
 
 const KINDS = [
   {
@@ -40,14 +41,31 @@ const KINDS = [
   },
 ];
 
-const WATCHLIST_SORTS: SortKey[] = ['added', 'name', 'released', 'rating'];
+const ADDED_SORTS: SortKey[] = ['added', 'name', 'released', 'rating'];
 const WATCHED_SORTS: SortKey[] = ['watched', 'name', 'released', 'rating'];
 
 const typesOf = (kind?: string) =>
   KINDS.find((k) => k.value === kind)?.value ?? KINDS[0].value;
 
+export function FavouritesPage({ kind }: { kind?: string }) {
+  const [sort, setSort] = useSortParam(ADDED_SORTS, 'added');
+  const types = typesOf(kind);
+  return (
+    <TitlesPage
+      title={t`Favourites`}
+      error={t`Could not load your favourites`}
+      empty={t`Nothing here yet. Press the heart on a movie or show to add it.`}
+      list={useFavouriteTitles(types, sort)}
+      types={types}
+      sorts={ADDED_SORTS}
+      sort={sort}
+      setSort={setSort}
+    />
+  );
+}
+
 export function WatchlistPage({ kind }: { kind?: string }) {
-  const [sort, setSort] = useSortParam(WATCHLIST_SORTS, 'added');
+  const [sort, setSort] = useSortParam(ADDED_SORTS, 'added');
   const types = typesOf(kind);
   return (
     <TitlesPage
@@ -56,7 +74,7 @@ export function WatchlistPage({ kind }: { kind?: string }) {
       empty={t`Nothing to watch yet. Titles you add to your watchlist, or start watching, show up here.`}
       list={useWatchlist(types, sort)}
       types={types}
-      sorts={WATCHLIST_SORTS}
+      sorts={ADDED_SORTS}
       sort={sort}
       setSort={setSort}
     />

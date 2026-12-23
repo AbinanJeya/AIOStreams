@@ -60,6 +60,7 @@ import { useArtTarget } from '@/lib/artwork/background';
 import { openAddToPlaylist } from '@/features/playlists/playlists';
 import { playable as canPlay } from '@/lib/playlists';
 import { usingKeys } from '@/lib/input';
+import { offersHeart, useHeart } from '@/lib/jellyfin/hearts';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
 
 function PlayEntries({ item }: { item: BaseItemDto }) {
@@ -276,6 +277,7 @@ function ItemMenuContent({ item, onPage, onDetails, offerDrop }: MenuTarget) {
   const setPlayedUpTo = useSetPlayedUpTo();
   const clearResume = useClearResume();
   const setFavorite = useSetFavorite();
+  const heart = useHeart(item.Id!);
   const setDropped = useSetDropped();
   const canDrop = useFeature('dropped');
   const playable = canPlay(item);
@@ -383,7 +385,7 @@ function ItemMenuContent({ item, onPage, onDetails, offerDrop }: MenuTarget) {
       )}
       {offersFavourite(item.Type, favorite, played) && (
         <ContextMenuItem
-          data-name="favourite"
+          data-name={channel ? 'favourite' : 'watchlist'}
           onSelect={() =>
             setFavorite.mutate({ itemId: item.Id!, favorite: !favorite })
           }
@@ -399,6 +401,12 @@ function ItemMenuContent({ item, onPage, onDetails, offerDrop }: MenuTarget) {
               {favorite ? t`Remove from watchlist` : t`Add to watchlist`}
             </>
           )}
+        </ContextMenuItem>
+      )}
+      {offersHeart(item.Type) && (
+        <ContextMenuItem data-name="favourite" onSelect={heart.toggle}>
+          {heart.hearted ? <BiSolidHeart /> : <BiHeart />}
+          {heart.hearted ? t`Remove favourite` : t`Add favourite`}
         </ContextMenuItem>
       )}
     </ContextMenuContent>

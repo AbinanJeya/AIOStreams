@@ -561,6 +561,7 @@ msgstr "Add another language"
 msgid "Add catalogs to your configuration, then refresh."
 msgstr "Add catalogs to your configuration, then refresh."
 
+#: src/app/item/_components/actions.tsx
 #: src/app/live-tv/_components/channel-details.tsx
 #: src/components/media/item-menu.tsx
 msgid "Add favourite"
@@ -1453,6 +1454,7 @@ msgid "Could not load your catalogs"
 msgstr "Could not load your catalogs"
 
 #: src/app/favourites/page.tsx
+#: src/app/watchlist/page.tsx
 msgid "Could not load your favourites"
 msgstr "Could not load your favourites"
 
@@ -1471,6 +1473,10 @@ msgstr "Could not read that file"
 #: src/lib/jellyfin/user-config.ts
 msgid "Could not save that setting"
 msgstr "Could not save that setting"
+
+#: src/lib/jellyfin/hearts.ts
+msgid "Could not save your favourites"
+msgstr "Could not save your favourites"
 
 #: src/features/party/not-in-party.tsx
 msgid "Could not start a party"
@@ -2008,11 +2014,16 @@ msgstr "Fast forward"
 msgid "Faster"
 msgstr "Faster"
 
+#: src/app/item/_components/actions.tsx
 #: src/features/live-tv/channel-list.tsx
 msgid "Favourite"
 msgstr "Favourite"
 
 #: src/app/favourites/page.tsx
+#: src/app/settings/apps.tsx
+#: src/app/settings/interface.tsx
+#: src/app/watchlist/page.tsx
+#: src/components/shell/layout.tsx
 #: src/features/live-tv/live-tv.ts
 msgid "Favourites"
 msgstr "Favourites"
@@ -2414,6 +2425,10 @@ msgstr "In Activity"
 #: src/lib/discord.ts
 msgid "In Discover"
 msgstr "In Discover"
+
+#: src/lib/discord.ts
+msgid "In Favourites"
+msgstr "In Favourites"
 
 #: src/app/discover/page.tsx
 msgid "In progress"
@@ -3246,6 +3261,10 @@ msgstr "Nothing here runs on this version of the app yet."
 #: src/features/playlists/playlists.tsx
 msgid "Nothing here yet. Add titles from their menu, or from the suggestions below."
 msgstr "Nothing here yet. Add titles from their menu, or from the suggestions below."
+
+#: src/app/watchlist/page.tsx
+msgid "Nothing here yet. Press the heart on a movie or show to add it."
+msgstr "Nothing here yet. Press the heart on a movie or show to add it."
 
 #: src/app/discover/page.tsx
 #: src/app/item/_components/collection.tsx
@@ -4333,6 +4352,7 @@ msgstr "Remove {targetName} from this device? You will need to add it and sign i
 msgid "Remove {term}"
 msgstr "Remove {term}"
 
+#: src/app/item/_components/actions.tsx
 #: src/app/live-tv/_components/channel-details.tsx
 #: src/components/media/item-menu.tsx
 msgid "Remove favourite"

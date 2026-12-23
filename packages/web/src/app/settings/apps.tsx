@@ -85,7 +85,8 @@ const discordLabels = (event: DiscordEvent): { label: string; help?: string } =>
       help: t`That you are searching, not what for.`,
     },
     calendar: { label: t`Calendar` },
-    favourites: { label: t`Watchlist` },
+    favourites: { label: t`Favourites` },
+    watchlist: { label: t`Watchlist` },
     watched: { label: t`Watched` },
     activity: { label: t`Activity` },
   })[event];

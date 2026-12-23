@@ -560,6 +560,7 @@ msgstr ""
 msgid "Add catalogs to your configuration, then refresh."
 msgstr ""
 
+#: src/app/item/_components/actions.tsx
 #: src/app/live-tv/_components/channel-details.tsx
 #: src/components/media/item-menu.tsx
 msgid "Add favourite"
@@ -1452,6 +1453,7 @@ msgid "Could not load your catalogs"
 msgstr ""
 
 #: src/app/favourites/page.tsx
+#: src/app/watchlist/page.tsx
 msgid "Could not load your favourites"
 msgstr ""
 
@@ -1469,6 +1471,10 @@ msgstr ""
 
 #: src/lib/jellyfin/user-config.ts
 msgid "Could not save that setting"
+msgstr ""
+
+#: src/lib/jellyfin/hearts.ts
+msgid "Could not save your favourites"
 msgstr ""
 
 #: src/features/party/not-in-party.tsx
@@ -2007,11 +2013,16 @@ msgstr ""
 msgid "Faster"
 msgstr ""
 
+#: src/app/item/_components/actions.tsx
 #: src/features/live-tv/channel-list.tsx
 msgid "Favourite"
 msgstr ""
 
 #: src/app/favourites/page.tsx
+#: src/app/settings/apps.tsx
+#: src/app/settings/interface.tsx
+#: src/app/watchlist/page.tsx
+#: src/components/shell/layout.tsx
 #: src/features/live-tv/live-tv.ts
 msgid "Favourites"
 msgstr ""
@@ -2412,6 +2423,10 @@ msgstr ""
 
 #: src/lib/discord.ts
 msgid "In Discover"
+msgstr ""
+
+#: src/lib/discord.ts
+msgid "In Favourites"
 msgstr ""
 
 #: src/app/discover/page.tsx
@@ -3244,6 +3259,10 @@ msgstr ""
 
 #: src/features/playlists/playlists.tsx
 msgid "Nothing here yet. Add titles from their menu, or from the suggestions below."
+msgstr ""
+
+#: src/app/watchlist/page.tsx
+msgid "Nothing here yet. Press the heart on a movie or show to add it."
 msgstr ""
 
 #: src/app/discover/page.tsx
@@ -4332,6 +4351,7 @@ msgstr ""
 msgid "Remove {term}"
 msgstr ""
 
+#: src/app/item/_components/actions.tsx
 #: src/app/live-tv/_components/channel-details.tsx
 #: src/components/media/item-menu.tsx
 msgid "Remove favourite"

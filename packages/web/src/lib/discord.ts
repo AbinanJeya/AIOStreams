@@ -15,7 +15,8 @@ const PAGES: [RegExp, BrowsingEvent][] = [
   [/^\/discover(\/|$)/, 'discover'],
   [/^\/search$/, 'search'],
   [/^\/calendar$/, 'calendar'],
-  [/^\/watchlist$/, 'favourites'],
+  [/^\/favourites$/, 'favourites'],
+  [/^\/watchlist$/, 'watchlist'],
   [/^\/watched$/, 'watched'],
   [/^\/history$/, 'activity'],
 ];
@@ -27,7 +28,8 @@ const pageStatus = (event: Exclude<BrowsingEvent, 'titles'>) =>
     discover: t`In Discover`,
     search: t`Searching`,
     calendar: t`On the calendar`,
-    favourites: t`In their watchlist`,
+    favourites: t`In Favourites`,
+    watchlist: t`In their watchlist`,
     watched: t`In what they've watched`,
     activity: t`In Activity`,
   })[event];

@@ -6,8 +6,8 @@ import { useSession } from './session';
 import type { BaseItemDto, BaseItemDtoQueryResult } from './types';
 
 /**
- * Fork only. The two lists in place of favourites. Watchlist is what was added to
- * it, which the server keeps as favourites, and what was started; Watched is every
+ * Fork only. Watchlist is what was added to it, which the server keeps as
+ * favourites, and what was started; Watched is every
  * film and show watched to its end. The server has neither list, and answers a
  * request for favourites with all of them, so they are put together here.
  */
@@ -66,7 +66,7 @@ const read = {
   rating: (i: BaseItemDto) => i.CommunityRating ?? 0,
 };
 
-function sorted(items: BaseItemDto[], sort: Sort): BaseItemDto[] {
+export function sorted(items: BaseItemDto[], sort: Sort): BaseItemDto[] {
   // They come newest first.
   if (!(sort.key in read))
     return sort.descending ? items : [...items].reverse();
@@ -78,10 +78,27 @@ function sorted(items: BaseItemDto[], sort: Sort): BaseItemDto[] {
   });
 }
 
+/** Reads titles by their ids. */
+export function useLookup() {
+  const { client, user } = useSession();
+  return async (ids: string[]): Promise<BaseItemDto[]> => {
+    const answers = await Promise.all(
+      Array.from({ length: Math.ceil(ids.length / LOOKUP) }, (_, i) =>
+        client.get<BaseItemDtoQueryResult>('/Items', {
+          userId: user.Id,
+          Ids: ids.slice(i * LOOKUP, (i + 1) * LOOKUP).join(','),
+        })
+      )
+    );
+    return answers.flatMap((a) => a.Items ?? []);
+  };
+}
+
 /** Every title added, started or watched, with what each list is made from. */
 function useTitles() {
   const { client, user } = useSession();
   const key = useKey();
+  const lookup = useLookup();
   const addedPages = useItemPages('', {
     filter: 'favorite',
     types: TITLES,
@@ -134,21 +151,7 @@ function useTitles() {
   const found = useQuery({
     queryKey: [...key, 'watched-shows', shows],
     meta: { cache: 'home' },
-    queryFn: async () => {
-      const parts = Array.from(
-        { length: Math.ceil(shows.length / LOOKUP) },
-        (_, i) => shows.slice(i * LOOKUP, (i + 1) * LOOKUP)
-      );
-      const answers = await Promise.all(
-        parts.map((ids) =>
-          client.get<BaseItemDtoQueryResult>('/Items', {
-            userId: user.Id,
-            Ids: ids.join(','),
-          })
-        )
-      );
-      return answers.flatMap((a) => a.Items ?? []);
-    },
+    queryFn: () => lookup(shows),
     enabled: !!shows.length,
     // A title marked meanwhile changes what is asked for, not what is shown.
     placeholderData: keepPreviousData,

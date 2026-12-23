@@ -5,7 +5,6 @@ import {
   createHashHistory,
   createRootRoute,
   createRoute,
-  redirect,
   createRouter,
   Outlet,
 } from '@tanstack/react-router';
@@ -17,7 +16,11 @@ import { lastCatalog } from './lib/settings';
 import { openStartPage } from './lib/start-page';
 import { HomePage } from './app/home/page';
 import { DiscoverIndex, DiscoverPage } from './app/discover/page';
-import { WatchedPage, WatchlistPage } from './app/watchlist/page';
+import {
+  FavouritesPage,
+  WatchedPage,
+  WatchlistPage,
+} from './app/watchlist/page';
 import { CalendarPage } from './app/calendar/page';
 import { LiveTvPage } from './app/live-tv/page';
 import { SearchPage } from './app/search/page';
@@ -65,12 +68,14 @@ const downloadsRoute = createRoute({
   staticData: { page: () => <DownloadsPage /> },
 });
 
-/** Fork: the page Watchlist took the place of, which old links still open. */
 const favouritesRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/favourites',
-  beforeLoad: () => {
-    throw redirect({ to: '/watchlist', replace: true });
+  validateSearch: (search: Record<string, unknown>) => ({
+    kind: search.kind == null ? undefined : String(search.kind),
+  }),
+  staticData: {
+    page: ({ search }) => <FavouritesPage kind={search.kind} />,
   },
 });
 

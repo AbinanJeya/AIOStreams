@@ -86,8 +86,8 @@ export const START_PAGES = [
   'home',
   'discover',
   'live',
-  /** Fork: Watchlist, by the name it was saved under. */
   'favourites',
+  'watchlist',
   'watched',
   'calendar',
   'activity',
@@ -332,8 +332,8 @@ export const DISCORD_EVENTS = [
   'discover',
   'search',
   'calendar',
-  /** Fork: Watchlist, by the name it was saved under. */
   'favourites',
+  'watchlist',
   'watched',
   'activity',
 ] as const;

@@ -13,6 +13,7 @@ import {
   BiDownload,
   BiCompass,
   BiBookmark,
+  BiHeart,
   BiCheckCircle,
   BiHistory,
   BiHomeAlt2,
@@ -226,6 +227,14 @@ export function WebLayout() {
     iconType: BiListUl,
     onClick: () => openPlaylists(),
   };
+  // In a phone's menu, as its bar has no room for it.
+  const favourites: SidebarItem = {
+    id: 'favourites',
+    name: t`Favourites`,
+    iconType: BiHeart,
+    isCurrent: pathname.startsWith('/favourites'),
+    onClick: go(to.favourites),
+  };
   const items: SidebarItem[] = [
     {
       id: 'home',
@@ -263,6 +272,7 @@ export function WebLayout() {
       isCurrent: pathname.startsWith('/watched'),
       onClick: go(to.watched),
     },
+    favourites,
     ...(live ? [live] : []),
     calendar,
     activity,
@@ -432,6 +442,7 @@ export function WebLayout() {
             <MobileNav
               items={items}
               places={[
+                favourites,
                 ...(live ? [live] : []),
                 ...(downloads ? [downloads] : []),
                 activity,
