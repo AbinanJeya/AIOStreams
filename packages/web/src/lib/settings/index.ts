@@ -353,6 +353,9 @@ export const DOWNLOAD_SEARCHES = [1, 2, 3, 4, 6, 8] as const;
 export const CACHE_MAX_STALE_DAYS = [1, 3, 7, 14, 30, 0] as const;
 export const CACHE_SIZES_MB = [50, 100, 250, 500, 1000, 2000, 5000] as const;
 
+/** Fork: the ratings that can make a favourite; 0 is never. */
+export const FAVOURITE_RATINGS = [0, 6, 7, 7.5, 8, 8.5, 9, 9.5, 10] as const;
+
 const parseFeatured = (raw = 'auto'): Featured =>
   raw === 'auto'
     ? 'auto'
@@ -488,6 +491,12 @@ export const settings = {
       }
     ),
     mergeNextUp: syncedFlag('mergeNextUp', true),
+    /** Fork: a title rated this high is a favourite; 0 for none. */
+    favouriteRating: syncedChoice<number>(
+      'favouriteRating',
+      FAVOURITE_RATINGS,
+      9
+    ),
     combineSearch: syncedFlag('combineSearch'),
     blurSpoilers: syncedFlag('blurSpoilers'),
     heroMode: syncedChoice<HeroMode>('heroMode', HERO_MODES, 'rotate'),

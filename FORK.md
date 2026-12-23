@@ -57,7 +57,9 @@ desktop-app changes, built on GitHub Actions.
   server can't tell from a tracker's, so it is kept in the user's display preferences
   (`lib/jellyfin/hearts.ts`) and no other app shows it. The pages are in `app/watchlist/page.tsx`;
   upstream's `app/favourites/page.tsx` is kept as it is, unused, so its changes still merge.
-  Favourite channels stay on the Live TV page.
+  Favourite channels stay on the Live TV page. A movie or show rated 9 or higher (Settings, Browsing,
+  Favourites) is a favourite too, while its rating stays that high and the heart hasn't taken it
+  off. Ratings given elsewhere count for titles in the other two lists.
 - **Signing in from a phone.** On a TV, adding a server and "Sign in with your phone" show a QR code
   for a page the app serves on the home network while signing in (`PhoneSetup.kt`,
   `res/raw/phone_setup.html`). The phone gives the TV the server's address and approves its Quick

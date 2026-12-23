@@ -25,7 +25,12 @@ const LAST_PLAYED = 'DatePlayed';
 /* eslint-enable lingui/no-unlocalized-strings */
 
 const done = (item: BaseItemDto) => !!item.UserData?.Played;
-const dropped = (item: BaseItemDto) => item.UserData?.Likes === false;
+/** The server also counts a rating this low as a dislike, which it tells a dropped show by. */
+const DISLIKED_BELOW = 6.5;
+const dropped = ({ Type, UserData }: BaseItemDto) =>
+  Type === 'Series' &&
+  UserData?.Likes === false &&
+  !(UserData.Rating != null && UserData.Rating < DISLIKED_BELOW);
 
 /** Fetches the rest of a list, as only all of it can be split. */
 function useWhole(pages: ReturnType<typeof useItemPages>) {
@@ -49,7 +54,7 @@ const names = (item: BaseItemDto) => [
   ),
 ];
 
-function unique(items: BaseItemDto[]): BaseItemDto[] {
+export function unique(items: BaseItemDto[]): BaseItemDto[] {
   const seen = new Set<string>();
   return items.filter((item) => {
     const all = names(item);
@@ -64,6 +69,7 @@ const read = {
   released: (i: BaseItemDto) =>
     i.PremiereDate ?? String(i.ProductionYear ?? ''),
   rating: (i: BaseItemDto) => i.CommunityRating ?? 0,
+  mine: (i: BaseItemDto) => i.UserData?.Rating ?? 0,
 };
 
 export function sorted(items: BaseItemDto[], sort: Sort): BaseItemDto[] {
@@ -95,12 +101,13 @@ export function useLookup() {
 }
 
 /** Every title added, started or watched, with what each list is made from. */
-function useTitles() {
+export function useTitles(enabled = true) {
   const { client, user } = useSession();
   const key = useKey();
   const lookup = useLookup();
   const addedPages = useItemPages('', {
     filter: 'favorite',
+    enabled,
     types: TITLES,
     recursive: true,
     pageSize: PAGE,
@@ -109,6 +116,7 @@ function useTitles() {
   });
   const playedPages = useItemPages('', {
     filter: 'played',
+    enabled,
     types: PLAYED,
     recursive: true,
     pageSize: PAGE,
@@ -119,6 +127,7 @@ function useTitles() {
   const played = useWhole(playedPages);
   const started = useQuery({
     queryKey: [...key, 'started'],
+    enabled,
     meta: { cache: 'home' },
     queryFn: async () =>
       (

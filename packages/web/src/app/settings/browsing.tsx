@@ -8,6 +8,7 @@ import { libraryLabel } from '@/lib/format';
 import {
   settings,
   useSetting,
+  FAVOURITE_RATINGS,
   MAX_FEATURED,
   HERO_SECONDS,
   TRAILER_SPOTS,
@@ -134,6 +135,29 @@ function HomeCard() {
   );
 }
 
+/** Fork only. */
+function FavouritesCard() {
+  const [limit, setLimit] = useSetting(settings.interface.favouriteRating);
+  return (
+    <SettingsCard name="favourites" title={t`Favourites`} holds="profile">
+      <Select
+        label={t`Add what you rate highly`}
+        help={t`Movies and shows you rate this high join Favourites, and leave again if you rate them lower. What you add or remove with the heart stays that way.`}
+        options={FAVOURITE_RATINGS.map((rating) => ({
+          value: String(rating),
+          label: !rating
+            ? t`Never`
+            : rating === 10
+              ? t`Rated 10`
+              : t`Rated ${rating} or higher`,
+        }))}
+        value={String(limit)}
+        onValueChange={(value) => setLimit(Number(value))}
+      />
+    </SettingsCard>
+  );
+}
+
 export function BrowsingSection() {
   const [combineSearch, setCombineSearch] = useSetting(
     settings.interface.combineSearch
@@ -161,6 +185,7 @@ export function BrowsingSection() {
   return (
     <>
       <HomeCard />
+      <FavouritesCard />
       <SettingsCard
         name="posters-and-grids"
         title={t`Posters and grids`}

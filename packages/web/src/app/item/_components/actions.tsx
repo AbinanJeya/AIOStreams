@@ -248,6 +248,7 @@ export function SecondaryActions({
         played={!!item.UserData?.Played}
         favorite={!!item.UserData?.IsFavorite}
         dropped={item.UserData?.Likes === false}
+        rating={item.UserData?.Rating}
         caption={caption}
       />
       {offered.rating && (
@@ -276,6 +277,7 @@ const ItemToggles = React.memo(function ItemToggles({
   played,
   favorite,
   dropped,
+  rating,
   caption,
 }: {
   itemId: string;
@@ -283,11 +285,12 @@ const ItemToggles = React.memo(function ItemToggles({
   played: boolean;
   favorite: boolean;
   dropped: boolean;
+  rating?: number | null;
   caption?: string;
 }) {
   const setPlayed = useSetPlayed();
   const setFavorite = useSetFavorite();
-  const heart = useHeart(itemId);
+  const heart = useHeart(itemId, rating);
   const setDropped = useSetDropped();
   const canDrop = useFeature('dropped');
   return (

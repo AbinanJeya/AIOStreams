@@ -586,6 +586,10 @@ msgstr "Add to this playlist"
 msgid "Add to watchlist"
 msgstr "Add to watchlist"
 
+#: src/app/settings/browsing.tsx
+msgid "Add what you rate highly"
+msgstr "Add what you rate highly"
+
 #: src/features/community/browser.tsx
 msgid "Added"
 msgstr "Added"
@@ -598,6 +602,10 @@ msgstr "Added {name}"
 #: src/features/playlists/playlists.tsx
 msgid "Added to {name}"
 msgstr "Added to {name}"
+
+#: src/lib/jellyfin/hearts.ts
+msgid "Added to Favourites"
+msgstr "Added to Favourites"
 
 #: src/app/settings/account.tsx
 msgid "Addons, catalogs and profiles are set up on the configuration page."
@@ -2021,6 +2029,7 @@ msgstr "Favourite"
 
 #: src/app/favourites/page.tsx
 #: src/app/settings/apps.tsx
+#: src/app/settings/browsing.tsx
 #: src/app/settings/interface.tsx
 #: src/app/watchlist/page.tsx
 #: src/components/shell/layout.tsx
@@ -2941,6 +2950,10 @@ msgstr "Moves between what's on screen, and to Search and Home. A gamepad's d-pa
 msgid "Movies"
 msgstr "Movies"
 
+#: src/app/settings/browsing.tsx
+msgid "Movies and shows you rate this high join Favourites, and leave again if you rate them lower. What you add or remove with the heart stays that way."
+msgstr "Movies and shows you rate this high join Favourites, and leave again if you rate them lower. What you add or remove with the heart stays that way."
+
 #: src/app/search/page.tsx
 msgid "Movies, shows, people or a link"
 msgstr "Movies, shows, people or a link"
@@ -2997,6 +3010,7 @@ msgstr "Needs attention"
 msgid "Network"
 msgstr "Network"
 
+#: src/app/settings/browsing.tsx
 #: src/app/settings/playback.tsx
 msgid "Never"
 msgstr "Never"
@@ -3265,6 +3279,10 @@ msgstr "Nothing here yet. Add titles from their menu, or from the suggestions be
 #: src/app/watchlist/page.tsx
 msgid "Nothing here yet. Press the heart on a movie or show to add it."
 msgstr "Nothing here yet. Press the heart on a movie or show to add it."
+
+#: src/app/watchlist/page.tsx
+msgid "Nothing here yet. Press the heart on a movie or show, or rate it {limit} or higher, to add it."
+msgstr "Nothing here yet. Press the heart on a movie or show, or rate it {limit} or higher, to add it."
 
 #: src/app/discover/page.tsx
 #: src/app/item/_components/collection.tsx
@@ -4225,6 +4243,14 @@ msgstr "Rate"
 msgid "Rate season"
 msgstr "Rate season"
 
+#: src/app/settings/browsing.tsx
+msgid "Rated {rating} or higher"
+msgstr "Rated {rating} or higher"
+
+#: src/app/settings/browsing.tsx
+msgid "Rated 10"
+msgstr "Rated 10"
+
 #: src/components/media/scores.tsx
 #: src/components/media/sort-picker.tsx
 msgid "Rating"
@@ -4382,6 +4408,10 @@ msgstr "Remove from watchlist"
 #: src/app/servers/page.tsx
 msgid "Remove server"
 msgstr "Remove server"
+
+#: src/lib/jellyfin/hearts.ts
+msgid "Removed from Favourites"
+msgstr "Removed from Favourites"
 
 #: src/app/history/page.tsx
 msgid "Removed from history"
@@ -6761,8 +6791,13 @@ msgid "Your quick filters"
 msgstr "Your quick filters"
 
 #: src/app/item/_components/rating.tsx
+#: src/components/media/sort-picker.tsx
 msgid "Your rating"
 msgstr "Your rating"
+
+#: src/components/media/cards.tsx
+msgid "Your rating: {mine}"
+msgstr "Your rating: {mine}"
 
 #: src/components/shell/new-app-notice.tsx
 msgid "Your server: <0>{server}</0>"

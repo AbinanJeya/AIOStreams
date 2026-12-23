@@ -6,6 +6,7 @@ import { Button, IconButton } from '@aiostreams/ui/button';
 import { Popover } from '@aiostreams/ui/popover';
 import { Tooltip } from '@aiostreams/ui/tooltip';
 import { pageRtl } from '@/lib/direction';
+import { offersHeart, useNoteRating } from '@/lib/jellyfin/hearts';
 import { useSetRating } from '@/lib/jellyfin/watch-state';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
 
@@ -39,8 +40,12 @@ export const RatingButton = React.memo(function RatingButton({
   const rating = item.UserData?.Rating ?? null;
   const shown = draft ?? rating ?? 0;
 
+  const noteRating = useNoteRating(item.Id!, rating);
   const choose = (value: number | null) => {
-    setRating.mutate({ itemId: item.Id!, rating: value });
+    setRating.mutate(
+      { itemId: item.Id!, rating: value },
+      { onSuccess: () => offersHeart(item.Type) && noteRating(value) }
+    );
     setDraft(null);
     setOpen(false);
   };

@@ -3,6 +3,7 @@ import { Trans } from '@lingui/react/macro';
 import { BiShuffle } from 'react-icons/bi';
 import { Button } from '@aiostreams/ui/button';
 import { LuffyError } from '@aiostreams/ui/shared/luffy-error';
+import { settings, useSetting } from '@/lib/settings';
 import { useSession } from '@/lib/jellyfin/session';
 import { useFavouriteTitles } from '@/lib/jellyfin/hearts';
 import { useWatched, useWatchlist } from '@/lib/jellyfin/watched-lists';
@@ -42,22 +43,40 @@ const KINDS = [
 ];
 
 const ADDED_SORTS: SortKey[] = ['added', 'name', 'released', 'rating'];
-const WATCHED_SORTS: SortKey[] = ['watched', 'name', 'released', 'rating'];
+const FAVOURITE_SORTS: SortKey[] = [
+  'added',
+  'mine',
+  'name',
+  'released',
+  'rating',
+];
+const WATCHED_SORTS: SortKey[] = [
+  'watched',
+  'mine',
+  'name',
+  'released',
+  'rating',
+];
 
 const typesOf = (kind?: string) =>
   KINDS.find((k) => k.value === kind)?.value ?? KINDS[0].value;
 
 export function FavouritesPage({ kind }: { kind?: string }) {
-  const [sort, setSort] = useSortParam(ADDED_SORTS, 'added');
+  const [sort, setSort] = useSortParam(FAVOURITE_SORTS, 'added');
+  const [limit] = useSetting(settings.interface.favouriteRating);
   const types = typesOf(kind);
   return (
     <TitlesPage
       title={t`Favourites`}
       error={t`Could not load your favourites`}
-      empty={t`Nothing here yet. Press the heart on a movie or show to add it.`}
+      empty={
+        limit
+          ? t`Nothing here yet. Press the heart on a movie or show, or rate it ${limit} or higher, to add it.`
+          : t`Nothing here yet. Press the heart on a movie or show to add it.`
+      }
       list={useFavouriteTitles(types, sort)}
       types={types}
-      sorts={ADDED_SORTS}
+      sorts={FAVOURITE_SORTS}
       sort={sort}
       setSort={setSort}
     />
@@ -166,6 +185,7 @@ function TitlesPage({
               <MixedGrid
                 items={loading ? [] : items}
                 client={client}
+                ratings
                 loading={loading}
               />
             </div>

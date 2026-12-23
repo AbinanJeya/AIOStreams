@@ -19,10 +19,13 @@ export function MixedGrid({
   items,
   client,
   loading,
+  ratings,
 }: {
   items: BaseItemDto[];
   client: JellyfinClient;
   loading?: boolean;
+  /** Fork: shows the user's own ratings. */
+  ratings?: boolean;
 }) {
   const height = React.useRef(0);
   const landscape =
@@ -66,6 +69,7 @@ export function MixedGrid({
                 favourite={child.UserData?.IsFavorite}
                 unwatched={child.UserData?.UnplayedItemCount ?? undefined}
                 progress={progressOf(child)}
+                rating={ratings ? child.UserData?.Rating : undefined}
               />
             </ItemMenu>
           </NearCell>
