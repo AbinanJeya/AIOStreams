@@ -7,6 +7,8 @@ mkdir -p tv
 shot() { adb exec-out screencap -p > "tv/$1.png"; }
 key() { for k in "$@"; do adb shell input keyevent "KEYCODE_$k"; sleep 1; done; }
 link() { adb shell "am start -a android.intent.action.VIEW -d '$1' $app"; }
+# Play lists the versions, a single one too, with the remote on the first.
+play() { link "aiostreams://play/$1"; sleep 5; key DPAD_CENTER; }
 
 adb install -r apks/*x86_64*.apk || exit 1
 adb logcat -c
@@ -40,7 +42,7 @@ key DPAD_LEFT DPAD_LEFT DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_D
 sleep 3; key DPAD_DOWN; sleep 2; key DPAD_RIGHT DPAD_DOWN; shot pc-0-settings; type 10.0.2.2
 key DPAD_DOWN; type 424242; shot pc-0-typed
 key DPAD_DOWN DPAD_CENTER; sleep 3; shot pc-0-paired
-link "aiostreams://play/00000000000000000000000000000065"
+play 00000000000000000000000000000065
 sleep 6; shot pc-1-original
 for n in 2 3 4 5; do sleep 4; shot "pc-$n"; done
 key DPAD_CENTER; shot pc-6-paused; key DPAD_CENTER
@@ -52,7 +54,7 @@ key DPAD_LEFT DPAD_LEFT; sleep 1; shot pc-9-back
 # The computer is told of the next episode a minute in, which then starts with its picture.
 for wait in $(seq 40); do grep -q /s/test/next pc.log && break; sleep 2; done
 sleep 8
-link "aiostreams://play/00000000000000000000000000000066"
+play 00000000000000000000000000000066
 for n in 1 2 3; do sleep 3; shot "pc-9-next-$n"; done
 # Without the computer the original goes on.
 pkill -f tv-pc.py; sleep 25; shot pc-10-gone
