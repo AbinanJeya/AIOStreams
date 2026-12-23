@@ -389,8 +389,8 @@ export interface PosterCardProps {
   /** Episodes left to watch, for a show. */
   unwatched?: number;
   progress?: number | null;
-  /** Fork: how much of a show was watched, in place of the episodes left. */
-  completion?: { episodes: string; percent?: string };
+  /** Fork: how much was watched; a show's episodes go in place of those left. */
+  completion?: { percent?: string; episodes?: string };
   /** Fork: the user's own rating. */
   rating?: number | null;
   className?: string;
@@ -419,7 +419,6 @@ function AnimatedPoster({ src }: { src: string }) {
 export function PosterCard(props: PosterCardProps) {
   const { href, image, title, subtitle, itemType, watched } = props;
   const { favourite, unwatched, progress, rating, completion } = props;
-  const percent = completion?.percent;
   const mine = rating == null ? null : Number(rating.toFixed(1));
   const shape = props.shape ?? 'poster';
   // Mounted only while active, so a row of them decodes nothing at rest.
@@ -486,9 +485,20 @@ export function PosterCard(props: PosterCardProps) {
             {mine}
           </span>
         )}
+        {completion?.percent && (
+          <span
+            data-ui="completion"
+            className={cn(
+              'absolute start-2 z-[2] rounded-full bg-black/70 px-2 py-0.5 text-xs font-semibold tabular-nums text-white shadow',
+              mine == null ? 'top-2' : 'top-9'
+            )}
+          >
+            {completion.percent}
+          </span>
+        )}
         {progress != null && progress > 0 && <ProgressBar percent={progress} />}
       </div>
-      {(showTitle || showSubtitle || percent) && (
+      {(showTitle || showSubtitle) && (
         <div data-ui="poster-card-text" className="min-w-0 px-0.5">
           {showTitle && (
             <p
@@ -499,21 +509,12 @@ export function PosterCard(props: PosterCardProps) {
               {title}
             </p>
           )}
-          {(showSubtitle || percent) && (
+          {showSubtitle && (
             <p
               data-ui="poster-card-subtitle"
               className="truncate text-xs text-[--muted]"
             >
-              {percent && (
-                <span
-                  data-ui="poster-card-completion"
-                  className="font-medium text-gray-200"
-                >
-                  {percent}
-                </span>
-              )}
-              {percent && showSubtitle && ' · '}
-              {showSubtitle && subtitle}
+              {subtitle}
             </p>
           )}
         </div>

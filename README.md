@@ -37,7 +37,7 @@
 **Favourites, Watchlist and Watched**
 - Three buttons: what you pressed the heart on, what you added or started, and everything you have finished. Titles move from Watchlist to Watched by themselves.
 - Each has tabs for All, Movies, Shows and **Anime**, itself split into films and series and kept out of Movies and Shows.
-- In Watchlist each show has its watched and total episodes on the poster, such as **11/153**, and the percentage under it once started.
+- Watchlist posters show the percentage watched of started movies and shows, and a show's watched and total episodes, such as **11/153**.
 - Rate a movie or show 9 or higher and it joins Favourites. You can change the number or turn it off, and your ratings show on the posters. In Watched you can rate straight from the poster.
 
 **Builds and updates**
