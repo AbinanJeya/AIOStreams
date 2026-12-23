@@ -70,6 +70,9 @@ adb logcat -d > tv/logcat.txt
 adb shell dumpsys package "$app" | grep -E "versionName|versionCode|flags=" | tee tv/package.txt
 cp server.log tv/ 2>/dev/null
 cp videos.log pc.log tv/ 2>/dev/null
+# The next episode, ready before it opened, has to have kept the computer's picture for a while.
+sed -n "/computer's picture from 0 ms/,\$p" tv/logcat.txt | grep -m1 "back to the original" | grep -q "stopped answering" ||
+  { echo "::error::The next episode didn't keep the computer's picture"; exit 1; }
 ! grep -E "FATAL EXCEPTION|Fatal signal" tv/logcat.txt || exit 1
 # Each step has to have got as far as asking for what it shows.
 for step in "server.log AuthenticateByName" "server.log /Episodes" "server.log imdb-ratings" "videos.log 1080.mp4" \

@@ -315,8 +315,10 @@ internal class PcPicture(
             stalledAt = 0
         } else if (stalledAt == 0L) {
             stalledAt = now()
-        } else if (now() - stalledAt > STALL_MS) {
-            fallBack("the picture came too slowly")
+        } else {
+            // What is ready only has to be opened, which changing back would do all over.
+            val there = ready.any { playsFrom(it, player.currentPosition.toDouble()) }
+            if (now() - stalledAt > if (there) OPEN_MS else STALL_MS) fallBack("the picture came too slowly")
         }
     }
 
@@ -365,6 +367,7 @@ internal class PcPicture(
         const val RETRY_MS = 8000L
         const val BUILDING_AFTER_MS = 10_000L
         const val STALL_MS = 2500L
+        const val OPEN_MS = 8000L
         const val MAX_FALLS = 3
         const val MAX_SPEED = 1.25f
     }
