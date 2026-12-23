@@ -134,10 +134,17 @@ export function useSetPlayedUpTo() {
 
 /**
  * Only movies, shows and channels are listed as favourites; anything else
- * already one can still be taken off.
+ * already one can still be taken off. Fork: a movie or show marked as one is in
+ * the watchlist, which has no use for what is watched already.
  */
-export const offersFavourite = (type: BaseItemDto['Type'], favorite: boolean) =>
-  favorite || type === 'Movie' || type === 'Series' || type === 'TvChannel';
+export const offersFavourite = (
+  type: BaseItemDto['Type'],
+  favorite: boolean,
+  played?: boolean
+) =>
+  type === 'Movie' || type === 'Series'
+    ? !played
+    : favorite || type === 'TvChannel';
 
 export function useSetFavorite() {
   const { client, user } = useSession();

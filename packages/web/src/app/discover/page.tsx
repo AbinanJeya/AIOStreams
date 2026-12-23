@@ -59,16 +59,10 @@ const FILTERS: { value: ItemFilter | undefined; label: string }[] = [
       return t`Watched`;
     },
   },
-  {
-    value: 'favorite',
-    get label() {
-      return t`Favourites`;
-    },
-  },
 ];
 
 /** A catalog finds their few matches only by reading page after page. */
-const STOCK_FILTERS: ItemFilter[] = ['resumable', 'played', 'favorite'];
+const STOCK_FILTERS: ItemFilter[] = ['resumable', 'played'];
 
 /** A catalog keeps its own order; a server's own library sorts as asked. */
 const LIBRARY_SORTS: SortKey[] = [

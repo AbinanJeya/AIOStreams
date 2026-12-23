@@ -1,0 +1,162 @@
+import { t } from '@lingui/core/macro';
+import { Trans } from '@lingui/react/macro';
+import { BiShuffle } from 'react-icons/bi';
+import { Button } from '@aiostreams/ui/button';
+import { LuffyError } from '@aiostreams/ui/shared/luffy-error';
+import { useSession } from '@/lib/jellyfin/session';
+import { useWatched, useWatchlist } from '@/lib/jellyfin/watched-lists';
+import { useSearchParam } from '@/hooks/use-search-param';
+import { PageBody, PageHeader } from '@/components/shell/page';
+import { PillTabs } from '@/components/pill-tabs';
+import { MixedGrid } from '@/components/media/mixed-grid';
+import { openRandom } from '@/components/media/random-pick';
+import {
+  SortPicker,
+  useSortParam,
+  type Sort,
+  type SortKey,
+} from '@/components/media/sort-picker';
+
+/* Fork only. Watchlist and Watched, which stand in for the favourites page. */
+
+const KINDS = [
+  {
+    value: 'Movie,Series',
+    get label() {
+      return t`All`;
+    },
+  },
+  {
+    value: 'Movie',
+    get label() {
+      return t`Movies`;
+    },
+  },
+  {
+    value: 'Series',
+    get label() {
+      return t`Shows`;
+    },
+  },
+];
+
+const WATCHLIST_SORTS: SortKey[] = ['added', 'name', 'released', 'rating'];
+const WATCHED_SORTS: SortKey[] = ['watched', 'name', 'released', 'rating'];
+
+const typesOf = (kind?: string) =>
+  KINDS.find((k) => k.value === kind)?.value ?? KINDS[0].value;
+
+export function WatchlistPage({ kind }: { kind?: string }) {
+  const [sort, setSort] = useSortParam(WATCHLIST_SORTS, 'added');
+  const types = typesOf(kind);
+  return (
+    <TitlesPage
+      title={t`Watchlist`}
+      error={t`Could not load your watchlist`}
+      empty={t`Nothing to watch yet. Titles you add to your watchlist, or start watching, show up here.`}
+      list={useWatchlist(types, sort)}
+      types={types}
+      sorts={WATCHLIST_SORTS}
+      sort={sort}
+      setSort={setSort}
+    />
+  );
+}
+
+export function WatchedPage({ kind }: { kind?: string }) {
+  const [sort, setSort] = useSortParam(WATCHED_SORTS, 'watched');
+  const types = typesOf(kind);
+  return (
+    <TitlesPage
+      title={t`Watched`}
+      error={t`Could not load what you have watched`}
+      empty={t`Nothing watched to the end yet.`}
+      list={useWatched(types, sort)}
+      types={types}
+      sorts={WATCHED_SORTS}
+      sort={sort}
+      setSort={setSort}
+    />
+  );
+}
+
+function TitlesPage({
+  title,
+  error,
+  empty,
+  list: { items, loading, isError },
+  types,
+  sorts,
+  sort,
+  setSort,
+}: {
+  title: string;
+  error: string;
+  empty: string;
+  list: ReturnType<typeof useWatchlist>;
+  types: string;
+  sorts: SortKey[];
+  sort: Sort;
+  setSort: (next: Sort) => void;
+}) {
+  const { client } = useSession();
+  const [, setKind] = useSearchParam('kind');
+  return (
+    <PageBody>
+      <div className="space-y-6">
+        <PageHeader
+          title={title}
+          actions={
+            <>
+              <SortPicker keys={sorts} value={sort} onChange={setSort} />
+              {!!items.length && (
+                <Button
+                  data-ui="random-pick"
+                  size="sm"
+                  intent="gray-subtle"
+                  className="rounded-full"
+                  leftIcon={<BiShuffle />}
+                  onClick={() =>
+                    openRandom({ kind: 'favourite', types, items })
+                  }
+                >
+                  <Trans>Random pick</Trans>
+                </Button>
+              )}
+            </>
+          }
+        />
+        <PillTabs
+          name="kind"
+          options={KINDS.map((k) => ({
+            value: k.value,
+            label: k.label,
+            ...(k.value === types &&
+              !loading &&
+              !isError && { note: String(items.length) }),
+          }))}
+          value={types}
+          onChange={(next) =>
+            setKind(next === KINDS[0].value ? undefined : next)
+          }
+        />
+        {isError ? (
+          <LuffyError title={error} />
+        ) : (
+          <>
+            <div data-nav-start>
+              <MixedGrid
+                items={loading ? [] : items}
+                client={client}
+                loading={loading}
+              />
+            </div>
+            {!loading && !items.length && (
+              <p className="text-[--muted]">{empty}</p>
+            )}
+          </>
+        )}
+      </div>
+    </PageBody>
+  );
+}

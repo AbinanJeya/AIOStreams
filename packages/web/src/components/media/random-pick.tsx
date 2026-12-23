@@ -129,7 +129,7 @@ function heading(source: RandomSource | null) {
       description: source.series.Name ?? undefined,
     };
   return {
-    title: t`Random favourite`,
+    title: t`Random pick`,
     description:
       source?.types === 'Movie'
         ? t`Movies`
@@ -286,7 +286,7 @@ function Picker({
       <p className="text-sm text-[--muted]">
         {source.kind === 'episode'
           ? t`This show has no episodes to pick from yet.`
-          : t`Nothing marked as a favourite yet.`}
+          : t`Nothing to pick from yet.`}
       </p>
     );
 

@@ -32,8 +32,8 @@
 - Ratings come from IMDb's own daily data through a small self-hosted service, or else from OMDb or TMDB
   with your own key.
 
-**Watched and Watchlist**
-- Favourites is split into what you have finished and what you haven't. Titles move over by themselves.
+**Watchlist and Watched**
+- Two buttons in place of Favourites: what you added or started, and everything you have finished. Titles move over by themselves.
 
 **Builds and updates**
 - Upstream's changes are merged every 4 hours and the PC app is rebuilt with them. The TV app gets them with

@@ -1,19 +1,22 @@
 import React from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { Sort } from '@/components/media/sort-picker';
 import { useItemPages, useKey } from './queries';
 import { useSession } from './session';
 import type { BaseItemDto, BaseItemDtoQueryResult } from './types';
 
 /**
- * Fork only. Favourites in two lists: what is watched to its end, with what else
- * was, favourite or not, and the rest. The server can't be asked for either, as
- * it answers a request for favourites with all of them.
+ * Fork only. The two lists in place of favourites. Watchlist is what was added to
+ * it, which the server keeps as favourites, and what was started; Watched is every
+ * film and show watched to its end. The server has neither list, and answers a
+ * request for favourites with all of them, so they are put together here.
  */
 
 const PAGE = 100;
 /** A lookup of titles by id answers no more than 200. */
-const MAX_SHOWS = 200;
+const LOOKUP = 100;
+/** The server counts no more of what was started than it is asked for. */
+const MAX_STARTED = 200;
 
 /* eslint-disable lingui/no-unlocalized-strings -- Jellyfin's names */
 const TITLES = 'Movie,Series';
@@ -22,6 +25,7 @@ const LAST_PLAYED = 'DatePlayed';
 /* eslint-enable lingui/no-unlocalized-strings */
 
 const done = (item: BaseItemDto) => !!item.UserData?.Played;
+const dropped = (item: BaseItemDto) => item.UserData?.Likes === false;
 
 /** Fetches the rest of a list, as only all of it can be split. */
 function useWhole(pages: ReturnType<typeof useItemPages>) {
@@ -74,43 +78,18 @@ function sorted(items: BaseItemDto[], sort: Sort): BaseItemDto[] {
   });
 }
 
-/** The favourites not watched to their end, last added first. */
-export function useWatchlist(types: string, sort: Sort, enabled: boolean) {
-  const favourites = useFavourites(enabled);
-  const items = React.useMemo(
-    () =>
-      sorted(
-        unique(favourites.items).filter(
-          (i) => !done(i) && types.split(',').includes(i.Type ?? '')
-        ),
-        sort
-      ),
-    [favourites.items, types, sort.key, sort.descending]
-  );
-  return {
-    items,
-    loading: enabled && !favourites.whole && !favourites.isError,
-    isError: favourites.isError,
-  };
-}
-
-function useFavourites(enabled: boolean) {
-  const pages = useItemPages('', {
+/** Every title added, started or watched, with what each list is made from. */
+function useTitles() {
+  const { client, user } = useSession();
+  const key = useKey();
+  const addedPages = useItemPages('', {
     filter: 'favorite',
     types: TITLES,
     recursive: true,
     pageSize: PAGE,
     sortBy: 'DateCreated',
     descending: true,
-    enabled,
   });
-  return { ...useWhole(pages), isError: pages.isError };
-}
-
-/** Every film and show watched to its end, last watched first. */
-export function useWatched(types: string, sort: Sort, enabled: boolean) {
-  const { client, user } = useSession();
-  const favourites = useFavourites(enabled);
   const playedPages = useItemPages('', {
     filter: 'played',
     types: PLAYED,
@@ -118,66 +97,125 @@ export function useWatched(types: string, sort: Sort, enabled: boolean) {
     pageSize: PAGE,
     sortBy: LAST_PLAYED,
     descending: true,
-    enabled,
   });
+  const added = useWhole(addedPages);
   const played = useWhole(playedPages);
-
-  // Only its episodes say that a show was watched, so those shows are looked up.
-  const shows = React.useMemo(() => {
-    if (!favourites.whole || !played.whole) return [];
-    const known = new Set(favourites.items.map((i) => i.Id));
-    const ids = played.items.flatMap((i) =>
-      i.Type === 'Episode' && i.SeriesId && !known.has(i.SeriesId)
-        ? i.SeriesId
-        : []
-    );
-    return [...new Set(ids)].slice(0, MAX_SHOWS);
-  }, [favourites.whole, favourites.items, played.whole, played.items]);
-  const found = useQuery({
-    queryKey: [...useKey(), 'watched-shows', shows],
+  const started = useQuery({
+    queryKey: [...key, 'started'],
     meta: { cache: 'home' },
     queryFn: async () =>
       (
         await client.get<BaseItemDtoQueryResult>('/Items', {
           userId: user.Id,
-          Ids: shows.join(','),
+          Filters: 'IsResumable',
+          IncludeItemTypes: PLAYED,
+          Recursive: true,
+          SortBy: LAST_PLAYED,
+          SortOrder: 'Descending',
+          Limit: MAX_STARTED,
         })
       ).Items ?? [],
-    enabled: enabled && !!shows.length,
     staleTime: 5 * 60_000,
   });
 
-  const items = React.useMemo(() => {
-    const at = new Map<string, number>();
-    played.items.forEach((item, i) => {
-      const id = item.Type === 'Episode' ? item.SeriesId : item.Id;
-      if (id && !at.has(id)) at.set(id, i);
-    });
-    const when = (item: BaseItemDto) => at.get(item.Id!) ?? Infinity;
-    const all = unique([
-      ...favourites.items,
-      ...played.items.filter((i) => i.Type === 'Movie'),
-      ...(found.data ?? []),
-    ])
-      .filter((i) => done(i) && types.split(',').includes(i.Type ?? ''))
-      .sort((a, b) => (when(a) === when(b) ? 0 : when(a) - when(b)));
-    return sorted(all, sort);
-  }, [
-    favourites.items,
-    played.items,
-    found.data,
-    types,
-    sort.key,
-    sort.descending,
-  ]);
-  // Without the history or those shows, the favourites are still worth showing.
-  const loading =
-    !favourites.whole ||
-    (!played.whole && !playedPages.isError) ||
-    (!!shows.length && found.isPending);
+  const ready =
+    added.whole && (played.whole || playedPages.isError) && !started.isPending;
+  // Only its episodes say that a show was watched, so those shows are looked up.
+  const shows = React.useMemo(() => {
+    if (!ready) return [];
+    const known = new Set(added.items.map((i) => i.Id));
+    const ids = [...(started.data ?? []), ...played.items].flatMap((i) =>
+      i.Type === 'Episode' && i.SeriesId && !known.has(i.SeriesId)
+        ? i.SeriesId
+        : []
+    );
+    return [...new Set(ids)];
+  }, [ready, added.items, started.data, played.items]);
+  const found = useQuery({
+    queryKey: [...key, 'watched-shows', shows],
+    meta: { cache: 'home' },
+    queryFn: async () => {
+      const parts = Array.from(
+        { length: Math.ceil(shows.length / LOOKUP) },
+        (_, i) => shows.slice(i * LOOKUP, (i + 1) * LOOKUP)
+      );
+      const answers = await Promise.all(
+        parts.map((ids) =>
+          client.get<BaseItemDtoQueryResult>('/Items', {
+            userId: user.Id,
+            Ids: ids.join(','),
+          })
+        )
+      );
+      return answers.flatMap((a) => a.Items ?? []);
+    },
+    enabled: !!shows.length,
+    // A title marked meanwhile changes what is asked for, not what is shown.
+    placeholderData: keepPreviousData,
+    staleTime: 5 * 60_000,
+  });
+
   return {
-    items,
-    loading: enabled && loading && !favourites.isError,
-    isError: favourites.isError,
+    added: added.items,
+    started: started.data,
+    played: played.items,
+    shows: found.data,
+    // Without the history or those shows, what was added is still worth showing.
+    loading:
+      !addedPages.isError && (!ready || (!!shows.length && found.isPending)),
+    isError: addedPages.isError,
   };
+}
+
+/** Puts `items` in the order their films and episodes come in `history`. */
+function inOrderOf(history: BaseItemDto[], items: BaseItemDto[]) {
+  const at = new Map<string, number>();
+  history.forEach((item, i) => {
+    const id = item.Type === 'Episode' ? item.SeriesId : item.Id;
+    if (id && !at.has(id)) at.set(id, i);
+  });
+  const when = (item: BaseItemDto) => at.get(item.Id!) ?? Number.MAX_VALUE;
+  return [...items].sort((a, b) => when(a) - when(b));
+}
+
+const films = (items: BaseItemDto[] = []) =>
+  items.filter((i) => i.Type === 'Movie');
+
+/** What was started but never added comes first, then what was added last. */
+export function useWatchlist(types: string, sort: Sort) {
+  const { added, started, played, shows, loading, isError } = useTitles();
+  const items = React.useMemo(() => {
+    const known = new Set(unique(added).flatMap(names));
+    const others = [...films(started), ...(shows ?? [])].filter(
+      (i) => !names(i).some((name) => known.has(name))
+    );
+    const all = unique([
+      ...inOrderOf([...(started ?? []), ...played], others),
+      ...added,
+    ]);
+    return sorted(
+      all.filter(
+        (i) =>
+          !done(i) && !dropped(i) && types.split(',').includes(i.Type ?? '')
+      ),
+      sort
+    );
+  }, [added, started, played, shows, types, sort.key, sort.descending]);
+  return { items, loading, isError };
+}
+
+/** Every film and show watched to its end, last watched first. */
+export function useWatched(types: string, sort: Sort) {
+  const { added, played, shows, loading, isError } = useTitles();
+  const items = React.useMemo(() => {
+    const all = unique([...added, ...films(played), ...(shows ?? [])]);
+    return sorted(
+      inOrderOf(
+        played,
+        all.filter((i) => done(i) && types.split(',').includes(i.Type ?? ''))
+      ),
+      sort
+    );
+  }, [added, played, shows, types, sort.key, sort.descending]);
+  return { items, loading, isError };
 }

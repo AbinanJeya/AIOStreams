@@ -86,7 +86,9 @@ export const START_PAGES = [
   'home',
   'discover',
   'live',
+  /** Fork: Watchlist, by the name it was saved under. */
   'favourites',
+  'watched',
   'calendar',
   'activity',
   'downloads',
@@ -330,7 +332,9 @@ export const DISCORD_EVENTS = [
   'discover',
   'search',
   'calendar',
+  /** Fork: Watchlist, by the name it was saved under. */
   'favourites',
+  'watched',
   'activity',
 ] as const;
 export type DiscordEvent = (typeof DISCORD_EVENTS)[number];

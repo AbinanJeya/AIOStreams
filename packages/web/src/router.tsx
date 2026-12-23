@@ -5,6 +5,7 @@ import {
   createHashHistory,
   createRootRoute,
   createRoute,
+  redirect,
   createRouter,
   Outlet,
 } from '@tanstack/react-router';
@@ -16,7 +17,7 @@ import { lastCatalog } from './lib/settings';
 import { openStartPage } from './lib/start-page';
 import { HomePage } from './app/home/page';
 import { DiscoverIndex, DiscoverPage } from './app/discover/page';
-import { FavouritesPage } from './app/favourites/page';
+import { WatchedPage, WatchlistPage } from './app/watchlist/page';
 import { CalendarPage } from './app/calendar/page';
 import { LiveTvPage } from './app/live-tv/page';
 import { SearchPage } from './app/search/page';
@@ -64,17 +65,34 @@ const downloadsRoute = createRoute({
   staticData: { page: () => <DownloadsPage /> },
 });
 
+/** Fork: the page Watchlist took the place of, which old links still open. */
 const favouritesRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/favourites',
+  beforeLoad: () => {
+    throw redirect({ to: '/watchlist', replace: true });
+  },
+});
+
+const watchlistRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/watchlist',
   validateSearch: (search: Record<string, unknown>) => ({
     kind: search.kind == null ? undefined : String(search.kind),
-    list: search.list == null ? undefined : String(search.list),
   }),
   staticData: {
-    page: ({ search }) => (
-      <FavouritesPage kind={search.kind} list={search.list} />
-    ),
+    page: ({ search }) => <WatchlistPage kind={search.kind} />,
+  },
+});
+
+const watchedRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/watched',
+  validateSearch: (search: Record<string, unknown>) => ({
+    kind: search.kind == null ? undefined : String(search.kind),
+  }),
+  staticData: {
+    page: ({ search }) => <WatchedPage kind={search.kind} />,
   },
 });
 
@@ -267,6 +285,8 @@ const routeTree = rootRoute.addChildren([
     historyRoute,
     downloadsRoute,
     favouritesRoute,
+    watchlistRoute,
+    watchedRoute,
     liveRoute,
     calendarRoute,
     settingsRoute,

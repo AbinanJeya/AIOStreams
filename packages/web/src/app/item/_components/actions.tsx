@@ -6,11 +6,11 @@ import {
   BiCheck,
   BiDislike,
   BiGroup,
-  BiHeart,
+  BiBookmark,
   BiListPlus,
   BiShuffle,
   BiSolidDislike,
-  BiSolidHeart,
+  BiSolidBookmark,
 } from 'react-icons/bi';
 import { IconButton } from '@aiostreams/ui/button';
 import { Tooltip } from '@aiostreams/ui/tooltip';
@@ -64,7 +64,11 @@ function useOffered(item: BaseItemDto, target?: BaseItemDto) {
   return {
     trailer: !!trailersOf(item).length,
     watched: type !== 'BoxSet',
-    favourite: offersFavourite(type, !!item.UserData?.IsFavorite),
+    favourite: offersFavourite(
+      type,
+      !!item.UserData?.IsFavorite,
+      !!item.UserData?.Played
+    ),
     download:
       mayDownload &&
       ((type === 'Movie' && item.LocationType !== 'Virtual') ||
@@ -303,18 +307,20 @@ const ItemToggles = React.memo(function ItemToggles({
           </Tooltip>
         </Captioned>
       )}
-      {offersFavourite(type, favorite) && (
-        <Captioned ui={caption} name="favourite" label={t`Favourite`}>
+      {offersFavourite(type, favorite, played) && (
+        <Captioned ui={caption} name="favourite" label={t`Watchlist`}>
           <Tooltip
             trigger={
               <IconButton
                 data-ui="item-action"
                 data-name="favourite"
                 data-active={favorite || undefined}
-                intent={favorite ? 'alert-subtle' : 'gray-subtle'}
+                intent={favorite ? 'primary-subtle' : 'gray-subtle'}
                 className="rounded-full"
-                icon={favorite ? <BiSolidHeart /> : <BiHeart />}
-                aria-label={favorite ? t`Remove favourite` : t`Add favourite`}
+                icon={favorite ? <BiSolidBookmark /> : <BiBookmark />}
+                aria-label={
+                  favorite ? t`Remove from watchlist` : t`Add to watchlist`
+                }
                 loading={setFavorite.isPending}
                 onClick={() =>
                   setFavorite.mutate({ itemId, favorite: !favorite })
@@ -322,7 +328,7 @@ const ItemToggles = React.memo(function ItemToggles({
               />
             }
           >
-            {favorite ? t`Remove favourite` : t`Add favourite`}
+            {favorite ? t`Remove from watchlist` : t`Add to watchlist`}
           </Tooltip>
         </Captioned>
       )}

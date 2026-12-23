@@ -89,10 +89,6 @@ msgstr ""
 msgid "{episodeCount, plural, one {# episode} other {# episodes}}"
 msgstr ""
 
-#: src/app/history/page.tsx
-msgid "{favorites, plural, one {# favourite} other {# favourites}}"
-msgstr ""
-
 #: src/lib/streams/index.ts
 msgid "{firstByteMs} ms"
 msgstr ""
@@ -564,7 +560,6 @@ msgstr ""
 msgid "Add catalogs to your configuration, then refresh."
 msgstr ""
 
-#: src/app/item/_components/actions.tsx
 #: src/app/live-tv/_components/channel-details.tsx
 #: src/components/media/item-menu.tsx
 msgid "Add favourite"
@@ -582,6 +577,11 @@ msgstr ""
 
 #: src/features/playlists/playlists.tsx
 msgid "Add to this playlist"
+msgstr ""
+
+#: src/app/item/_components/actions.tsx
+#: src/components/media/item-menu.tsx
+msgid "Add to watchlist"
 msgstr ""
 
 #: src/features/community/browser.tsx
@@ -639,6 +639,7 @@ msgstr ""
 
 #: src/app/discover/page.tsx
 #: src/app/favourites/page.tsx
+#: src/app/watchlist/page.tsx
 #: src/components/media/kind-tabs.tsx
 #: src/features/versions/version-list.tsx
 msgid "All"
@@ -1442,12 +1443,20 @@ msgstr ""
 msgid "Could not load this title"
 msgstr ""
 
+#: src/app/watchlist/page.tsx
+msgid "Could not load what you have watched"
+msgstr ""
+
 #: src/app/discover/page.tsx
 msgid "Could not load your catalogs"
 msgstr ""
 
 #: src/app/favourites/page.tsx
 msgid "Could not load your favourites"
+msgstr ""
+
+#: src/app/watchlist/page.tsx
+msgid "Could not load your watchlist"
 msgstr ""
 
 #: src/components/media/random-pick.tsx
@@ -1998,16 +2007,11 @@ msgstr ""
 msgid "Faster"
 msgstr ""
 
-#: src/app/item/_components/actions.tsx
 #: src/features/live-tv/channel-list.tsx
 msgid "Favourite"
 msgstr ""
 
-#: src/app/discover/page.tsx
 #: src/app/favourites/page.tsx
-#: src/app/settings/apps.tsx
-#: src/app/settings/interface.tsx
-#: src/components/shell/layout.tsx
 #: src/features/live-tv/live-tv.ts
 msgid "Favourites"
 msgstr ""
@@ -2410,10 +2414,6 @@ msgstr ""
 msgid "In Discover"
 msgstr ""
 
-#: src/lib/discord.ts
-msgid "In Favourites"
-msgstr ""
-
 #: src/app/discover/page.tsx
 msgid "In progress"
 msgstr ""
@@ -2432,8 +2432,16 @@ msgstr ""
 msgid "In the navigation only"
 msgstr ""
 
+#: src/lib/discord.ts
+msgid "In their watchlist"
+msgstr ""
+
 #: src/app/item/_components/collection.tsx
 msgid "In this collection"
+msgstr ""
+
+#: src/lib/discord.ts
+msgid "In what they've watched"
 msgstr ""
 
 #: src/lib/hosts/shell/updates.ts
@@ -2593,6 +2601,10 @@ msgstr ""
 
 #: src/app/settings/interface.tsx
 msgid "Larger, for reading from across the room and moving around with a remote or controller. Automatic uses it on TVs and games consoles. The app reloads to change it."
+msgstr ""
+
+#: src/components/media/sort-picker.tsx
+msgid "Last watched"
 msgstr ""
 
 #: src/app/live-tv/_components/channel-details.tsx
@@ -2906,6 +2918,7 @@ msgstr ""
 #: src/app/discover/page.tsx
 #: src/app/favourites/page.tsx
 #: src/app/search/page.tsx
+#: src/app/watchlist/page.tsx
 #: src/components/media/kind-tabs.tsx
 #: src/components/media/random-pick.tsx
 #: src/lib/format.ts
@@ -3243,10 +3256,6 @@ msgid "Nothing is playing there."
 msgstr ""
 
 #: src/app/favourites/page.tsx
-msgid "Nothing left to watch. Favourites you haven't finished show up here."
-msgstr ""
-
-#: src/components/media/random-pick.tsx
 msgid "Nothing marked as a favourite yet."
 msgstr ""
 
@@ -3268,11 +3277,19 @@ msgstr ""
 msgid "Nothing plays on this channel right now."
 msgstr ""
 
+#: src/components/media/random-pick.tsx
+msgid "Nothing to pick from yet."
+msgstr ""
+
+#: src/app/watchlist/page.tsx
+msgid "Nothing to watch yet. Titles you add to your watchlist, or start watching, show up here."
+msgstr ""
+
 #: src/lib/hosts/shell/android.ts
 msgid "Nothing was heard"
 msgstr ""
 
-#: src/app/favourites/page.tsx
+#: src/app/watchlist/page.tsx
 msgid "Nothing watched to the end yet."
 msgstr ""
 
@@ -4173,11 +4190,9 @@ msgstr ""
 msgid "Random episode"
 msgstr ""
 
-#: src/components/media/random-pick.tsx
-msgid "Random favourite"
-msgstr ""
-
 #: src/app/favourites/page.tsx
+#: src/app/watchlist/page.tsx
+#: src/components/media/random-pick.tsx
 msgid "Random pick"
 msgstr ""
 
@@ -4317,7 +4332,6 @@ msgstr ""
 msgid "Remove {term}"
 msgstr ""
 
-#: src/app/item/_components/actions.tsx
 #: src/app/live-tv/_components/channel-details.tsx
 #: src/components/media/item-menu.tsx
 msgid "Remove favourite"
@@ -4337,6 +4351,11 @@ msgstr ""
 
 #: src/app/downloads/page.tsx
 msgid "Remove from the list, keep the file"
+msgstr ""
+
+#: src/app/item/_components/actions.tsx
+#: src/components/media/item-menu.tsx
+msgid "Remove from watchlist"
 msgstr ""
 
 #: src/app/servers/page.tsx
@@ -4851,6 +4870,7 @@ msgstr ""
 #: src/app/discover/page.tsx
 #: src/app/favourites/page.tsx
 #: src/app/search/page.tsx
+#: src/app/watchlist/page.tsx
 #: src/components/media/kind-tabs.tsx
 #: src/components/media/random-pick.tsx
 #: src/lib/format.ts
@@ -6419,9 +6439,12 @@ msgid "Watch together"
 msgstr ""
 
 #: src/app/discover/page.tsx
-#: src/app/favourites/page.tsx
 #: src/app/history/page.tsx
 #: src/app/item/_components/actions.tsx
+#: src/app/settings/apps.tsx
+#: src/app/settings/interface.tsx
+#: src/app/watchlist/page.tsx
+#: src/components/shell/layout.tsx
 msgid "Watched"
 msgstr ""
 
@@ -6430,7 +6453,7 @@ msgid "Watched ×{playCount}"
 msgstr ""
 
 #: src/app/history/page.tsx
-msgid "Watched marks and resume points are removed from this server. Favourites stay. Titles a tracker still lists come back when it next syncs."
+msgid "Watched marks and resume points are removed from this server. Titles you added to the watchlist stay. Titles a tracker still lists come back when it next syncs."
 msgstr ""
 
 #: src/app/settings/page.tsx
@@ -6450,7 +6473,11 @@ msgstr ""
 msgid "Watching {name}, {at} in"
 msgstr ""
 
-#: src/app/favourites/page.tsx
+#: src/app/item/_components/actions.tsx
+#: src/app/settings/apps.tsx
+#: src/app/settings/interface.tsx
+#: src/app/watchlist/page.tsx
+#: src/components/shell/layout.tsx
 msgid "Watchlist"
 msgstr ""
 

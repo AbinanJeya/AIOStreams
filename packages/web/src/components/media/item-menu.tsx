@@ -8,6 +8,7 @@ import {
   BiCheckDouble,
   BiDislike,
   BiDownload,
+  BiBookmark,
   BiHeart,
   BiInfoCircle,
   BiListPlus,
@@ -16,6 +17,7 @@ import {
   BiReset,
   BiShuffle,
   BiSkipNext,
+  BiSolidBookmark,
   BiSolidHeart,
   BiTv,
 } from 'react-icons/bi';
@@ -379,15 +381,24 @@ function ItemMenuContent({ item, onPage, onDetails, offerDrop }: MenuTarget) {
           )}
         </>
       )}
-      {offersFavourite(item.Type, favorite) && (
+      {offersFavourite(item.Type, favorite, played) && (
         <ContextMenuItem
           data-name="favourite"
           onSelect={() =>
             setFavorite.mutate({ itemId: item.Id!, favorite: !favorite })
           }
         >
-          {favorite ? <BiSolidHeart /> : <BiHeart />}
-          {favorite ? t`Remove favourite` : t`Add favourite`}
+          {channel ? (
+            <>
+              {favorite ? <BiSolidHeart /> : <BiHeart />}
+              {favorite ? t`Remove favourite` : t`Add favourite`}
+            </>
+          ) : (
+            <>
+              {favorite ? <BiSolidBookmark /> : <BiBookmark />}
+              {favorite ? t`Remove from watchlist` : t`Add to watchlist`}
+            </>
+          )}
         </ContextMenuItem>
       )}
     </ContextMenuContent>
