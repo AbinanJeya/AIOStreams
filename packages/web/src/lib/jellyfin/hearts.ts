@@ -12,7 +12,15 @@ import { settings, useSetting } from '@/lib/settings';
 import { useKey } from './queries';
 import { useSession } from './session';
 import type { BaseItemDto } from './types';
-import { names, sorted, unique, useLookup, useTitles } from './watched-lists';
+import {
+  isKind,
+  names,
+  sorted,
+  unique,
+  useLookup,
+  useTitles,
+  type Kind,
+} from './watched-lists';
 
 /**
  * Fork only. Favourites the user picked themselves, by the heart or by a high
@@ -175,7 +183,7 @@ export function useNoteRating(itemId: string, before: number | null) {
 }
 
 /** The user's favourites, watched or not, last added first. */
-export function useFavouriteTitles(types: string, sort: Sort) {
+export function useFavouriteTitles(kind: Kind, sort: Sort) {
   const [limit] = useSetting(settings.interface.favouriteRating);
   const marks = useMarks();
   const ids = React.useMemo(
@@ -218,11 +226,14 @@ export function useFavouriteTitles(types: string, sort: Sort) {
     ].filter(
       (i) =>
         offersHeart(i.Type) &&
-        types.split(',').includes(i.Type ?? '') &&
         isHearted(stateOf(i), i.UserData?.Rating, limit) &&
         (stateOf(i) === 'added' || !names(i).some((name) => removed.has(name)))
     );
-    return sorted(unique(hearted), sort);
+    // After, as copies of a title may not all say that it is anime.
+    return sorted(
+      unique(hearted).filter((i) => isKind(i, kind)),
+      sort
+    );
   }, [
     ids,
     marks.data,
@@ -232,7 +243,7 @@ export function useFavouriteTitles(types: string, sort: Sort) {
     titles.started,
     titles.added,
     limit,
-    types,
+    kind,
     sort.key,
     sort.descending,
   ]);

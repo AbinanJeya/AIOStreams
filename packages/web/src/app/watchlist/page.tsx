@@ -7,7 +7,11 @@ import { settings, useSetting } from '@/lib/settings';
 import { useSession } from '@/lib/jellyfin/session';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
 import { useFavouriteTitles } from '@/lib/jellyfin/hearts';
-import { useWatched, useWatchlist } from '@/lib/jellyfin/watched-lists';
+import {
+  useWatched,
+  useWatchlist,
+  type Kind,
+} from '@/lib/jellyfin/watched-lists';
 import { useSearchParam } from '@/hooks/use-search-param';
 import { openRating, PosterRating } from '@/app/item/_components/rating';
 import { PageBody, PageHeader } from '@/components/shell/page';
@@ -23,23 +27,29 @@ import {
 
 /* Fork only. Watchlist, Watched and the user's own favourites. */
 
-const KINDS = [
+const KINDS: { value: Kind; readonly label: string }[] = [
   {
-    value: 'Movie,Series',
+    value: 'all',
     get label() {
       return t`All`;
     },
   },
   {
-    value: 'Movie',
+    value: 'movies',
     get label() {
       return t`Movies`;
     },
   },
   {
-    value: 'Series',
+    value: 'shows',
     get label() {
       return t`Shows`;
+    },
+  },
+  {
+    value: 'anime',
+    get label() {
+      return t`Anime`;
     },
   },
 ];
@@ -65,13 +75,13 @@ const RATE = {
   open: openRating,
 };
 
-const typesOf = (kind?: string) =>
-  KINDS.find((k) => k.value === kind)?.value ?? KINDS[0].value;
+const kindOf = (kind?: string): Kind =>
+  KINDS.find((k) => k.value === kind)?.value ?? 'all';
 
-export function FavouritesPage({ kind }: { kind?: string }) {
+export function FavouritesPage({ kind: param }: { kind?: string }) {
   const [sort, setSort] = useSortParam(FAVOURITE_SORTS, 'added');
   const [limit] = useSetting(settings.interface.favouriteRating);
-  const types = typesOf(kind);
+  const kind = kindOf(param);
   return (
     <TitlesPage
       title={t`Favourites`}
@@ -81,8 +91,8 @@ export function FavouritesPage({ kind }: { kind?: string }) {
           ? t`Nothing here yet. Press the heart on a movie or show, or rate it ${limit} or higher, to add it.`
           : t`Nothing here yet. Press the heart on a movie or show to add it.`
       }
-      list={useFavouriteTitles(types, sort)}
-      types={types}
+      list={useFavouriteTitles(kind, sort)}
+      kind={kind}
       sorts={FAVOURITE_SORTS}
       sort={sort}
       setSort={setSort}
@@ -90,16 +100,16 @@ export function FavouritesPage({ kind }: { kind?: string }) {
   );
 }
 
-export function WatchlistPage({ kind }: { kind?: string }) {
+export function WatchlistPage({ kind: param }: { kind?: string }) {
   const [sort, setSort] = useSortParam(ADDED_SORTS, 'added');
-  const types = typesOf(kind);
+  const kind = kindOf(param);
   return (
     <TitlesPage
       title={t`Watchlist`}
       error={t`Could not load your watchlist`}
       empty={t`Nothing to watch yet. Titles you add to your watchlist, or start watching, show up here.`}
-      list={useWatchlist(types, sort)}
-      types={types}
+      list={useWatchlist(kind, sort)}
+      kind={kind}
       sorts={ADDED_SORTS}
       sort={sort}
       setSort={setSort}
@@ -107,16 +117,16 @@ export function WatchlistPage({ kind }: { kind?: string }) {
   );
 }
 
-export function WatchedPage({ kind }: { kind?: string }) {
+export function WatchedPage({ kind: param }: { kind?: string }) {
   const [sort, setSort] = useSortParam(WATCHED_SORTS, 'watched');
-  const types = typesOf(kind);
+  const kind = kindOf(param);
   return (
     <TitlesPage
       title={t`Watched`}
       error={t`Could not load what you have watched`}
       empty={t`Nothing watched to the end yet.`}
-      list={useWatched(types, sort)}
-      types={types}
+      list={useWatched(kind, sort)}
+      kind={kind}
       sorts={WATCHED_SORTS}
       rate={RATE}
       sort={sort}
@@ -130,7 +140,7 @@ function TitlesPage({
   error,
   empty,
   list: { items, loading, isError },
-  types,
+  kind,
   sorts,
   sort,
   setSort,
@@ -140,7 +150,7 @@ function TitlesPage({
   error: string;
   empty: string;
   list: ReturnType<typeof useWatchlist>;
-  types: string;
+  kind: Kind;
   sorts: SortKey[];
   sort: Sort;
   setSort: (next: Sort) => void;
@@ -165,7 +175,11 @@ function TitlesPage({
                   className="rounded-full"
                   leftIcon={<BiShuffle />}
                   onClick={() =>
-                    openRandom({ kind: 'favourite', types, items })
+                    openRandom({
+                      kind: 'favourite',
+                      types: 'Movie,Series',
+                      items,
+                    })
                   }
                 >
                   <Trans>Random pick</Trans>
@@ -179,14 +193,12 @@ function TitlesPage({
           options={KINDS.map((k) => ({
             value: k.value,
             label: k.label,
-            ...(k.value === types &&
+            ...(k.value === kind &&
               !loading &&
               !isError && { note: String(items.length) }),
           }))}
-          value={types}
-          onChange={(next) =>
-            setKind(next === KINDS[0].value ? undefined : next)
-          }
+          value={kind}
+          onChange={(next) => setKind(next === 'all' ? undefined : next)}
         />
         {isError ? (
           <LuffyError title={error} />

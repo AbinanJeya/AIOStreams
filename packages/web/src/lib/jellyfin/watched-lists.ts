@@ -5,6 +5,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import type { Sort } from '@/components/media/sort-picker';
+import { isAnime } from '@/lib/playback/upscaling';
 import { useKey } from './queries';
 import { useSession } from './session';
 import type { BaseItemDto, BaseItemDtoQueryResult } from './types';
@@ -29,6 +30,16 @@ const TITLES = 'Movie,Series';
 const PLAYED = 'Movie,Episode';
 const LAST_PLAYED = 'DatePlayed';
 /* eslint-enable lingui/no-unlocalized-strings */
+
+/** The tabs of each list: everything, or films, shows and anime, each apart from the others. */
+export type Kind = 'all' | 'movies' | 'shows' | 'anime';
+
+export function isKind(item: BaseItemDto, kind: Kind): boolean {
+  if (item.Type !== 'Movie' && item.Type !== 'Series') return false;
+  if (kind === 'all') return true;
+  if (isAnime(item)) return kind === 'anime';
+  return kind === (item.Type === 'Movie' ? 'movies' : 'shows');
+}
 
 const NONE: BaseItemDto[] = [];
 
@@ -262,7 +273,7 @@ const films = (items: BaseItemDto[] = []) =>
   items.filter((i) => i.Type === 'Movie');
 
 /** What was started but never added comes first, then what was added last. */
-export function useWatchlist(types: string, sort: Sort) {
+export function useWatchlist(kind: Kind, sort: Sort) {
   const { added, started, played, shows, loading, isError } = useTitles();
   const items = React.useMemo(() => {
     const known = new Set(unique(added).flatMap(names));
@@ -274,28 +285,25 @@ export function useWatchlist(types: string, sort: Sort) {
       ...added,
     ]);
     return sorted(
-      all.filter(
-        (i) =>
-          !done(i) && !dropped(i) && types.split(',').includes(i.Type ?? '')
-      ),
+      all.filter((i) => !done(i) && !dropped(i) && isKind(i, kind)),
       sort
     );
-  }, [added, started, played, shows, types, sort.key, sort.descending]);
+  }, [added, started, played, shows, kind, sort.key, sort.descending]);
   return { items, loading, isError };
 }
 
 /** Every film and show watched to its end, last watched first. */
-export function useWatched(types: string, sort: Sort) {
+export function useWatched(kind: Kind, sort: Sort) {
   const { added, played, shows, loading, isError } = useTitles();
   const items = React.useMemo(() => {
     const all = unique([...added, ...films(played), ...(shows ?? [])]);
     return sorted(
       inOrderOf(
         played,
-        all.filter((i) => done(i) && types.split(',').includes(i.Type ?? ''))
+        all.filter((i) => done(i) && isKind(i, kind))
       ),
       sort
     );
-  }, [added, played, shows, types, sort.key, sort.descending]);
+  }, [added, played, shows, kind, sort.key, sort.descending]);
   return { items, loading, isError };
 }
