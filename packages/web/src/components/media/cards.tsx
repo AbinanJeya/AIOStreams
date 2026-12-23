@@ -389,6 +389,8 @@ export interface PosterCardProps {
   /** Episodes left to watch, for a show. */
   unwatched?: number;
   progress?: number | null;
+  /** Fork: how much of a show was watched, shown ahead of its subtitle. */
+  completion?: string;
   /** Fork: the user's own rating. */
   rating?: number | null;
   className?: string;
@@ -416,7 +418,7 @@ function AnimatedPoster({ src }: { src: string }) {
 
 export function PosterCard(props: PosterCardProps) {
   const { href, image, title, subtitle, itemType, watched } = props;
-  const { favourite, unwatched, progress, rating } = props;
+  const { favourite, unwatched, progress, rating, completion } = props;
   const mine = rating == null ? null : Number(rating.toFixed(1));
   const shape = props.shape ?? 'poster';
   // Mounted only while active, so a row of them decodes nothing at rest.
@@ -485,7 +487,7 @@ export function PosterCard(props: PosterCardProps) {
         )}
         {progress != null && progress > 0 && <ProgressBar percent={progress} />}
       </div>
-      {(showTitle || showSubtitle) && (
+      {(showTitle || showSubtitle || completion) && (
         <div data-ui="poster-card-text" className="min-w-0 px-0.5">
           {showTitle && (
             <p
@@ -496,12 +498,21 @@ export function PosterCard(props: PosterCardProps) {
               {title}
             </p>
           )}
-          {showSubtitle && (
+          {(showSubtitle || completion) && (
             <p
               data-ui="poster-card-subtitle"
               className="truncate text-xs text-[--muted]"
             >
-              {subtitle}
+              {completion && (
+                <span
+                  data-ui="poster-card-completion"
+                  className="font-medium text-gray-200"
+                >
+                  {completion}
+                </span>
+              )}
+              {completion && showSubtitle && ' · '}
+              {showSubtitle && subtitle}
             </p>
           )}
         </div>

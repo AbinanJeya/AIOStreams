@@ -136,6 +136,7 @@ export function WatchlistPage({ kind: param }: { kind?: string }) {
       error={t`Could not load your watchlist`}
       empty={t`Nothing to watch yet. Titles you add to your watchlist, or start watching, show up here.`}
       list={useWatchlist(kind, sort)}
+      completion
       kind={kind}
       sorts={ADDED_SORTS}
       sort={sort}
@@ -172,6 +173,7 @@ function TitlesPage({
   sort,
   setSort,
   rate,
+  completion,
 }: {
   title: string;
   error: string;
@@ -183,6 +185,7 @@ function TitlesPage({
   setSort: (next: Sort) => void;
   /** Lets titles be rated here, in place of only showing their ratings. */
   rate?: typeof RATE;
+  completion?: boolean;
 }) {
   const { client } = useSession();
   const [, setKind] = useSearchParam('kind');
@@ -248,6 +251,7 @@ function TitlesPage({
                 items={loading ? [] : items}
                 client={client}
                 ratings={!rate}
+                completion={completion}
                 rate={rate}
                 loading={loading}
               />
