@@ -68,6 +68,10 @@ msgstr "{count, plural, one {Download added} other {# downloads added}}"
 msgid "{count, plural, one {Trailer} other {Trailers}}"
 msgstr "{count, plural, one {Trailer} other {Trailers}}"
 
+#: src/features/upcoming-row.tsx
+msgid "{d}d {h}h {m}m"
+msgstr "{d}d {h}h {m}m"
+
 #: src/lib/streams/index.ts
 msgid "{down} ({downloaded} in all)"
 msgstr "{down} ({downloaded} in all)"
@@ -109,6 +113,10 @@ msgstr "{found, plural, one {Filter # version} other {Filter # versions}}"
 #: src/app/downloads/page.tsx
 msgid "{got} of {size}"
 msgstr "{got} of {size}"
+
+#: src/features/upcoming-row.tsx
+msgid "{h}h {m}m {s}s"
+msgstr "{h}h {m}m {s}s"
 
 #: src/lib/playback/quality.ts
 msgid "{height}, {mbps} Mbps"
@@ -154,6 +162,10 @@ msgstr "{key} is taken by {taken}"
 #: src/components/media/episodes.tsx
 msgid "{left} left"
 msgstr "{left} left"
+
+#: src/features/upcoming-row.tsx
+msgid "{m}m {s}s"
+msgstr "{m}m {s}s"
 
 #: src/features/party/not-in-party.tsx
 msgid "{members, plural, one {# watching} other {# watching}}"

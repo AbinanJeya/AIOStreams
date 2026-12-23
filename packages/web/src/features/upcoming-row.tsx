@@ -23,7 +23,6 @@ import {
   ticksToMs,
   untilLabel,
 } from '@/lib/format';
-import { formatLocale } from '@/lib/i18n';
 import { href, itemPath, navigate, to, versionsPath } from '@/lib/paths';
 import { MediaRow } from '@/components/media/media-row';
 import { WideCard } from '@/components/media/cards';
@@ -34,8 +33,9 @@ import {
 } from '@/features/versions/version-picker';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
 
-const HOUR_MS = 60 * 60_000;
-const DAY_MS = 24 * HOUR_MS;
+const DAY_MS = 24 * 60 * 60_000;
+/** How close an airing is counted down to. */
+const COUNTDOWN_DAYS = 7;
 /** How long an episode that aired stays in the row, until it is watched. */
 const OUT_NOW_DAYS = 7;
 
@@ -77,7 +77,11 @@ function useOutNow() {
   ]
     .filter((i) => justOut(i) && !seen.has(i.Id!) && !!seen.add(i.Id!))
     .sort((a, b) => outAt(b.PremiereDate!) - outAt(a.PremiereDate!));
-  return { items, loading: resume.isLoading || nextUp.isLoading };
+  return {
+    items,
+    refetch: () => void nextUp.refetch({ cancelRefetch: false }),
+    loading: resume.isLoading || nextUp.isLoading,
+  };
 }
 
 /** `Today 8:00 PM`, `Tomorrow 8:00 PM` or `Sun, 28 Sep`. */
@@ -89,16 +93,45 @@ function whenLabel(iso: string): string {
   return dayLabel(iso);
 }
 
-/** `in 5 hours` on the last day, which the badge doesn't say; the days before. */
-function countdown(iso: string): string | undefined {
-  if (airDay(iso).getTime() > daysFromToday(1).getTime())
-    return untilLabel(iso);
-  const left = outAt(iso) - Date.now();
-  if (!airTime(iso) || left <= 0 || left > DAY_MS) return;
-  const format = new Intl.RelativeTimeFormat(formatLocale());
-  return left < HOUR_MS
-    ? format.format(Math.ceil(left / 60_000), 'minute')
-    : format.format(Math.round(left / HOUR_MS), 'hour');
+/** `2d 17h 5m`, and `17h 5m 30s` on the last day. */
+function leftLabel(ms: number): string {
+  const total = Math.ceil(ms / 1000);
+  const d = Math.floor(total / 86_400);
+  const h = Math.floor((total % 86_400) / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  if (d) return t`${d}d ${h}h ${m}m`;
+  return h ? t`${h}h ${m}m ${s}s` : t`${m}m ${s}s`;
+}
+
+/** Counts down within a week of the airing; further off, `in 8 weeks`. */
+function Countdown({ iso, onOut }: { iso: string; onOut(): void }) {
+  const at = outAt(iso);
+  const timed = !!airTime(iso) && at - Date.now() < COUNTDOWN_DAYS * DAY_MS;
+  const [left, setLeft] = React.useState(() => at - Date.now());
+  const done = React.useRef(onOut);
+  done.current = onOut;
+  React.useEffect(() => {
+    if (!timed || at <= Date.now()) return;
+    let timer: ReturnType<typeof setTimeout>;
+    // Each second on the last day, each minute before it.
+    const tick = () => {
+      const now = at - Date.now();
+      setLeft(now);
+      if (now <= 0) return done.current();
+      const step = now > DAY_MS ? 60_000 : 1000;
+      timer = setTimeout(tick, now % step || step);
+    };
+    tick();
+    return () => clearTimeout(timer);
+  }, [at, timed]);
+  // The badge already says today and tomorrow.
+  if (!timed) return airDay(iso) > daysFromToday(1) ? untilLabel(iso) : null;
+  return left > 0 ? (
+    <span data-ui="countdown" className="tabular-nums">
+      {leftLabel(left)}
+    </span>
+  ) : null;
 }
 
 /** The episode without a name that says nothing, such as `TBA` or `Episode 13`. */
@@ -125,6 +158,10 @@ export function UpcomingRow() {
   const shown = new Set(outNow.items.map((i) => i.Id));
   // What came out today stays until the day is over, even where it isn't next.
   const today = daysFromToday(0);
+  const refresh = () => {
+    void upcoming.refetch({ cancelRefetch: false });
+    outNow.refetch();
+  };
   const soon =
     upcoming.data?.Items?.filter(
       (i) =>
@@ -175,7 +212,10 @@ export function UpcomingRow() {
             </span>
           }
           progress={out ? progressOf(item) : undefined}
-          meta={date ? (out ? untilLabel(date) : countdown(date)) : undefined}
+          meta={
+            date &&
+            (out ? untilLabel(date) : <Countdown iso={date} onOut={refresh} />)
+          }
         />
       </ItemMenu>
     );

@@ -68,6 +68,10 @@ msgstr ""
 msgid "{count, plural, one {Trailer} other {Trailers}}"
 msgstr ""
 
+#: src/features/upcoming-row.tsx
+msgid "{d}d {h}h {m}m"
+msgstr ""
+
 #: src/lib/streams/index.ts
 msgid "{down} ({downloaded} in all)"
 msgstr ""
@@ -108,6 +112,10 @@ msgstr ""
 
 #: src/app/downloads/page.tsx
 msgid "{got} of {size}"
+msgstr ""
+
+#: src/features/upcoming-row.tsx
+msgid "{h}h {m}m {s}s"
 msgstr ""
 
 #: src/lib/playback/quality.ts
@@ -153,6 +161,10 @@ msgstr ""
 #: src/components/media/card-preview.tsx
 #: src/components/media/episodes.tsx
 msgid "{left} left"
+msgstr ""
+
+#: src/features/upcoming-row.tsx
+msgid "{m}m {s}s"
 msgstr ""
 
 #: src/features/party/not-in-party.tsx
