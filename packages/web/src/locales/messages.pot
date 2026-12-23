@@ -1044,10 +1044,10 @@ msgid "Cache size"
 msgstr ""
 
 #: src/app/calendar/page.tsx
-#: src/app/home/page.tsx
 #: src/app/settings/apps.tsx
 #: src/app/settings/interface.tsx
 #: src/components/shell/layout.tsx
+#: src/features/upcoming-row.tsx
 msgid "Calendar"
 msgstr ""
 
@@ -3038,6 +3038,14 @@ msgstr ""
 msgid "New playlist"
 msgstr ""
 
+#: src/features/upcoming-row.tsx
+msgid "New season"
+msgstr ""
+
+#: src/features/upcoming-row.tsx
+msgid "New show"
+msgstr ""
+
 #: src/features/player/controls.tsx
 #: src/features/remote/remote-sheet.tsx
 #: src/lib/i18n.ts
@@ -3647,6 +3655,10 @@ msgstr ""
 
 #: src/app/settings/playback.tsx
 msgid "Otherwise the next episode's version list opens when none is like the one you watched."
+msgstr ""
+
+#: src/features/upcoming-row.tsx
+msgid "Out now"
 msgstr ""
 
 #: src/app/settings/subtitles.tsx
@@ -6051,8 +6063,16 @@ msgstr ""
 msgid "Today"
 msgstr ""
 
+#: src/features/upcoming-row.tsx
+msgid "Today {time}"
+msgstr ""
+
 #: src/app/live-tv/page.tsx
 msgid "Tomorrow"
+msgstr ""
+
+#: src/features/upcoming-row.tsx
+msgid "Tomorrow {time}"
 msgstr ""
 
 #: src/lib/hosts/shell/player.ts
@@ -6240,7 +6260,7 @@ msgstr ""
 msgid "Up to date."
 msgstr ""
 
-#: src/app/home/page.tsx
+#: src/features/upcoming-row.tsx
 msgid "Upcoming"
 msgstr ""
 

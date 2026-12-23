@@ -1045,10 +1045,10 @@ msgid "Cache size"
 msgstr "Cache size"
 
 #: src/app/calendar/page.tsx
-#: src/app/home/page.tsx
 #: src/app/settings/apps.tsx
 #: src/app/settings/interface.tsx
 #: src/components/shell/layout.tsx
+#: src/features/upcoming-row.tsx
 msgid "Calendar"
 msgstr "Calendar"
 
@@ -3039,6 +3039,14 @@ msgstr "New code"
 msgid "New playlist"
 msgstr "New playlist"
 
+#: src/features/upcoming-row.tsx
+msgid "New season"
+msgstr "New season"
+
+#: src/features/upcoming-row.tsx
+msgid "New show"
+msgstr "New show"
+
 #: src/features/player/controls.tsx
 #: src/features/remote/remote-sheet.tsx
 #: src/lib/i18n.ts
@@ -3649,6 +3657,10 @@ msgstr "Otherwise the next episode's version list opens when it has more than on
 #: src/app/settings/playback.tsx
 msgid "Otherwise the next episode's version list opens when none is like the one you watched."
 msgstr "Otherwise the next episode's version list opens when none is like the one you watched."
+
+#: src/features/upcoming-row.tsx
+msgid "Out now"
+msgstr "Out now"
 
 #: src/app/settings/subtitles.tsx
 msgid "Outline and shadow"
@@ -6052,9 +6064,17 @@ msgstr "Titles, synopses and version names stay in the language the server sends
 msgid "Today"
 msgstr "Today"
 
+#: src/features/upcoming-row.tsx
+msgid "Today {time}"
+msgstr "Today {time}"
+
 #: src/app/live-tv/page.tsx
 msgid "Tomorrow"
 msgstr "Tomorrow"
+
+#: src/features/upcoming-row.tsx
+msgid "Tomorrow {time}"
+msgstr "Tomorrow {time}"
 
 #: src/lib/hosts/shell/player.ts
 msgid "too many requests"
@@ -6241,7 +6261,7 @@ msgstr "Up to {MAX_FEATURED}, mixed together. Left empty, your first movie and s
 msgid "Up to date."
 msgstr "Up to date."
 
-#: src/app/home/page.tsx
+#: src/features/upcoming-row.tsx
 msgid "Upcoming"
 msgstr "Upcoming"
 
