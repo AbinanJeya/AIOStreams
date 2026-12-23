@@ -35,6 +35,8 @@ internal class Stream(
     private val memory: Memory,
     private var budget: Long,
     private val aheadCap: Long,
+    /** Fork: whether something else needs the link more. */
+    private val heldBack: () -> Boolean = { false },
 ) {
     private val lock = ReentrantLock()
     private val changed = lock.newCondition()
@@ -480,6 +482,7 @@ internal class Stream(
     private fun aheadLimit(): Long {
         var limit = budget - budget / 4
         rate()?.let { limit = min(limit, (it * AHEAD_MAX_SECONDS).toLong()) }
+        if (heldBack()) limit = min(limit, maxOf(HELD_BACK_BYTES, ((rate() ?: 0.0) * HELD_BACK_SECONDS).toLong()))
         return min(limit, aheadCap).coerceAtLeast(MIN_AHEAD_BYTES)
     }
 
@@ -556,6 +559,8 @@ internal class Stream(
         const val HEAD_BYTES = 64 * 1024
         const val MIN_BYTES = 32L shl 20
         const val MIN_HEAD_BYTES = 4 * 1024
+        const val HELD_BACK_BYTES = 16L shl 20
+        const val HELD_BACK_SECONDS = 15
         const val MIN_AHEAD_BYTES = 8L shl 20
         const val MIN_REFILL_BYTES = 8L shl 20
         const val AHEAD_MAX_SECONDS = 300

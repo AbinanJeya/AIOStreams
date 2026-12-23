@@ -491,6 +491,7 @@ class ExoEngine(private val context: Context, pc: PcLink? = null) : Engine {
         if (url != null) listener?.onEnded("stop", null, null)
         pcPicture?.end()
         buffers.pcPicture = false
+        cache.heldBack = false
         this.request = request
         carried = null
         http.setDefaultRequestProperties(request.headers)
@@ -565,6 +566,7 @@ class ExoEngine(private val context: Context, pc: PcLink? = null) : Engine {
         // Opening with it, the tracks there are belong to the file before.
         carried = if (loaded) tracks.selected("audio") to tracks.selected("sub") else null
         buffers.pcPicture = playlist != null
+        cache.heldBack = playlist != null
         restarting = true
         seeking = true
         val file = sources.createMediaSource(MediaItem.fromUri(request.url))
