@@ -34,7 +34,7 @@
 
 **Favourites, Watchlist and Watched**
 - Three buttons: what you pressed the heart on, what you added or started, and everything you have finished. Titles move from Watchlist to Watched by themselves.
-- Rate a movie or show 9 or higher and it joins Favourites. You can change the number or turn it off, and your ratings show on the posters.
+- Rate a movie or show 9 or higher and it joins Favourites. You can change the number or turn it off, and your ratings show on the posters. In Watched you can rate straight from the poster.
 
 **Builds and updates**
 - Upstream's changes are merged every 4 hours and the PC app is rebuilt with them. The TV app gets them with

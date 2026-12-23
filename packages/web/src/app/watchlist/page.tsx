@@ -5,9 +5,11 @@ import { Button } from '@aiostreams/ui/button';
 import { LuffyError } from '@aiostreams/ui/shared/luffy-error';
 import { settings, useSetting } from '@/lib/settings';
 import { useSession } from '@/lib/jellyfin/session';
+import type { BaseItemDto } from '@/lib/jellyfin/types';
 import { useFavouriteTitles } from '@/lib/jellyfin/hearts';
 import { useWatched, useWatchlist } from '@/lib/jellyfin/watched-lists';
 import { useSearchParam } from '@/hooks/use-search-param';
+import { openRating, PosterRating } from '@/app/item/_components/rating';
 import { PageBody, PageHeader } from '@/components/shell/page';
 import { PillTabs } from '@/components/pill-tabs';
 import { MixedGrid } from '@/components/media/mixed-grid';
@@ -57,6 +59,11 @@ const WATCHED_SORTS: SortKey[] = [
   'released',
   'rating',
 ];
+
+const RATE = {
+  corner: (item: BaseItemDto) => <PosterRating item={item} />,
+  open: openRating,
+};
 
 const typesOf = (kind?: string) =>
   KINDS.find((k) => k.value === kind)?.value ?? KINDS[0].value;
@@ -111,6 +118,7 @@ export function WatchedPage({ kind }: { kind?: string }) {
       list={useWatched(types, sort)}
       types={types}
       sorts={WATCHED_SORTS}
+      rate={RATE}
       sort={sort}
       setSort={setSort}
     />
@@ -126,6 +134,7 @@ function TitlesPage({
   sorts,
   sort,
   setSort,
+  rate,
 }: {
   title: string;
   error: string;
@@ -135,6 +144,8 @@ function TitlesPage({
   sorts: SortKey[];
   sort: Sort;
   setSort: (next: Sort) => void;
+  /** Lets titles be rated here, in place of only showing their ratings. */
+  rate?: typeof RATE;
 }) {
   const { client } = useSession();
   const [, setKind] = useSearchParam('kind');
@@ -185,7 +196,8 @@ function TitlesPage({
               <MixedGrid
                 items={loading ? [] : items}
                 client={client}
-                ratings
+                ratings={!rate}
+                rate={rate}
                 loading={loading}
               />
             </div>

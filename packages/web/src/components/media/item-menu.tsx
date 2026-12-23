@@ -19,6 +19,7 @@ import {
   BiSkipNext,
   BiSolidBookmark,
   BiSolidHeart,
+  BiStar,
   BiTv,
 } from 'react-icons/bi';
 import {
@@ -141,6 +142,8 @@ interface MenuTarget {
   onPage?: boolean;
   /** Opens the item's details, from a card that has them. */
   onDetails?: () => void;
+  /** Fork: opens its rating, from a card that has one. */
+  onRate?: () => void;
   offerDrop?: boolean;
 }
 
@@ -272,7 +275,13 @@ export function ItemMenu({
   );
 }
 
-function ItemMenuContent({ item, onPage, onDetails, offerDrop }: MenuTarget) {
+function ItemMenuContent({
+  item,
+  onPage,
+  onDetails,
+  onRate,
+  offerDrop,
+}: MenuTarget) {
   const setPlayed = useSetPlayed();
   const setPlayedUpTo = useSetPlayedUpTo();
   const clearResume = useClearResume();
@@ -401,6 +410,11 @@ function ItemMenuContent({ item, onPage, onDetails, offerDrop }: MenuTarget) {
               {favorite ? t`Remove from watchlist` : t`Add to watchlist`}
             </>
           )}
+        </ContextMenuItem>
+      )}
+      {onRate && (
+        <ContextMenuItem data-name="rating" onSelect={onRate}>
+          <BiStar /> <Trans>Rate</Trans>
         </ContextMenuItem>
       )}
       {offersHeart(item.Type) && (

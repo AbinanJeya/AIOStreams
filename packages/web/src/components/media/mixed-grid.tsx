@@ -20,19 +20,25 @@ export function MixedGrid({
   client,
   loading,
   ratings,
+  rate,
 }: {
   items: BaseItemDto[];
   client: JellyfinClient;
   loading?: boolean;
   /** Fork: shows the user's own ratings. */
   ratings?: boolean;
+  /** Fork: rates a title from its poster's corner, and from its menu. */
+  rate?: {
+    corner: (item: BaseItemDto) => React.ReactNode;
+    open: (itemId: string) => void;
+  };
 }) {
   const height = React.useRef(0);
   const landscape =
     items.length > 0 &&
     items.filter((i) => cardShape(i) === 'landscape').length > items.length / 2;
   return (
-    <CardPreviewHost>
+    <CardPreviewHost tvOnly={!!rate}>
       <CardGrid shape={landscape ? 'wide' : 'poster'}>
         {loading &&
           Array.from({ length: 12 }, (_, i) => (
@@ -49,28 +55,34 @@ export function MixedGrid({
             estimate={landscape ? 'aspect-video' : 'aspect-[2/3]'}
             {...fadeIn(i)}
           >
-            <ItemMenu item={child}>
-              <PosterCard
-                href={href(itemPath(child))}
-                shape={landscape ? 'landscape' : cardShape(child)}
-                image={(width) =>
-                  cardImages(
-                    client,
-                    child,
-                    landscape ? 'landscape' : cardShape(child),
-                    { maxWidth: width }
-                  )
-                }
-                animated={animatedPosterOf(child)}
-                title={child.Name ?? ''}
-                subtitle={itemSubtitle(child)}
-                itemType={child.Type}
-                watched={child.UserData?.Played}
-                favourite={child.UserData?.IsFavorite}
-                unwatched={child.UserData?.UnplayedItemCount ?? undefined}
-                progress={progressOf(child)}
-                rating={ratings ? child.UserData?.Rating : undefined}
-              />
+            <ItemMenu
+              item={child}
+              onRate={rate && (() => rate.open(child.Id!))}
+            >
+              <div data-ui="poster-cell" className="relative">
+                <PosterCard
+                  href={href(itemPath(child))}
+                  shape={landscape ? 'landscape' : cardShape(child)}
+                  image={(width) =>
+                    cardImages(
+                      client,
+                      child,
+                      landscape ? 'landscape' : cardShape(child),
+                      { maxWidth: width }
+                    )
+                  }
+                  animated={animatedPosterOf(child)}
+                  title={child.Name ?? ''}
+                  subtitle={itemSubtitle(child)}
+                  itemType={child.Type}
+                  watched={child.UserData?.Played}
+                  favourite={child.UserData?.IsFavorite}
+                  unwatched={child.UserData?.UnplayedItemCount ?? undefined}
+                  progress={progressOf(child)}
+                  rating={ratings ? child.UserData?.Rating : undefined}
+                />
+                {rate?.corner(child)}
+              </div>
             </ItemMenu>
           </NearCell>
         ))}

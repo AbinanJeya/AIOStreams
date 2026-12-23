@@ -4235,6 +4235,7 @@ msgstr ""
 
 #: src/app/item/_components/actions.tsx
 #: src/app/item/_components/rating.tsx
+#: src/components/media/item-menu.tsx
 msgid "Rate"
 msgstr ""
 

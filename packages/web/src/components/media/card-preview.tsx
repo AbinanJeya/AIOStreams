@@ -210,12 +210,19 @@ function closeSlide(card: HTMLElement) {
   if (!still()) slideFrom(after, lefts);
 }
 
-export function CardPreviewHost({ children }: { children: React.ReactNode }) {
+export function CardPreviewHost({
+  children,
+  tvOnly,
+}: {
+  children: React.ReactNode;
+  /** Fork: for cards with a button of their own, which a preview would cover. */
+  tvOnly?: boolean;
+}) {
   const [enabled] = useSetting(settings.interface.cardPreview);
   const pointer = useMediaQuery(
     '(min-width: 1024px) and (hover: hover) and (pointer: fine)'
   );
-  const on = enabled && (pointer || tvLayout());
+  const on = enabled && ((pointer && !tvOnly) || tvLayout());
   const [shown, setShown] = React.useState<Shown | null>(null);
   const shownRef = React.useRef(shown);
   shownRef.current = shown;
