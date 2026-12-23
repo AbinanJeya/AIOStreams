@@ -7,6 +7,9 @@ import { GlassSurface } from '@/components/shell/glass-surface';
 import { ENTER_CURRENT, NavEntry } from './common';
 import { YouIcon } from './account';
 
+// Fork: entries give up some height when they are too many for the screen.
+const FIT = 'min-h-9 flex-initial';
+
 /** A TV's navigation down the side, which opens out with names while it has focus. */
 export function TvRail({
   items,
@@ -42,7 +45,7 @@ export function TvRail({
         icon={Icon && <Icon />}
         onClick={item.onClick}
         labelClassName={label}
-        className={cn('w-full', reach, pad)}
+        className={cn('w-full', FIT, reach, pad)}
       />
     );
   };
@@ -53,7 +56,7 @@ export function TvRail({
       icon={<YouIcon />}
       onClick={you.onClick}
       labelClassName={label}
-      className={cn('w-full', reach, pad)}
+      className={cn('w-full', FIT, reach, pad)}
     />
   );
   const divider = <div className="mx-3 my-1 h-px flex-none bg-white/10" />;
@@ -74,7 +77,7 @@ export function TvRail({
         {shade}
         <GlassSurface
           className={cn(
-            'flex flex-col gap-1 rounded-[1.875rem] p-1.5 transition-[width] duration-200',
+            'flex max-h-[calc(100%-2rem)] flex-col gap-1 rounded-[1.875rem] p-1.5 transition-[width] duration-200',
             open ? 'w-56' : 'w-[calc(4rem+2px)] group-focus-within/rail:w-56'
           )}
         >
@@ -97,7 +100,8 @@ export function TvRail({
     <span
       key={item.id}
       className={cn(
-        'flex h-12 flex-none items-center rounded-full px-4',
+        'flex h-12 items-center rounded-full px-4',
+        FIT,
         item.isCurrent ? 'bg-white/10 text-white' : 'text-gray-400'
       )}
     >

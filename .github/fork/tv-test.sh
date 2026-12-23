@@ -35,7 +35,8 @@ key BACK BACK; sleep 3
 adb shell am force-stop "$app"
 adb shell monkey -p "$app" -c android.intent.category.LEANBACK_LAUNCHER 1
 sleep 15
-key DPAD_LEFT DPAD_LEFT DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_CENTER
+# More steps down than the menu has entries, as Settings is its last.
+key DPAD_LEFT DPAD_LEFT DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_CENTER
 sleep 3; key DPAD_DOWN; sleep 2; key DPAD_RIGHT DPAD_DOWN; shot pc-0-settings; type 10.0.2.2
 key DPAD_DOWN; type 424242; shot pc-0-typed
 key DPAD_DOWN DPAD_CENTER; sleep 3; shot pc-0-paired
