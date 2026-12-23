@@ -1,6 +1,7 @@
 import React from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { BiCheck, BiPlay } from 'react-icons/bi';
+import { t } from '@lingui/core/macro';
+import { BiCheck, BiPlay, BiSolidStar } from 'react-icons/bi';
 import { cn } from '@aiostreams/ui/core/styling';
 import { onScreenSoon, useNear } from '@/hooks/use-in-view';
 import {
@@ -388,6 +389,8 @@ export interface PosterCardProps {
   /** Episodes left to watch, for a show. */
   unwatched?: number;
   progress?: number | null;
+  /** Fork: the user's own rating. */
+  rating?: number | null;
   className?: string;
   /** Played over the poster while the card is hovered or focused. */
   animated?: string;
@@ -413,7 +416,8 @@ function AnimatedPoster({ src }: { src: string }) {
 
 export function PosterCard(props: PosterCardProps) {
   const { href, image, title, subtitle, itemType, watched } = props;
-  const { favourite, unwatched, progress } = props;
+  const { favourite, unwatched, progress, rating } = props;
+  const mine = rating == null ? null : Number(rating.toFixed(1));
   const shape = props.shape ?? 'poster';
   // Mounted only while active, so a row of them decodes nothing at rest.
   const [active, setActive] = React.useState(false);
@@ -467,6 +471,16 @@ export function PosterCard(props: PosterCardProps) {
             className="absolute end-2 top-2 z-[2] rounded-full bg-brand-500 px-2 py-0.5 text-xs font-semibold text-white shadow"
           >
             {unwatched}
+          </span>
+        )}
+        {mine != null && (
+          <span
+            data-ui="own-rating"
+            aria-label={t`Your rating: ${mine}`}
+            className="absolute start-2 top-2 z-[2] flex items-center gap-1 rounded-full bg-black/70 px-2 py-0.5 text-xs font-semibold text-white shadow"
+          >
+            <BiSolidStar className="text-brand-500" />
+            {mine}
           </span>
         )}
         {progress != null && progress > 0 && <ProgressBar percent={progress} />}

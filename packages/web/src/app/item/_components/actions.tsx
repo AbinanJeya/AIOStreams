@@ -6,10 +6,12 @@ import {
   BiCheck,
   BiDislike,
   BiGroup,
+  BiBookmark,
   BiHeart,
   BiListPlus,
   BiShuffle,
   BiSolidDislike,
+  BiSolidBookmark,
   BiSolidHeart,
 } from 'react-icons/bi';
 import { IconButton } from '@aiostreams/ui/button';
@@ -28,6 +30,7 @@ import { useVersionPicker } from '@/features/versions/version-picker';
 import { openAddToPlaylist } from '@/features/playlists/playlists';
 import { playable } from '@/lib/playlists';
 import { downloadsHost, useMayDownload } from '@/lib/downloads';
+import { offersHeart, useHeart } from '@/lib/jellyfin/hearts';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
 import { TrailerButton } from './trailers';
 import { trailersOf } from '@/lib/playback/trailers';
@@ -46,6 +49,7 @@ export const QuickShown = React.createContext<string[] | null>(null);
 const QUICK = [
   'trailer',
   'watched',
+  'watchlist',
   'favourite',
   'download',
   'rating',
@@ -64,7 +68,12 @@ function useOffered(item: BaseItemDto, target?: BaseItemDto) {
   return {
     trailer: !!trailersOf(item).length,
     watched: type !== 'BoxSet',
-    favourite: offersFavourite(type, !!item.UserData?.IsFavorite),
+    favourite: offersHeart(type),
+    watchlist: offersFavourite(
+      type,
+      !!item.UserData?.IsFavorite,
+      !!item.UserData?.Played
+    ),
     download:
       mayDownload &&
       ((type === 'Movie' && item.LocationType !== 'Virtual') ||
@@ -239,6 +248,7 @@ export function SecondaryActions({
         played={!!item.UserData?.Played}
         favorite={!!item.UserData?.IsFavorite}
         dropped={item.UserData?.Likes === false}
+        rating={item.UserData?.Rating}
         caption={caption}
       />
       {offered.rating && (
@@ -267,6 +277,7 @@ const ItemToggles = React.memo(function ItemToggles({
   played,
   favorite,
   dropped,
+  rating,
   caption,
 }: {
   itemId: string;
@@ -274,10 +285,12 @@ const ItemToggles = React.memo(function ItemToggles({
   played: boolean;
   favorite: boolean;
   dropped: boolean;
+  rating?: number | null;
   caption?: string;
 }) {
   const setPlayed = useSetPlayed();
   const setFavorite = useSetFavorite();
+  const heart = useHeart(itemId, rating);
   const setDropped = useSetDropped();
   const canDrop = useFeature('dropped');
   return (
@@ -303,18 +316,20 @@ const ItemToggles = React.memo(function ItemToggles({
           </Tooltip>
         </Captioned>
       )}
-      {offersFavourite(type, favorite) && (
-        <Captioned ui={caption} name="favourite" label={t`Favourite`}>
+      {offersFavourite(type, favorite, played) && (
+        <Captioned ui={caption} name="watchlist" label={t`Watchlist`}>
           <Tooltip
             trigger={
               <IconButton
                 data-ui="item-action"
-                data-name="favourite"
+                data-name="watchlist"
                 data-active={favorite || undefined}
-                intent={favorite ? 'alert-subtle' : 'gray-subtle'}
+                intent={favorite ? 'primary-subtle' : 'gray-subtle'}
                 className="rounded-full"
-                icon={favorite ? <BiSolidHeart /> : <BiHeart />}
-                aria-label={favorite ? t`Remove favourite` : t`Add favourite`}
+                icon={favorite ? <BiSolidBookmark /> : <BiBookmark />}
+                aria-label={
+                  favorite ? t`Remove from watchlist` : t`Add to watchlist`
+                }
                 loading={setFavorite.isPending}
                 onClick={() =>
                   setFavorite.mutate({ itemId, favorite: !favorite })
@@ -322,7 +337,29 @@ const ItemToggles = React.memo(function ItemToggles({
               />
             }
           >
-            {favorite ? t`Remove favourite` : t`Add favourite`}
+            {favorite ? t`Remove from watchlist` : t`Add to watchlist`}
+          </Tooltip>
+        </Captioned>
+      )}
+      {offersHeart(type) && (
+        <Captioned ui={caption} name="favourite" label={t`Favourite`}>
+          <Tooltip
+            trigger={
+              <IconButton
+                data-ui="item-action"
+                data-name="favourite"
+                data-active={heart.hearted || undefined}
+                intent={heart.hearted ? 'alert-subtle' : 'gray-subtle'}
+                className="rounded-full"
+                icon={heart.hearted ? <BiSolidHeart /> : <BiHeart />}
+                aria-label={
+                  heart.hearted ? t`Remove favourite` : t`Add favourite`
+                }
+                onClick={heart.toggle}
+              />
+            }
+          >
+            {heart.hearted ? t`Remove favourite` : t`Add favourite`}
           </Tooltip>
         </Captioned>
       )}

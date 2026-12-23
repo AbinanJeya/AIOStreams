@@ -1,4 +1,6 @@
+import { t } from '@lingui/core/macro';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { useSession } from './session';
 import { useFeature } from './server-info';
 import type { BaseItemDto, BaseItemDtoQueryResult } from './types';
@@ -134,10 +136,17 @@ export function useSetPlayedUpTo() {
 
 /**
  * Only movies, shows and channels are listed as favourites; anything else
- * already one can still be taken off.
+ * already one can still be taken off. Fork: a movie or show marked as one is in
+ * the watchlist, which has no use for what is watched already.
  */
-export const offersFavourite = (type: BaseItemDto['Type'], favorite: boolean) =>
-  favorite || type === 'Movie' || type === 'Series' || type === 'TvChannel';
+export const offersFavourite = (
+  type: BaseItemDto['Type'],
+  favorite: boolean,
+  played?: boolean
+) =>
+  type === 'Movie' || type === 'Series'
+    ? !played
+    : favorite || type === 'TvChannel';
 
 export function useSetFavorite() {
   const { client, user } = useSession();
@@ -167,9 +176,36 @@ export function useSetDropped() {
   });
 }
 
-/** From 0 to 10; `null` clears it. */
+/** Fork: `data` with the title's new rating wherever a list or page holds it. */
+function withRating(
+  data: unknown,
+  itemId: string,
+  rating: number | null
+): unknown {
+  if (Array.isArray(data)) {
+    const next = data.map((part) => withRating(part, itemId, rating));
+    return next.some((part, i) => part !== data[i]) ? next : data;
+  }
+  if (!data || typeof data !== 'object') return data;
+  if ('Id' in data && data.Id === itemId) {
+    const { UserData } = data as BaseItemDto;
+    return { ...data, UserData: { ...UserData, Rating: rating } };
+  }
+  // eslint-disable-next-line lingui/no-unlocalized-strings -- Jellyfin's name
+  for (const part of ['pages', 'Items'] as const) {
+    if (!(part in data)) continue;
+    const held = (data as Record<string, unknown>)[part];
+    const next = withRating(held, itemId, rating);
+    return next === held ? data : { ...data, [part]: next };
+  }
+  return data;
+}
+
+/** From 0 to 10; `null` clears it. Shown at once, as the lists take a while to read again. */
 export function useSetRating() {
   const { client, user } = useSession();
+  const queryClient = useQueryClient();
+  const key = useKey();
   const refresh = useRefreshEdited();
   return useMutation({
     mutationFn: (v: { itemId: string; rating: number | null }) =>
@@ -180,6 +216,14 @@ export function useSetRating() {
             { Rating: v.rating },
             { userId: user.Id }
           ),
+    onMutate: (v) => {
+      queryClient.setQueriesData({ queryKey: key }, (data: unknown) =>
+        withRating(data, v.itemId, v.rating)
+      );
+    },
+    onError: () => {
+      toast.error(t`Could not save your rating`);
+    },
     onSettled: (_data, _error, v) => refresh(v.itemId),
   });
 }

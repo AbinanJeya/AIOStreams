@@ -16,7 +16,11 @@ import { lastCatalog } from './lib/settings';
 import { openStartPage } from './lib/start-page';
 import { HomePage } from './app/home/page';
 import { DiscoverIndex, DiscoverPage } from './app/discover/page';
-import { FavouritesPage } from './app/favourites/page';
+import {
+  FavouritesPage,
+  WatchedPage,
+  WatchlistPage,
+} from './app/watchlist/page';
 import { CalendarPage } from './app/calendar/page';
 import { LiveTvPage } from './app/live-tv/page';
 import { SearchPage } from './app/search/page';
@@ -72,6 +76,28 @@ const favouritesRoute = createRoute({
   }),
   staticData: {
     page: ({ search }) => <FavouritesPage kind={search.kind} />,
+  },
+});
+
+const watchlistRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/watchlist',
+  validateSearch: (search: Record<string, unknown>) => ({
+    kind: search.kind == null ? undefined : String(search.kind),
+  }),
+  staticData: {
+    page: ({ search }) => <WatchlistPage kind={search.kind} />,
+  },
+});
+
+const watchedRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/watched',
+  validateSearch: (search: Record<string, unknown>) => ({
+    kind: search.kind == null ? undefined : String(search.kind),
+  }),
+  staticData: {
+    page: ({ search }) => <WatchedPage kind={search.kind} />,
   },
 });
 
@@ -264,6 +290,8 @@ const routeTree = rootRoute.addChildren([
     historyRoute,
     downloadsRoute,
     favouritesRoute,
+    watchlistRoute,
+    watchedRoute,
     liveRoute,
     calendarRoute,
     settingsRoute,

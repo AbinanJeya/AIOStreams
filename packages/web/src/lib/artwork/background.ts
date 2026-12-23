@@ -155,6 +155,8 @@ const BROWSING = new Set([
   'library',
   'search',
   'favourites',
+  'watchlist',
+  'watched',
   'person',
   'live',
 ]);

@@ -89,10 +89,6 @@ msgstr ""
 msgid "{episodeCount, plural, one {# episode} other {# episodes}}"
 msgstr ""
 
-#: src/app/history/page.tsx
-msgid "{favorites, plural, one {# favourite} other {# favourites}}"
-msgstr ""
-
 #: src/lib/streams/index.ts
 msgid "{firstByteMs} ms"
 msgstr ""
@@ -584,6 +580,15 @@ msgstr ""
 msgid "Add to this playlist"
 msgstr ""
 
+#: src/app/item/_components/actions.tsx
+#: src/components/media/item-menu.tsx
+msgid "Add to watchlist"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Add what you rate highly"
+msgstr ""
+
 #: src/features/community/browser.tsx
 msgid "Added"
 msgstr ""
@@ -595,6 +600,10 @@ msgstr ""
 #: src/app/player/page.tsx
 #: src/features/playlists/playlists.tsx
 msgid "Added to {name}"
+msgstr ""
+
+#: src/lib/jellyfin/hearts.ts
+msgid "Added to Favourites"
 msgstr ""
 
 #: src/app/settings/account.tsx
@@ -639,6 +648,7 @@ msgstr ""
 
 #: src/app/discover/page.tsx
 #: src/app/favourites/page.tsx
+#: src/app/watchlist/page.tsx
 #: src/components/media/kind-tabs.tsx
 #: src/features/versions/version-list.tsx
 msgid "All"
@@ -1442,12 +1452,21 @@ msgstr ""
 msgid "Could not load this title"
 msgstr ""
 
+#: src/app/watchlist/page.tsx
+msgid "Could not load what you have watched"
+msgstr ""
+
 #: src/app/discover/page.tsx
 msgid "Could not load your catalogs"
 msgstr ""
 
 #: src/app/favourites/page.tsx
+#: src/app/watchlist/page.tsx
 msgid "Could not load your favourites"
+msgstr ""
+
+#: src/app/watchlist/page.tsx
+msgid "Could not load your watchlist"
 msgstr ""
 
 #: src/components/media/random-pick.tsx
@@ -1460,6 +1479,14 @@ msgstr ""
 
 #: src/lib/jellyfin/user-config.ts
 msgid "Could not save that setting"
+msgstr ""
+
+#: src/lib/jellyfin/hearts.ts
+msgid "Could not save your favourites"
+msgstr ""
+
+#: src/lib/jellyfin/watch-state.ts
+msgid "Could not save your rating"
 msgstr ""
 
 #: src/features/party/not-in-party.tsx
@@ -2003,10 +2030,11 @@ msgstr ""
 msgid "Favourite"
 msgstr ""
 
-#: src/app/discover/page.tsx
 #: src/app/favourites/page.tsx
 #: src/app/settings/apps.tsx
+#: src/app/settings/browsing.tsx
 #: src/app/settings/interface.tsx
+#: src/app/watchlist/page.tsx
 #: src/components/shell/layout.tsx
 #: src/features/live-tv/live-tv.ts
 msgid "Favourites"
@@ -2432,8 +2460,16 @@ msgstr ""
 msgid "In the navigation only"
 msgstr ""
 
+#: src/lib/discord.ts
+msgid "In their watchlist"
+msgstr ""
+
 #: src/app/item/_components/collection.tsx
 msgid "In this collection"
+msgstr ""
+
+#: src/lib/discord.ts
+msgid "In what they've watched"
 msgstr ""
 
 #: src/lib/hosts/shell/updates.ts
@@ -2593,6 +2629,10 @@ msgstr ""
 
 #: src/app/settings/interface.tsx
 msgid "Larger, for reading from across the room and moving around with a remote or controller. Automatic uses it on TVs and games consoles. The app reloads to change it."
+msgstr ""
+
+#: src/components/media/sort-picker.tsx
+msgid "Last watched"
 msgstr ""
 
 #: src/app/live-tv/_components/channel-details.tsx
@@ -2906,10 +2946,15 @@ msgstr ""
 #: src/app/discover/page.tsx
 #: src/app/favourites/page.tsx
 #: src/app/search/page.tsx
+#: src/app/watchlist/page.tsx
 #: src/components/media/kind-tabs.tsx
 #: src/components/media/random-pick.tsx
 #: src/lib/format.ts
 msgid "Movies"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Movies and shows you rate this high join Favourites, and leave again if you rate them lower. What you add or remove with the heart stays that way."
 msgstr ""
 
 #: src/app/search/page.tsx
@@ -2968,6 +3013,7 @@ msgstr ""
 msgid "Network"
 msgstr ""
 
+#: src/app/settings/browsing.tsx
 #: src/app/settings/playback.tsx
 msgid "Never"
 msgstr ""
@@ -3233,6 +3279,14 @@ msgstr ""
 msgid "Nothing here yet. Add titles from their menu, or from the suggestions below."
 msgstr ""
 
+#: src/app/watchlist/page.tsx
+msgid "Nothing here yet. Press the heart on a movie or show to add it."
+msgstr ""
+
+#: src/app/watchlist/page.tsx
+msgid "Nothing here yet. Press the heart on a movie or show, or rate it {limit} or higher, to add it."
+msgstr ""
+
 #: src/app/discover/page.tsx
 #: src/app/item/_components/collection.tsx
 msgid "Nothing here."
@@ -3243,7 +3297,6 @@ msgid "Nothing is playing there."
 msgstr ""
 
 #: src/app/favourites/page.tsx
-#: src/components/media/random-pick.tsx
 msgid "Nothing marked as a favourite yet."
 msgstr ""
 
@@ -3265,8 +3318,20 @@ msgstr ""
 msgid "Nothing plays on this channel right now."
 msgstr ""
 
+#: src/components/media/random-pick.tsx
+msgid "Nothing to pick from yet."
+msgstr ""
+
+#: src/app/watchlist/page.tsx
+msgid "Nothing to watch yet. Titles you add to your watchlist, or start watching, show up here."
+msgstr ""
+
 #: src/lib/hosts/shell/android.ts
 msgid "Nothing was heard"
+msgstr ""
+
+#: src/app/watchlist/page.tsx
+msgid "Nothing watched to the end yet."
 msgstr ""
 
 #: src/app/history/page.tsx
@@ -4166,21 +4231,28 @@ msgstr ""
 msgid "Random episode"
 msgstr ""
 
-#: src/components/media/random-pick.tsx
-msgid "Random favourite"
-msgstr ""
-
 #: src/app/favourites/page.tsx
+#: src/app/watchlist/page.tsx
+#: src/components/media/random-pick.tsx
 msgid "Random pick"
 msgstr ""
 
 #: src/app/item/_components/actions.tsx
 #: src/app/item/_components/rating.tsx
+#: src/components/media/item-menu.tsx
 msgid "Rate"
 msgstr ""
 
 #: src/app/item/_components/seasons.tsx
 msgid "Rate season"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Rated {rating} or higher"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Rated 10"
 msgstr ""
 
 #: src/components/media/scores.tsx
@@ -4332,8 +4404,17 @@ msgstr ""
 msgid "Remove from the list, keep the file"
 msgstr ""
 
+#: src/app/item/_components/actions.tsx
+#: src/components/media/item-menu.tsx
+msgid "Remove from watchlist"
+msgstr ""
+
 #: src/app/servers/page.tsx
 msgid "Remove server"
+msgstr ""
+
+#: src/lib/jellyfin/hearts.ts
+msgid "Removed from Favourites"
 msgstr ""
 
 #: src/app/history/page.tsx
@@ -4844,6 +4925,7 @@ msgstr ""
 #: src/app/discover/page.tsx
 #: src/app/favourites/page.tsx
 #: src/app/search/page.tsx
+#: src/app/watchlist/page.tsx
 #: src/components/media/kind-tabs.tsx
 #: src/components/media/random-pick.tsx
 #: src/lib/format.ts
@@ -6414,6 +6496,10 @@ msgstr ""
 #: src/app/discover/page.tsx
 #: src/app/history/page.tsx
 #: src/app/item/_components/actions.tsx
+#: src/app/settings/apps.tsx
+#: src/app/settings/interface.tsx
+#: src/app/watchlist/page.tsx
+#: src/components/shell/layout.tsx
 msgid "Watched"
 msgstr ""
 
@@ -6422,7 +6508,7 @@ msgid "Watched ×{playCount}"
 msgstr ""
 
 #: src/app/history/page.tsx
-msgid "Watched marks and resume points are removed from this server. Favourites stay. Titles a tracker still lists come back when it next syncs."
+msgid "Watched marks and resume points are removed from this server. Titles you added to the watchlist stay. Titles a tracker still lists come back when it next syncs."
 msgstr ""
 
 #: src/app/settings/page.tsx
@@ -6440,6 +6526,14 @@ msgstr ""
 
 #: src/features/party/not-in-party.tsx
 msgid "Watching {name}, {at} in"
+msgstr ""
+
+#: src/app/item/_components/actions.tsx
+#: src/app/settings/apps.tsx
+#: src/app/settings/interface.tsx
+#: src/app/watchlist/page.tsx
+#: src/components/shell/layout.tsx
+msgid "Watchlist"
 msgstr ""
 
 #: src/app/settings/about.tsx
@@ -6701,7 +6795,12 @@ msgid "Your quick filters"
 msgstr ""
 
 #: src/app/item/_components/rating.tsx
+#: src/components/media/sort-picker.tsx
 msgid "Your rating"
+msgstr ""
+
+#: src/components/media/cards.tsx
+msgid "Your rating: {mine}"
 msgstr ""
 
 #: src/components/shell/new-app-notice.tsx

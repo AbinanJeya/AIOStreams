@@ -202,14 +202,11 @@ function watchedLine(movieCount: number, episodeCount: number) {
 
 function OwnTotals() {
   const totals = useOwnTotals(true);
-  const { inProgress, favorites } = totals;
+  const { inProgress } = totals;
   const parts = [
     watchedLine(totals.movies ?? 0, totals.episodes ?? 0),
     inProgress
       ? plural(inProgress, { one: '# in progress', other: '# in progress' })
-      : null,
-    favorites
-      ? plural(favorites, { one: '# favourite', other: '# favourites' })
       : null,
   ].filter(Boolean);
   if (!parts.length) return null;
@@ -604,7 +601,7 @@ function ResetButton({ owner }: { owner: WebUser }) {
   const name = owner.user.Name ?? '';
   const confirm = useConfirmationDialog({
     title: t`Reset ${name}'s history`,
-    description: t`Watched marks and resume points are removed from this server. Favourites stay. Titles a tracker still lists come back when it next syncs.`,
+    description: t`Watched marks and resume points are removed from this server. Titles you added to the watchlist stay. Titles a tracker still lists come back when it next syncs.`,
     actionText: t`Reset history`,
     onConfirm: () =>
       clear.mutate(

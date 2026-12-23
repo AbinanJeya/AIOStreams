@@ -48,6 +48,18 @@ desktop-app changes, built on GitHub Actions.
   Dockhand; print and deploy it again after changing `server.py`. The proxy sends the path prefix
   `/jellyfin/imdb-ratings` of AIOMetadata's address to `imdb-ratings:8080`. It answers only those
   signed in to that AIOMetadata, as IMDb's files are for personal use and not for publishing.
+- **Favourites, Watchlist and Watched.** Three pages, each with its own button. Watchlist is what
+  was added to it (the server's favourites, with any a tracker's watchlist lists) and what was
+  started, without dropped shows; Watched is every film and show watched to its end. A show counts
+  as watched while every aired episode is. The app puts both together itself
+  (`lib/jellyfin/watched-lists.ts` in `packages/web/src`), from the last 500 favourites and the last
+  500 watched films and episodes. Favourites is only what the user pressed the heart on, which the
+  server can't tell from a tracker's, so it is kept in the user's display preferences
+  (`lib/jellyfin/hearts.ts`) and no other app shows it. The pages are in `app/watchlist/page.tsx`;
+  upstream's `app/favourites/page.tsx` is kept as it is, unused, so its changes still merge.
+  Favourite channels stay on the Live TV page. A movie or show rated 9 or higher (Settings, Browsing,
+  Favourites) is a favourite too, while its rating stays that high and the heart hasn't taken it
+  off. Ratings given elsewhere count for titles in the other two lists.
 - **Signing in from a phone.** On a TV, adding a server and "Sign in with your phone" show a QR code
   for a page the app serves on the home network while signing in (`PhoneSetup.kt`,
   `res/raw/phone_setup.html`). The phone gives the TV the server's address and approves its Quick

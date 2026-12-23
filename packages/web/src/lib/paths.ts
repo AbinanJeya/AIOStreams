@@ -13,8 +13,9 @@ export const to = {
   downloads: '/downloads',
   calendar: (month?: string) =>
     month ? `/calendar?month=${month}` : '/calendar',
-  favourites: (kind?: string) =>
-    kind ? `/favourites?kind=${kind}` : '/favourites',
+  favourites: '/favourites',
+  watchlist: '/watchlist',
+  watched: '/watched',
   live: (opts: { group?: string; view?: string } = {}) => {
     const params = new URLSearchParams();
     if (opts.group) params.set('group', opts.group);

@@ -11,6 +11,9 @@ export const SORTS = {
   released: 'PremiereDate,ProductionYear,SortName',
   rating: 'CommunityRating,SortName',
   runtime: 'Runtime,SortName',
+  watched: 'DatePlayed,SortName',
+  // No server sorts by it, so only the app does.
+  mine: 'SortName',
 } as const;
 /* eslint-enable lingui/no-unlocalized-strings */
 
@@ -28,6 +31,8 @@ const label = (key: SortKey) =>
     released: t`Release date`,
     rating: t`Rating`,
     runtime: t`Runtime`,
+    watched: t`Last watched`,
+    mine: t`Your rating`,
   })[key];
 
 /** Names start from A; the rest from the newest, best or longest. */

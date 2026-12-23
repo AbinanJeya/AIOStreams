@@ -30,6 +30,10 @@ function startPageName(page: StartPage): string {
       return t`Live TV`;
     case 'favourites':
       return t`Favourites`;
+    case 'watchlist':
+      return t`Watchlist`;
+    case 'watched':
+      return t`Watched`;
     case 'calendar':
       return t`Calendar`;
     case 'activity':

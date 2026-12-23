@@ -26,7 +26,7 @@ import { createLive, useLive } from '@/lib/live-value';
 
 export type RandomSource =
   | { kind: 'episode'; series: BaseItemDto }
-  | { kind: 'favourite'; types: string };
+  | { kind: 'favourite'; types: string; items?: BaseItemDto[] };
 
 interface Opening {
   open: boolean;
@@ -101,6 +101,8 @@ function useRoll(source: RandomSource) {
             { userId: user.Id }
           );
           pool = Items.filter((e) => pickable(e) && e.ParentIndexNumber !== 0);
+        } else if (source.items) {
+          pool = source.items;
         } else {
           const first = await favourites(0);
           total = first.TotalRecordCount ?? first.Items?.length ?? 0;
@@ -127,7 +129,7 @@ function heading(source: RandomSource | null) {
       description: source.series.Name ?? undefined,
     };
   return {
-    title: t`Random favourite`,
+    title: t`Random pick`,
     description:
       source?.types === 'Movie'
         ? t`Movies`
@@ -284,7 +286,7 @@ function Picker({
       <p className="text-sm text-[--muted]">
         {source.kind === 'episode'
           ? t`This show has no episodes to pick from yet.`
-          : t`Nothing marked as a favourite yet.`}
+          : t`Nothing to pick from yet.`}
       </p>
     );
 

@@ -8,6 +8,7 @@ import {
   BiCheckDouble,
   BiDislike,
   BiDownload,
+  BiBookmark,
   BiHeart,
   BiInfoCircle,
   BiListPlus,
@@ -16,7 +17,9 @@ import {
   BiReset,
   BiShuffle,
   BiSkipNext,
+  BiSolidBookmark,
   BiSolidHeart,
+  BiStar,
   BiTv,
 } from 'react-icons/bi';
 import {
@@ -58,6 +61,7 @@ import { useArtTarget } from '@/lib/artwork/background';
 import { openAddToPlaylist } from '@/features/playlists/playlists';
 import { playable as canPlay } from '@/lib/playlists';
 import { usingKeys } from '@/lib/input';
+import { offersHeart, useHeart } from '@/lib/jellyfin/hearts';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
 
 function PlayEntries({ item }: { item: BaseItemDto }) {
@@ -138,6 +142,8 @@ interface MenuTarget {
   onPage?: boolean;
   /** Opens the item's details, from a card that has them. */
   onDetails?: () => void;
+  /** Fork: opens its rating, from a card that has one. */
+  onRate?: () => void;
   offerDrop?: boolean;
 }
 
@@ -269,11 +275,18 @@ export function ItemMenu({
   );
 }
 
-function ItemMenuContent({ item, onPage, onDetails, offerDrop }: MenuTarget) {
+function ItemMenuContent({
+  item,
+  onPage,
+  onDetails,
+  onRate,
+  offerDrop,
+}: MenuTarget) {
   const setPlayed = useSetPlayed();
   const setPlayedUpTo = useSetPlayedUpTo();
   const clearResume = useClearResume();
   const setFavorite = useSetFavorite();
+  const heart = useHeart(item.Id!, item.UserData?.Rating);
   const setDropped = useSetDropped();
   const canDrop = useFeature('dropped');
   const playable = canPlay(item);
@@ -379,15 +392,35 @@ function ItemMenuContent({ item, onPage, onDetails, offerDrop }: MenuTarget) {
           )}
         </>
       )}
-      {offersFavourite(item.Type, favorite) && (
+      {offersFavourite(item.Type, favorite, played) && (
         <ContextMenuItem
-          data-name="favourite"
+          data-name={channel ? 'favourite' : 'watchlist'}
           onSelect={() =>
             setFavorite.mutate({ itemId: item.Id!, favorite: !favorite })
           }
         >
-          {favorite ? <BiSolidHeart /> : <BiHeart />}
-          {favorite ? t`Remove favourite` : t`Add favourite`}
+          {channel ? (
+            <>
+              {favorite ? <BiSolidHeart /> : <BiHeart />}
+              {favorite ? t`Remove favourite` : t`Add favourite`}
+            </>
+          ) : (
+            <>
+              {favorite ? <BiSolidBookmark /> : <BiBookmark />}
+              {favorite ? t`Remove from watchlist` : t`Add to watchlist`}
+            </>
+          )}
+        </ContextMenuItem>
+      )}
+      {onRate && (
+        <ContextMenuItem data-name="rating" onSelect={onRate}>
+          <BiStar /> <Trans>Rate</Trans>
+        </ContextMenuItem>
+      )}
+      {offersHeart(item.Type) && (
+        <ContextMenuItem data-name="favourite" onSelect={heart.toggle}>
+          {heart.hearted ? <BiSolidHeart /> : <BiHeart />}
+          {heart.hearted ? t`Remove favourite` : t`Add favourite`}
         </ContextMenuItem>
       )}
     </ContextMenuContent>
