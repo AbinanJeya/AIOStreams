@@ -752,6 +752,7 @@ fn serve(mpv: &Mpv, emit: &Emit, inbox: &mpsc::Receiver<Request>, mut upscalers:
         if let Err(e) = upscalers.refresh(mpv) {
             fail(format!("mpv upscaler: {e}"));
         }
+        upscalers.look(mpv);
         emit(upscalers.report());
     };
     let mut refresh_at: Option<Instant> = None;
@@ -810,6 +811,9 @@ fn serve(mpv: &Mpv, emit: &Emit, inbox: &mpsc::Receiver<Request>, mut upscalers:
             Request::UpscalerPace => {
                 if let Err(e) = upscalers.pace(mpv) {
                     log::warn!("mpv upscaler: {e}");
+                }
+                if upscalers.look(mpv) {
+                    emit(upscalers.report());
                 }
             }
             // Fork: the page sends all its settings when one changes, which would undo a preset's.

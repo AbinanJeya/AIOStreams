@@ -58,6 +58,7 @@ import {
   type Rest,
 } from './hooks';
 import { usePlayerKeys } from './keys';
+import { UpscalerTag } from './upscaler-tag';
 import { ScreenLock } from './lock';
 import { PauseScreen } from './pause-screen';
 import { fitLabel, OptionButtons, type Quality } from './options';
@@ -545,6 +546,7 @@ export function PlayerControls({
           data-ui="player-top-end"
           className="ms-auto flex items-center gap-3"
         >
+          {!player.external && steps !== 'trailer' && <UpscalerTag />}
           {clock && <PlayerClock />}
           {onMinimise && (
             <ControlButton

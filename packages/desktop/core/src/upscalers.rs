@@ -37,6 +37,13 @@ fn script(filters: &str) -> Option<&str> {
     )
 }
 
+/// Whether `filters` upscale: an AI script, or the graphics card's own scaling. Shaders count only
+/// from a preset, as mpv.conf's own may do anything.
+fn upscales(filters: &str, preset_shaders: &str) -> bool {
+    let vpp = |f: &str| f.contains("vpp") && f.contains("scal");
+    filters.contains("vapoursynth") || filters.split(',').any(vpp) || !preset_shaders.is_empty()
+}
+
 /// Whether an upscaling script stops on `SPED_UP`.
 fn can_be_told(filters: &str) -> bool {
     cfg!(windows)
@@ -123,6 +130,8 @@ pub struct Upscalers {
     extra: u32,
     /// Whether `SPED_UP` is set.
     told: bool,
+    /// What the page was last told.
+    running: bool,
 }
 
 pub fn presets(mpv: &Mpv) -> Vec<UpscalerProfile> {
@@ -184,6 +193,7 @@ impl Upscalers {
             keeping: 1,
             extra: 0,
             told: false,
+            running: false,
         }
     }
 
@@ -196,7 +206,22 @@ impl Upscalers {
                 Choice::Preset(name) => name.clone(),
             }),
             slow: self.blocked,
+            running: self.running,
         }
+    }
+
+    /// Looks whether an upscaler runs now, and returns whether that changed.
+    pub fn look(&mut self, mpv: &Mpv) -> bool {
+        let text = |name| match mpv.get_property(name, Kind::String) {
+            Some(Value::String(s)) => s,
+            _ => String::new(),
+        };
+        let shaders = match &self.applied {
+            Some(name) if name != OFF => text("glsl-shaders"),
+            _ => String::new(),
+        };
+        let running = !self.told && upscales(&text("vf"), &shaders);
+        std::mem::replace(&mut self.running, running) != running
     }
 
     /// Whether anything changed; `refresh` applies it.
@@ -573,6 +598,18 @@ mod tests {
             assert_eq!(script(&vf), Some(path));
         }
         assert_eq!(script("@vsr:d3d11vpp=scale=1.3"), None);
+    }
+
+    #[test]
+    fn knows_what_upscales() {
+        assert!(upscales("@ai:vapoursynth=file=C:/a.vpy", ""));
+        assert!(upscales(
+            "@aiostreams-dovi:format=dolbyvision=no,@vsr:d3d11vpp=scale=1.3333:scaling-mode=nvidia",
+            ""
+        ));
+        assert!(upscales("", "~~/shaders/x.glsl"));
+        assert!(!upscales("", ""));
+        assert!(!upscales("@aiostreams-dovi:format=dolbyvision=no", ""));
     }
 
     #[test]

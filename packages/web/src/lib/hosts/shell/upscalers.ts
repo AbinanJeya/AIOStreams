@@ -43,6 +43,13 @@ export function useUpscalers(enabled: boolean): Upscalers | null {
   };
 }
 
+/** Whether one of them runs right now; null as for `useUpscalers`. */
+export function useUpscalerRunning(): boolean | null {
+  const state = store().use();
+  if (!state?.profiles.length) return null;
+  return state.running ?? (state.active !== null && state.active !== OFF);
+}
+
 /** What the settings offer for each kind of video; null as for `useUpscalers`. */
 export function useUpscalerOptions():
   { value: string; label: string }[] | null {

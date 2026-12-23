@@ -8,6 +8,8 @@
 **AI upscaling on the PC**
 - A libmpv with VapourSynth, so the desktop app can run AI upscalers set up in `mpv.conf`.
 - An **Upscaler button** in the player to change the upscaler while watching, and U to turn it off and on.
+- An **Upscaler on / Upscaler off tag** at the top of the player, on the PC, TV, phone and web page. It says
+  what really happens, so it turns off while the video is sped up.
 - Settings for which upscaler to use for anime and which for live action. Anime is recognised by itself.
 - An upscaler the PC can't keep up with comes off by itself for that video.
 - AI upscaling pauses while the video is sped up, as when holding for 2x, and comes back after.
