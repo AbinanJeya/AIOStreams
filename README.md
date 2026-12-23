@@ -1,3 +1,56 @@
+> [!NOTE]
+> **This is a personal fork of [Viren070/AIOStreams](https://github.com/Viren070/AIOStreams)**, not the
+> official app. It keeps up with upstream's newest code by itself and adds the changes below. For the
+> official app, its support and its downloads, go to upstream. The original README follows this part.
+
+## What this fork adds
+
+**AI upscaling on the PC**
+- A libmpv with VapourSynth, so the desktop app can run AI upscalers set up in `mpv.conf`.
+- An **Upscaler button** in the player to change the upscaler while watching, and U to turn it off and on.
+- Settings for which upscaler to use for anime and which for live action. Anime is recognised by itself.
+- An upscaler the PC can't keep up with comes off by itself for that video.
+- AI upscaling pauses while the video is sped up, as when holding for 2x, and comes back after.
+
+**AIOStreams TV, an Android TV app**
+- An app of its own beside the official one, which **updates itself** from this fork.
+- **Sign in from a phone** by scanning a QR code on the TV, with no typing on the remote.
+
+**The PC upscales for the TV**
+- The TV pairs with a PC on the same network, which upscales anime of up to 1080p to 4K with its AI.
+- The TV starts with the original picture and changes to the upscaled one once enough is ready. Sound and
+  subtitles stay the file's own.
+- The PC makes the **whole episode** ahead of time, then the **next episode**, so that can start upscaled.
+- Skipping within what is ready keeps the upscaled picture. After a skip further ahead the original plays
+  for a few seconds, until the PC has caught up there.
+- Upscaled video is kept on the drive with the most free space, or one picked in Settings: up to 60 GB, for
+  up to a week.
+- When the PC is off, asleep or too slow, the TV plays the original.
+
+**IMDb ratings on episodes**
+- Each episode's thumbnail shows its rating as a badge.
+- Ratings come from IMDb's own daily data through a small self-hosted service, or else from OMDb or TMDB
+  with your own key.
+
+**Builds and updates**
+- Upstream's changes are merged every 4 hours and the PC app is rebuilt with them. The TV app gets them with
+  this fork's next change to it.
+- The PC app's own updater installs this fork's builds.
+- The TV app is tried on a TV emulator before each release, skipping and the PC's upscaling included.
+- An Android phone build for testing, which doesn't update itself, and the web app on
+  [GitHub Pages](https://abinanjeya.github.io/AIOStreams/).
+
+| Download | |
+|---|---|
+| Windows | [desktop-nightly](https://github.com/AbinanJeya/AIOStreams/releases/tag/desktop-nightly) |
+| Android TV | [android-nightly](https://github.com/AbinanJeya/AIOStreams/releases/tag/android-nightly) |
+| Android phone, for testing | [android-fork](https://github.com/AbinanJeya/AIOStreams/releases/tag/android-fork) |
+
+The AI models and `mpv.conf` presets are set up on the PC and aren't part of these downloads.
+[FORK.md](FORK.md) has the technical details.
+
+---
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://cdn.jsdelivr.net/gh/selfhst/icons/png/aiostreams-light.png">
