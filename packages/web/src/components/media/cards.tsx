@@ -18,6 +18,7 @@ import { tvLayout } from '@/lib/device';
 import { settings, useSetting } from '@/lib/settings';
 import { CachedImage } from '@/components/cached-image';
 import { Anchor } from '@/components/anchor';
+import { useLatest } from '@/hooks/use-latest';
 
 type Sources = string | string[] | null;
 
@@ -96,6 +97,7 @@ export function Artwork({
   className,
   own,
   standIn,
+  onShown,
 }: {
   src: ArtworkSource;
   alt: string;
@@ -103,6 +105,8 @@ export function Artwork({
   /** How many leading sources are the item's own, `standIn` covering the rest. */
   own?: number;
   standIn?: React.ReactNode;
+  /** Once its picture shows, or it knows it has none. */
+  onShown?: () => void;
 }) {
   const [box, measure] = useBox();
   const resolved =
@@ -129,18 +133,28 @@ export function Artwork({
   const [loadedKey, setLoadedKey] = React.useState(
     () => early?.key ?? (first && wasShown(first) ? artworkKey(first) : null)
   );
+  // Drawn here, rather than shown before at another size.
+  const [readyKey, setReadyKey] = React.useState(() => early?.key ?? null);
   // Loaded out of sight, it shows at once: a fade nobody sees still costs frames.
   const [unseen, setUnseen] = React.useState(false);
   const [plain, setPlain] = React.useState<string | null>(null);
   const current = sources[attempt];
   const currentKey = current && artworkKey(current);
   const loaded = currentKey ? loadedKey === currentKey : !!early;
+  const settled =
+    (currentKey ? readyKey === currentKey : !!early) ||
+    (resolved !== undefined && !current);
+  const shown = useLatest(onShown);
+  React.useEffect(() => {
+    if (settled) shown.current?.();
+  }, [settled, shown]);
   const onLoad = (el: Element | null) => {
     if (!current || !currentKey) return;
     markShown(current);
     const show = (seen: boolean) => {
       setUnseen(!seen);
       setLoadedKey(currentKey);
+      setReadyKey(currentKey);
     };
     if (el) onScreenSoon(el, show);
     else show(true);
@@ -389,6 +403,8 @@ export interface PosterCardProps {
   /** Episodes left to watch, for a show. */
   unwatched?: number;
   progress?: number | null;
+  /** Fork: how much was watched; a show's episodes go in place of those left. */
+  completion?: { percent?: string; episodes?: string };
   /** Fork: the user's own rating. */
   rating?: number | null;
   className?: string;
@@ -414,9 +430,12 @@ function AnimatedPoster({ src }: { src: string }) {
   );
 }
 
+/** Fork: lets two badges fit side by side on a phone's narrow posters. */
+const COMPACT = 'max-sm:px-1.5 max-sm:text-[0.625rem] max-sm:leading-4';
+
 export function PosterCard(props: PosterCardProps) {
   const { href, image, title, subtitle, itemType, watched } = props;
-  const { favourite, unwatched, progress, rating } = props;
+  const { favourite, unwatched, progress, rating, completion } = props;
   const mine = rating == null ? null : Number(rating.toFixed(1));
   const shape = props.shape ?? 'poster';
   // Mounted only while active, so a row of them decodes nothing at rest.
@@ -468,9 +487,13 @@ export function PosterCard(props: PosterCardProps) {
         {!watched && !!unwatched && (
           <span
             data-ui="unwatched-count"
-            className="absolute end-2 top-2 z-[2] rounded-full bg-brand-500 px-2 py-0.5 text-xs font-semibold text-white shadow"
+            className={cn(
+              'absolute end-2 top-2 z-[2] rounded-full bg-brand-500 px-2 py-0.5 text-xs font-semibold text-white shadow',
+              completion && COMPACT,
+              completion && 'max-sm:end-1'
+            )}
           >
-            {unwatched}
+            {completion?.episodes ?? unwatched}
           </span>
         )}
         {mine != null && (
@@ -483,6 +506,19 @@ export function PosterCard(props: PosterCardProps) {
             {mine}
           </span>
         )}
+        {completion?.percent && (
+          <span
+            data-ui="completion"
+            className={cn(
+              'absolute start-2 z-[2] rounded-full bg-black/70 px-2 py-0.5 text-xs font-semibold tabular-nums text-white shadow',
+              COMPACT,
+              'max-sm:start-1',
+              mine == null ? 'top-2' : 'top-9'
+            )}
+          >
+            {completion.percent}
+          </span>
+        )}
         {progress != null && progress > 0 && <ProgressBar percent={progress} />}
       </div>
       {(showTitle || showSubtitle) && (
@@ -493,7 +529,7 @@ export function PosterCard(props: PosterCardProps) {
               className="truncate text-sm font-medium"
               title={title}
             >
-              {title}
+              <bdi>{title}</bdi>
             </p>
           )}
           {showSubtitle && (
@@ -597,7 +633,7 @@ export function WideCard(props: WideCardProps) {
             className="truncate font-semibold"
             title={title}
           >
-            {title}
+            <bdi>{title}</bdi>
           </p>
           {subtitle && (
             <p

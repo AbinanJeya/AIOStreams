@@ -5,6 +5,8 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import type { Sort } from '@/components/media/sort-picker';
+import { progressOf } from '@/lib/format';
+import { isAnime } from '@/lib/playback/upscaling';
 import { useKey } from './queries';
 import { useSession } from './session';
 import type { BaseItemDto, BaseItemDtoQueryResult } from './types';
@@ -29,6 +31,19 @@ const TITLES = 'Movie,Series';
 const PLAYED = 'Movie,Episode';
 const LAST_PLAYED = 'DatePlayed';
 /* eslint-enable lingui/no-unlocalized-strings */
+
+/** The tabs of each list: everything, or films, shows and anime, each apart from the others. */
+export type Kind =
+  'all' | 'movies' | 'shows' | 'anime' | 'anime-films' | 'anime-series';
+
+export function isKind(item: BaseItemDto, kind: Kind): boolean {
+  if (item.Type !== 'Movie' && item.Type !== 'Series') return false;
+  if (kind === 'all') return true;
+  const film = item.Type === 'Movie';
+  if (isAnime(item))
+    return kind === 'anime' || kind === (film ? 'anime-films' : 'anime-series');
+  return kind === (film ? 'movies' : 'shows');
+}
 
 const NONE: BaseItemDto[] = [];
 
@@ -108,6 +123,7 @@ const read = {
     i.PremiereDate ?? String(i.ProductionYear ?? ''),
   rating: (i: BaseItemDto) => i.CommunityRating ?? 0,
   mine: (i: BaseItemDto) => i.UserData?.Rating ?? 0,
+  progress: (i: BaseItemDto) => progressOf(i) ?? 0,
 };
 
 export function sorted(items: BaseItemDto[], sort: Sort): BaseItemDto[] {
@@ -118,6 +134,8 @@ export function sorted(items: BaseItemDto[], sort: Sort): BaseItemDto[] {
   const sign = sort.descending ? -1 : 1;
   return [...items].sort((a, b) => {
     const [x, y] = [by(a), by(b)];
+    // What wasn't started comes last either way round.
+    if (sort.key === 'progress' && (!x || !y)) return x ? -1 : y ? 1 : 0;
     return x === y ? 0 : x < y ? -sign : sign;
   });
 }
@@ -262,7 +280,7 @@ const films = (items: BaseItemDto[] = []) =>
   items.filter((i) => i.Type === 'Movie');
 
 /** What was started but never added comes first, then what was added last. */
-export function useWatchlist(types: string, sort: Sort) {
+export function useWatchlist(kind: Kind, sort: Sort) {
   const { added, started, played, shows, loading, isError } = useTitles();
   const items = React.useMemo(() => {
     const known = new Set(unique(added).flatMap(names));
@@ -274,28 +292,25 @@ export function useWatchlist(types: string, sort: Sort) {
       ...added,
     ]);
     return sorted(
-      all.filter(
-        (i) =>
-          !done(i) && !dropped(i) && types.split(',').includes(i.Type ?? '')
-      ),
+      all.filter((i) => !done(i) && !dropped(i) && isKind(i, kind)),
       sort
     );
-  }, [added, started, played, shows, types, sort.key, sort.descending]);
+  }, [added, started, played, shows, kind, sort.key, sort.descending]);
   return { items, loading, isError };
 }
 
 /** Every film and show watched to its end, last watched first. */
-export function useWatched(types: string, sort: Sort) {
+export function useWatched(kind: Kind, sort: Sort) {
   const { added, played, shows, loading, isError } = useTitles();
   const items = React.useMemo(() => {
     const all = unique([...added, ...films(played), ...(shows ?? [])]);
     return sorted(
       inOrderOf(
         played,
-        all.filter((i) => done(i) && types.split(',').includes(i.Type ?? ''))
+        all.filter((i) => done(i) && isKind(i, kind))
       ),
       sort
     );
-  }, [added, played, shows, types, sort.key, sort.descending]);
+  }, [added, played, shows, kind, sort.key, sort.descending]);
   return { items, loading, isError };
 }

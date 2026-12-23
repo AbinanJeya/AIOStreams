@@ -1,9 +1,8 @@
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import React from 'react';
-import { BiCalendar, BiHistory, BiTv } from 'react-icons/bi';
+import { BiHistory, BiTv } from 'react-icons/bi';
 import { Button } from '@aiostreams/ui/button';
-import { Badge } from '@aiostreams/ui/badge';
 import { useMediaQuery } from '@aiostreams/ui/hooks/media-query';
 import { cn } from '@aiostreams/ui/core/styling';
 import { tvLayout } from '@/lib/device';
@@ -16,12 +15,10 @@ import {
   useLibraryHeads,
   useNextUp,
   useResume,
-  useUpcoming,
   useViews,
 } from '@/lib/jellyfin/queries';
 import { landscapeUrls } from '@/lib/artwork/urls';
 import {
-  dayLabel,
   libraryLabel,
   duration,
   itemSubtitle,
@@ -29,7 +26,6 @@ import {
   progressOf,
   remainingMs,
   ticksToMs,
-  untilLabel,
 } from '@/lib/format';
 import { href, itemPath, navigate, to, versionsPath } from '@/lib/paths';
 import { settings, useSetting, type FeaturedSource } from '@/lib/settings';
@@ -53,6 +49,7 @@ import {
   useStraightPlay,
   useVersionPicker,
 } from '@/features/versions/version-picker';
+import { UpcomingRow } from '@/features/upcoming-row';
 import { NoCatalogs } from '@/components/media/no-catalogs';
 import { FILL_WINDOW, PAGE_TOP } from '@/components/shell/page';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
@@ -200,6 +197,7 @@ export function HomePage() {
       >
         <div
           data-ui="home-rows"
+          data-nav-start
           className="space-y-10 px-4 pb-16 pt-8 lg:ps-0 lg:pe-10"
         >
           {rows}
@@ -211,6 +209,7 @@ export function HomePage() {
       <Hero items={heroItems} loading={heroLoading} />
       <div
         data-ui="home-rows"
+        data-nav-start
         className={cn(
           heroItems.length || heroLoading
             ? 'relative z-[1] space-y-10 px-4 pt-2 lg:ps-0 lg:pe-10'
@@ -256,7 +255,8 @@ function EpisodeRow({
       action={action}
     >
       {items?.map((item) => {
-        const left = remainingMs(item);
+        const progress = progressOf(item);
+        const left = progress ? duration(remainingMs(item)) : '';
         return (
           <ItemMenu key={item.Id} item={item} offerDrop={nextUp.has(item.Id!)}>
             <WideCard
@@ -270,62 +270,12 @@ function EpisodeRow({
               }
               title={itemTitle(item)}
               subtitle={itemSubtitle(item)}
-              meta={
-                left && progressOf(item) ? `${duration(left)} left` : undefined
-              }
-              progress={progressOf(item)}
+              meta={left ? t`${left} left` : undefined}
+              progress={progress}
             />
           </ItemMenu>
         );
       })}
-    </MediaRow>
-  );
-}
-
-/**
- * Episodes of shows in progress airing soon, grouped by day. They open their
- * show, having nothing to play yet.
- */
-function UpcomingRow() {
-  const { client } = useSession();
-  const upcoming = useUpcoming();
-  return (
-    <MediaRow
-      id="upcoming"
-      title={t`Upcoming`}
-      shape="wide"
-      loading={upcoming.isLoading}
-      action={
-        <Button
-          size="sm"
-          intent="gray-subtle"
-          className="rounded-full"
-          leftIcon={<BiCalendar />}
-          onClick={() => navigate(to.calendar())}
-        >
-          <Trans>Calendar</Trans>
-        </Button>
-      }
-    >
-      {upcoming.data?.Items?.map((item) => (
-        <ItemMenu key={item.Id} item={item}>
-          <WideCard
-            href={href(itemPath(item))}
-            unavailable
-            image={(width) => landscapeUrls(client, item, { maxWidth: width })}
-            title={itemTitle(item)}
-            subtitle={itemSubtitle(item)}
-            badge={
-              item.PremiereDate ? (
-                <Badge size="sm" intent="gray-solid">
-                  {dayLabel(item.PremiereDate)}
-                </Badge>
-              ) : undefined
-            }
-            meta={item.PremiereDate ? untilLabel(item.PremiereDate) : undefined}
-          />
-        </ItemMenu>
-      ))}
     </MediaRow>
   );
 }

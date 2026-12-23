@@ -36,6 +36,9 @@
 
 **Favourites, Watchlist and Watched**
 - Three buttons: what you pressed the heart on, what you added or started, and everything you have finished. Titles move from Watchlist to Watched by themselves.
+- Each has tabs for All, Movies, Shows and **Anime**, itself split into films and series and kept out of Movies and Shows.
+- Watchlist posters show the percentage watched of started movies and shows, and a show's watched and total episodes, such as **11/153**. It can be sorted by that percentage.
+- **Upcoming** on Home starts with your next episodes that came out in the last week (**Out now**), marks new shows and seasons, gives the time for today and tomorrow, and counts down the last week.
 - Rate a movie or show 9 or higher and it joins Favourites. You can change the number or turn it off, and your ratings show on the posters. In Watched you can rate straight from the poster.
 
 **Builds and updates**

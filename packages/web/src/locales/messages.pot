@@ -43,6 +43,10 @@ msgstr ""
 msgid "{count, plural, one {# second} other {# seconds}}"
 msgstr ""
 
+#: src/features/player/options.tsx
+msgid "{count, plural, one {# subtitle} other {# subtitles}}"
+msgstr ""
+
 #: src/features/playlists/playlists.tsx
 msgid "{count, plural, one {# title} other {# titles}}"
 msgstr ""
@@ -67,6 +71,10 @@ msgstr ""
 msgid "{count, plural, one {Trailer} other {Trailers}}"
 msgstr ""
 
+#: src/features/upcoming-row.tsx
+msgid "{d}d {h}h {m}m"
+msgstr ""
+
 #: src/lib/streams/index.ts
 msgid "{down} ({downloaded} in all)"
 msgstr ""
@@ -86,6 +94,7 @@ msgstr ""
 #: src/app/downloads/page.tsx
 #: src/app/history/page.tsx
 #: src/app/item/_components/seasons.tsx
+#: src/features/downloads/choose-episodes.tsx
 msgid "{episodeCount, plural, one {# episode} other {# episodes}}"
 msgstr ""
 
@@ -107,6 +116,10 @@ msgstr ""
 
 #: src/app/downloads/page.tsx
 msgid "{got} of {size}"
+msgstr ""
+
+#: src/features/upcoming-row.tsx
+msgid "{h}h {m}m {s}s"
 msgstr ""
 
 #: src/lib/playback/quality.ts
@@ -147,11 +160,20 @@ msgstr ""
 msgid "{key} is taken by {taken}"
 msgstr ""
 
+#: src/components/filter-bar.tsx
+msgid "{label}: {shown}"
+msgstr ""
+
 #: src/app/downloads/page.tsx
+#: src/app/home/page.tsx
 #: src/app/live-tv/_components/channel-details.tsx
 #: src/components/media/card-preview.tsx
 #: src/components/media/episodes.tsx
 msgid "{left} left"
+msgstr ""
+
+#: src/features/upcoming-row.tsx
+msgid "{m}m {s}s"
 msgstr ""
 
 #: src/features/party/not-in-party.tsx
@@ -214,6 +236,10 @@ msgstr ""
 
 #: src/app/settings/streaming.tsx
 msgid "{network} (not connected)"
+msgstr ""
+
+#: src/components/media/episodes.tsx
+msgid "{number}. {name}"
 msgstr ""
 
 #: src/app/settings/_components/gesture-settings.tsx
@@ -324,7 +350,7 @@ msgstr ""
 
 #. Each {name} is written in the player link as it is here.
 #: src/app/settings/player.tsx
-msgid "{url} is the stream address, {encodedUrl} the same address URL-encoded, {scheme} its scheme, {filename} the file's name, {subtitles} each external subtitle (its parameter repeats per file), {title} the title with the episode, {position} the second to start at ({positionMs} in milliseconds), and {returnUrl} a link back here for a player that reports where it stopped. Values other than {url} are URL-encoded. After intent://, {url} goes without its scheme."
+msgid "{url} is the stream address, {encodedUrl} the same address URL-encoded, {scheme} its scheme, {filename} the file's name, {subtitles} each external subtitle (its parameter repeats per file), {srt} the one your settings start with, as SRT, {title} the title with the episode, {position} the second to start at ({positionMs} in milliseconds), and {returnUrl} a link back here for a player that reports where it stopped. Values other than {url} are URL-encoded. After intent://, {url} goes without its scheme."
 msgstr ""
 
 #: src/app/settings/streaming.tsx
@@ -353,6 +379,10 @@ msgstr ""
 
 #: src/features/party/party-layer.tsx
 msgid "{who} started {title}"
+msgstr ""
+
+#: src/components/media/sort-picker.tsx
+msgid "% watched"
 msgstr ""
 
 #: src/lib/playback/sound.ts
@@ -590,6 +620,7 @@ msgid "Add what you rate highly"
 msgstr ""
 
 #: src/features/community/browser.tsx
+#: src/features/player/options.tsx
 msgid "Added"
 msgstr ""
 
@@ -706,7 +737,7 @@ msgid "Always shows subtitles, in your language when the version has them."
 msgstr ""
 
 #: src/app/settings/audio.tsx
-msgid "An audio track you pick while watching a show sets the language for its other episodes. Picking what the settings above would play forgets it."
+msgid "An audio track you pick plays again the next time you watch that title, and in a show's other episodes. Picking what the settings above would play forgets it."
 msgstr ""
 
 #: src/lib/hosts/jellyfin-android.ts
@@ -716,6 +747,10 @@ msgstr ""
 
 #: src/app/settings/player.tsx
 msgid "Android's own player, which uses less battery: the screen shows the video as the device decodes it, at the video's frame rate. Plays video the device can decode. Styled subtitles look as they do in mpv."
+msgstr ""
+
+#: src/app/watchlist/page.tsx
+msgid "Anime"
 msgstr ""
 
 #: src/app/settings/player.tsx
@@ -1036,10 +1071,10 @@ msgid "Cache size"
 msgstr ""
 
 #: src/app/calendar/page.tsx
-#: src/app/home/page.tsx
 #: src/app/settings/apps.tsx
 #: src/app/settings/interface.tsx
 #: src/components/shell/layout.tsx
+#: src/features/upcoming-row.tsx
 msgid "Calendar"
 msgstr ""
 
@@ -1182,6 +1217,11 @@ msgstr ""
 msgid "Choose a version"
 msgstr ""
 
+#: src/features/downloads/choose-episodes.tsx
+#: src/features/downloads/download-button.tsx
+msgid "Choose episodes"
+msgstr ""
+
 #: src/app/settings/cache.tsx
 #: src/app/settings/streaming.tsx
 msgid "Clear"
@@ -1316,6 +1356,10 @@ msgstr ""
 #: src/app/settings/browsing.tsx
 #: src/features/player/next-episode.tsx
 msgid "Continue watching"
+msgstr ""
+
+#: src/lib/format.ts
+msgid "Continuing"
 msgstr ""
 
 #: src/app/settings/player.tsx
@@ -1794,6 +1838,7 @@ msgstr ""
 #: src/app/item/_components/actions.tsx
 #: src/app/settings/about.tsx
 #: src/components/media/item-menu.tsx
+#: src/features/downloads/choose-episodes.tsx
 #: src/features/downloads/download-button.tsx
 #: src/features/versions/version-list.tsx
 #: src/lib/streams/index.ts
@@ -1890,6 +1935,14 @@ msgstr ""
 
 #: src/app/settings/_components/version-settings.tsx
 msgid "Edit"
+msgstr ""
+
+#: src/features/player/options.tsx
+msgid "Embedded"
+msgstr ""
+
+#: src/lib/format.ts
+msgid "Ended"
 msgstr ""
 
 #: src/features/player/controls.tsx
@@ -2007,6 +2060,10 @@ msgstr ""
 msgid "Export"
 msgstr ""
 
+#: src/features/player/options.tsx
+msgid "External"
+msgstr ""
+
 #: src/app/settings/interface.tsx
 msgid "Fade"
 msgstr ""
@@ -2058,6 +2115,10 @@ msgstr ""
 
 #: src/app/person/page.tsx
 msgid "Filmography"
+msgstr ""
+
+#: src/app/watchlist/page.tsx
+msgid "Films"
 msgstr ""
 
 #: src/app/discover/page.tsx
@@ -3026,6 +3087,14 @@ msgstr ""
 msgid "New playlist"
 msgstr ""
 
+#: src/features/upcoming-row.tsx
+msgid "New season"
+msgstr ""
+
+#: src/features/upcoming-row.tsx
+msgid "New show"
+msgstr ""
+
 #: src/features/player/controls.tsx
 #: src/features/remote/remote-sheet.tsx
 #: src/lib/i18n.ts
@@ -3300,13 +3369,12 @@ msgstr ""
 msgid "Nothing marked as a favourite yet."
 msgstr ""
 
-#: src/app/discover/page.tsx
-#: src/app/live-tv/page.tsx
 #: src/app/settings/_components/licenses.tsx
 #: src/app/settings/_components/version-settings.tsx
 #: src/app/settings/audio.tsx
 #: src/app/settings/browsing.tsx
 #: src/app/settings/theme.tsx
+#: src/components/option-menu.tsx
 msgid "Nothing matches."
 msgstr ""
 
@@ -3637,6 +3705,10 @@ msgstr ""
 msgid "Otherwise the next episode's version list opens when none is like the one you watched."
 msgstr ""
 
+#: src/features/upcoming-row.tsx
+msgid "Out now"
+msgstr ""
+
 #: src/app/settings/subtitles.tsx
 msgid "Outline and shadow"
 msgstr ""
@@ -3790,6 +3862,14 @@ msgstr ""
 
 #: src/features/versions/version-list.tsx
 msgid "Pick the version to download."
+msgstr ""
+
+#: src/features/downloads/choose-episodes.tsx
+msgid "Pick where to start: an episode or a whole season"
+msgstr ""
+
+#: src/features/downloads/choose-episodes.tsx
+msgid "Pick where to stop"
 msgstr ""
 
 #: src/app/settings/player.tsx
@@ -4338,7 +4418,7 @@ msgstr ""
 
 #: src/app/settings/audio.tsx
 #: src/app/settings/subtitles.tsx
-msgid "Remember picks per show"
+msgid "Remember picks"
 msgstr ""
 
 #: src/app/live-tv/_components/channel-details.tsx
@@ -4672,11 +4752,11 @@ msgstr ""
 msgid "SDH, with sounds described"
 msgstr ""
 
-#: src/app/discover/page.tsx
 #: src/app/search/page.tsx
 #: src/app/settings/_components/licenses.tsx
 #: src/app/settings/_components/version-settings.tsx
 #: src/app/settings/apps.tsx
+#: src/components/option-menu.tsx
 #: src/components/shell/layout.tsx
 #: src/features/community/browser.tsx
 #: src/lib/input/actions.ts
@@ -4712,7 +4792,12 @@ msgid "Searching"
 msgstr ""
 
 #: src/features/player/pause-screen.tsx
+#: src/lib/format.ts
 msgid "Season {season}"
+msgstr ""
+
+#: src/app/item/_components/seasons.tsx
+msgid "Seasons"
 msgstr ""
 
 #: src/components/media/item-menu.tsx
@@ -4793,6 +4878,10 @@ msgstr ""
 
 #: src/app/settings/streaming.tsx
 msgid "Sent when this device downloads a release's NZB. Some indexers only answer download programs they know."
+msgstr ""
+
+#: src/app/watchlist/page.tsx
+msgid "Series"
 msgstr ""
 
 #: src/app/settings/subtitles.tsx
@@ -5169,6 +5258,7 @@ msgid "Space to use"
 msgstr ""
 
 #: src/features/player/pause-screen.tsx
+#: src/lib/format.ts
 msgid "Specials"
 msgstr ""
 
@@ -5238,6 +5328,10 @@ msgstr ""
 #: src/lib/input/actions.ts
 #: src/lib/input/keys.ts
 msgid "Stop"
+msgstr ""
+
+#: src/features/downloads/choose-episodes.tsx
+msgid "Stop choosing"
 msgstr ""
 
 #: src/app/search/page.tsx
@@ -5359,7 +5453,7 @@ msgid "Subtitles the version marks as default or forced, in your language when i
 msgstr ""
 
 #: src/app/settings/subtitles.tsx
-msgid "Subtitles you pick or turn off while watching a show stay that way for its other episodes. Picking what the settings above would show forgets it."
+msgid "Subtitles you pick or turn off stay that way the next time you watch that title, and in a show's other episodes. Picking what the settings above would show forgets it."
 msgstr ""
 
 #: src/features/player/keys.ts
@@ -5471,6 +5565,11 @@ msgstr ""
 
 #: src/features/player/subtitle-sync.tsx
 msgid "Tap when you hear a line and when its subtitle shows, in either order."
+msgstr ""
+
+#. An episode whose title is still to be announced
+#: src/lib/format.ts
+msgid "TBA"
 msgstr ""
 
 #: src/app/settings/_components/version-settings.tsx
@@ -5788,6 +5887,11 @@ msgstr ""
 msgid "The usenet servers refused the sign-in"
 msgstr ""
 
+#. Follows "Playback failed:"
+#: src/lib/playback/use-player.ts
+msgid "the version played a short clip instead of the title"
+msgstr ""
+
 #: src/lib/playback/player-choice.ts
 msgid "the video app Android picks"
 msgstr ""
@@ -6035,8 +6139,16 @@ msgstr ""
 msgid "Today"
 msgstr ""
 
+#: src/features/upcoming-row.tsx
+msgid "Today {time}"
+msgstr ""
+
 #: src/app/live-tv/page.tsx
 msgid "Tomorrow"
+msgstr ""
+
+#: src/features/upcoming-row.tsx
+msgid "Tomorrow {time}"
 msgstr ""
 
 #: src/lib/hosts/shell/player.ts
@@ -6179,6 +6291,7 @@ msgstr ""
 msgid "Unfinished"
 msgstr ""
 
+#: src/features/player/options.tsx
 #: src/lib/playback/controller.ts
 msgid "Unknown language"
 msgstr ""
@@ -6224,7 +6337,7 @@ msgstr ""
 msgid "Up to date."
 msgstr ""
 
-#: src/app/home/page.tsx
+#: src/features/upcoming-row.tsx
 msgid "Upcoming"
 msgstr ""
 
@@ -6657,7 +6770,7 @@ msgid "Whether the bar at the bottom, and tabs along the top, name each page."
 msgstr ""
 
 #: src/app/settings/interface.tsx
-msgid "Whether the rail names each page only while you're in it, or all the time."
+msgid "Whether the rail names each page only while you're in it, all the time, or never."
 msgstr ""
 
 #: src/app/settings/interface.tsx

@@ -379,6 +379,7 @@ function ServerList({
       </h1>
       <motion.ul
         data-ui="servers"
+        data-nav-start
         className="flex flex-wrap justify-center gap-4"
         initial="hidden"
         animate="shown"
