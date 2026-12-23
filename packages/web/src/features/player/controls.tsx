@@ -62,6 +62,7 @@ import { UpscalerTag } from './upscaler-tag';
 import { ScreenLock } from './lock';
 import { PauseScreen } from './pause-screen';
 import { fitLabel, OptionButtons, type Quality } from './options';
+import type { PlayingRelease } from '@/lib/subtitles/tracks';
 import { ScrubStrip } from './scrub-strip';
 import { SeekBar } from './seek-bar';
 import { skipLabel, type Segment, type SegmentSkip } from './segments';
@@ -110,6 +111,7 @@ export function PlayerControls({
   playlist,
   onParty,
   quality,
+  release,
   live = false,
   showAtOpen = false,
 }: {
@@ -131,6 +133,7 @@ export function PlayerControls({
   playlist?: { id: string; onPlay(entry: BaseItemDto, playlist: string): void };
   onParty?: () => void;
   quality?: Quality;
+  release?: PlayingRelease;
   /** A channel: the programme in place of the seek bar, and zapping. */
   live?: boolean;
   showAtOpen?: boolean;
@@ -367,6 +370,7 @@ export function PlayerControls({
     ready,
     live,
     visible: shown.get,
+    woken: () => shown.get() && !player.external && !busy,
     wake,
     stir: rest.stir,
     glancing: () => brief.current,
@@ -572,7 +576,7 @@ export function PlayerControls({
           {pageDrawsWindowButtons() && !state.fullscreen && (
             <div
               data-ui="player-window-buttons"
-              className="flex items-center gap-1"
+              className="player-window-buttons flex items-center gap-1"
             >
               <BarWindowButtons />
             </div>
@@ -756,6 +760,7 @@ export function PlayerControls({
             onSyncToLine={pickLine}
             onParty={onParty}
             quality={quality}
+            release={release}
             notice={showNotice}
           />
         </div>
@@ -869,7 +874,7 @@ function ControlsLayer({
         data-waiting={waiting || undefined}
         // The next episode card moves above the bar as its peer.
         className={cn(
-          'group/controls peer fixed inset-0 z-10 select-none',
+          'player-controls group/controls peer fixed inset-0 z-10 select-none',
           !visible && 'cursor-none'
         )}
         onFocus={() => {

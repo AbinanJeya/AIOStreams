@@ -1,7 +1,6 @@
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { BiShuffle } from 'react-icons/bi';
-import { Button } from '@aiostreams/ui/button';
 import { LuffyError } from '@aiostreams/ui/shared/luffy-error';
 import { settings, useSetting } from '@/lib/settings';
 import { useSession } from '@/lib/jellyfin/session';
@@ -15,6 +14,7 @@ import {
 import { useSearchParam } from '@/hooks/use-search-param';
 import { openRating, PosterRating } from '@/app/item/_components/rating';
 import { PageBody, PageHeader } from '@/components/shell/page';
+import { BarButton } from '@/components/filter-bar';
 import { PillTabs } from '@/components/pill-tabs';
 import { MixedGrid } from '@/components/media/mixed-grid';
 import { openRandom } from '@/components/media/random-pick';
@@ -208,16 +208,20 @@ function TitlesPage({
       <div className="space-y-6">
         <PageHeader
           title={title}
-          actions={
+          bar={
             <>
+              <PillTabs
+                pick="press"
+                name="kind"
+                options={KINDS.map(anime ? plain : counted)}
+                value={anime ? 'anime' : kind}
+                onChange={(next) => setKind(next === 'all' ? undefined : next)}
+              />
               <SortPicker keys={sorts} value={sort} onChange={setSort} />
               {!!items.length && (
-                <Button
-                  data-ui="random-pick"
-                  size="sm"
-                  intent="gray-subtle"
-                  className="rounded-full"
-                  leftIcon={<BiShuffle />}
+                <BarButton
+                  data-name="random-pick"
+                  icon={<BiShuffle />}
                   onClick={() =>
                     openRandom({
                       kind: 'favourite',
@@ -227,27 +231,20 @@ function TitlesPage({
                   }
                 >
                   <Trans>Random pick</Trans>
-                </Button>
+                </BarButton>
               )}
             </>
           }
         />
-        <div className="space-y-2">
+        {anime && (
           <PillTabs
-            name="kind"
-            options={KINDS.map(anime ? plain : counted)}
-            value={anime ? 'anime' : kind}
-            onChange={(next) => setKind(next === 'all' ? undefined : next)}
+            pick="press"
+            name="anime-kind"
+            options={ANIME_KINDS.map(counted)}
+            value={kind}
+            onChange={setKind}
           />
-          {anime && (
-            <PillTabs
-              name="anime-kind"
-              options={ANIME_KINDS.map(counted)}
-              value={kind}
-              onChange={setKind}
-            />
-          )}
-        </div>
+        )}
         {isError ? (
           <LuffyError title={error} />
         ) : (
