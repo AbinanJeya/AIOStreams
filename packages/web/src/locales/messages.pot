@@ -1485,6 +1485,10 @@ msgstr ""
 msgid "Could not save your favourites"
 msgstr ""
 
+#: src/lib/jellyfin/watch-state.ts
+msgid "Could not save your rating"
+msgstr ""
+
 #: src/features/party/not-in-party.tsx
 msgid "Could not start a party"
 msgstr ""

@@ -12,7 +12,7 @@ import { settings, useSetting } from '@/lib/settings';
 import { useKey } from './queries';
 import { useSession } from './session';
 import type { BaseItemDto } from './types';
-import { sorted, unique, useLookup, useTitles } from './watched-lists';
+import { names, sorted, unique, useLookup, useTitles } from './watched-lists';
 
 /**
  * Fork only. Favourites the user picked themselves, by the heart or by a high
@@ -151,7 +151,7 @@ export function useHeart(itemId: string, rating: number | null | undefined) {
   return { hearted, toggle };
 }
 
-/** Notes a rating just saved, so a title rated high joins the favourites. */
+/** Notes a rating being saved, so a title rated high joins the favourites. */
 export function useNoteRating(itemId: string, before: number | null) {
   const [limit] = useSetting(settings.interface.favouriteRating);
   const { data } = useMarks();
@@ -195,33 +195,34 @@ export function useFavouriteTitles(types: string, sort: Sort) {
     placeholderData: keepPreviousData,
     staleTime: 5 * 60_000,
   });
-  // What was rated before this, or in another app, is only known from the lists.
-  const titles = useTitles(!!limit);
+  // What was rated before this, or in another app, is only known from the lists,
+  // which also hold what the server fails to look up.
+  const titles = useTitles();
   const items = React.useMemo(() => {
     const at = new Map(ids.map((id, i) => [id, i]));
     const marked = (found.data ?? [])
       .filter((i) => at.has(i.Id!))
       .sort((a, b) => at.get(a.Id!)! - at.get(b.Id!)!);
-    const all = unique([
-      ...marked,
-      ...(limit
-        ? [
-            ...titles.played,
-            ...(titles.shows ?? []),
-            ...(titles.started ?? []),
-            ...titles.added,
-          ]
-        : []),
-    ]);
-    return sorted(
-      all.filter(
-        (i) =>
-          offersHeart(i.Type) &&
-          types.split(',').includes(i.Type ?? '') &&
-          isHearted(marks.data?.[i.Id!]?.state, i.UserData?.Rating, limit)
-      ),
-      sort
+    const stateOf = (i: BaseItemDto) => marks.data?.[i.Id!]?.state;
+    // A title may be listed by several ids, of which only one was rated or
+    // removed, so its copies are told apart before one is kept.
+    const removed = new Set(
+      marked.filter((i) => stateOf(i) === 'removed').flatMap(names)
     );
+    const hearted = [
+      ...marked,
+      ...titles.played,
+      ...(titles.shows ?? []),
+      ...(titles.started ?? []),
+      ...titles.added,
+    ].filter(
+      (i) =>
+        offersHeart(i.Type) &&
+        types.split(',').includes(i.Type ?? '') &&
+        isHearted(stateOf(i), i.UserData?.Rating, limit) &&
+        (stateOf(i) === 'added' || !names(i).some((name) => removed.has(name)))
+    );
+    return sorted(unique(hearted), sort);
   }, [
     ids,
     marks.data,
@@ -239,8 +240,7 @@ export function useFavouriteTitles(types: string, sort: Sort) {
     items,
     loading:
       marks.isPending ||
-      (!!ids.length && found.isPending) ||
-      (!!limit && titles.loading),
-    isError: marks.isError || (!!ids.length && found.isError),
+      (!items.length && ((!!ids.length && found.isPending) || titles.loading)),
+    isError: marks.isError || (!items.length && !!ids.length && found.isError),
   };
 }

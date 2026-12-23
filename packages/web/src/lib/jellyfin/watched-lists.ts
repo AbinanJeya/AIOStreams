@@ -47,7 +47,7 @@ function useWhole(pages: ReturnType<typeof useItemPages>) {
 }
 
 /** What a title goes by, as a watched episode may name its show by another id. */
-const names = (item: BaseItemDto) => [
+export const names = (item: BaseItemDto) => [
   item.Id!,
   ...Object.entries(item.ProviderIds ?? {}).flatMap(([by, id]) =>
     id ? `${item.Type}|${by}|${id}`.toLowerCase() : []
@@ -101,13 +101,12 @@ export function useLookup() {
 }
 
 /** Every title added, started or watched, with what each list is made from. */
-export function useTitles(enabled = true) {
+export function useTitles() {
   const { client, user } = useSession();
   const key = useKey();
   const lookup = useLookup();
   const addedPages = useItemPages('', {
     filter: 'favorite',
-    enabled,
     types: TITLES,
     recursive: true,
     pageSize: PAGE,
@@ -116,7 +115,6 @@ export function useTitles(enabled = true) {
   });
   const playedPages = useItemPages('', {
     filter: 'played',
-    enabled,
     types: PLAYED,
     recursive: true,
     pageSize: PAGE,
@@ -127,7 +125,6 @@ export function useTitles(enabled = true) {
   const played = useWhole(playedPages);
   const started = useQuery({
     queryKey: [...key, 'started'],
-    enabled,
     meta: { cache: 'home' },
     queryFn: async () =>
       (

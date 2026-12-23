@@ -66,11 +66,7 @@ export const RatingButton = React.memo(function RatingButton({
   const setRating = useSetRating();
   const [open, setOpen] = React.useState(false);
   const [draft, setDraft] = React.useState<number | null>(null);
-  // On a poster, what was just picked shows while the lists are read again.
-  const rating =
-    (poster && setRating.isPending
-      ? setRating.variables.rating
-      : item.UserData?.Rating) ?? null;
+  const rating = item.UserData?.Rating ?? null;
   const slider = React.useRef<HTMLDivElement>(null);
   const corner = React.useRef<HTMLButtonElement>(null);
   const itemId = item.Id!;
@@ -86,10 +82,9 @@ export const RatingButton = React.memo(function RatingButton({
 
   const noteRating = useNoteRating(item.Id!, rating);
   const choose = (value: number | null) => {
-    setRating.mutate(
-      { itemId: item.Id!, rating: value },
-      { onSuccess: () => offersHeart(item.Type) && noteRating(value) }
-    );
+    // First, as a callback of the save is lost once this page is left.
+    if (offersHeart(item.Type)) noteRating(value);
+    setRating.mutate({ itemId: item.Id!, rating: value });
     setDraft(null);
     setOpen(false);
   };
