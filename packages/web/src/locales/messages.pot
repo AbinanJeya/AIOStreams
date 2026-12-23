@@ -355,6 +355,10 @@ msgstr ""
 msgid "{who} started {title}"
 msgstr ""
 
+#: src/components/media/sort-picker.tsx
+msgid "% watched"
+msgstr ""
+
 #: src/lib/playback/sound.ts
 msgid "+{amount} ms"
 msgstr ""

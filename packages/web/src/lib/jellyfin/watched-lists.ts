@@ -5,6 +5,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import type { Sort } from '@/components/media/sort-picker';
+import { progressOf } from '@/lib/format';
 import { isAnime } from '@/lib/playback/upscaling';
 import { useKey } from './queries';
 import { useSession } from './session';
@@ -122,6 +123,7 @@ const read = {
     i.PremiereDate ?? String(i.ProductionYear ?? ''),
   rating: (i: BaseItemDto) => i.CommunityRating ?? 0,
   mine: (i: BaseItemDto) => i.UserData?.Rating ?? 0,
+  progress: (i: BaseItemDto) => progressOf(i) ?? 0,
 };
 
 export function sorted(items: BaseItemDto[], sort: Sort): BaseItemDto[] {
@@ -132,6 +134,8 @@ export function sorted(items: BaseItemDto[], sort: Sort): BaseItemDto[] {
   const sign = sort.descending ? -1 : 1;
   return [...items].sort((a, b) => {
     const [x, y] = [by(a), by(b)];
+    // What wasn't started comes last either way round.
+    if (sort.key === 'progress' && (!x || !y)) return x ? -1 : y ? 1 : 0;
     return x === y ? 0 : x < y ? -sign : sign;
   });
 }

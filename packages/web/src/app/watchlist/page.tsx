@@ -81,7 +81,13 @@ const ANIME_KINDS: KindTab[] = [
   },
 ];
 
-const ADDED_SORTS: SortKey[] = ['added', 'name', 'released', 'rating'];
+const WATCHLIST_SORTS: SortKey[] = [
+  'added',
+  'progress',
+  'name',
+  'released',
+  'rating',
+];
 const FAVOURITE_SORTS: SortKey[] = [
   'added',
   'mine',
@@ -128,7 +134,7 @@ export function FavouritesPage({ kind: param }: { kind?: string }) {
 }
 
 export function WatchlistPage({ kind: param }: { kind?: string }) {
-  const [sort, setSort] = useSortParam(ADDED_SORTS, 'added');
+  const [sort, setSort] = useSortParam(WATCHLIST_SORTS, 'added');
   const kind = kindOf(param);
   return (
     <TitlesPage
@@ -138,7 +144,7 @@ export function WatchlistPage({ kind: param }: { kind?: string }) {
       list={useWatchlist(kind, sort)}
       completion
       kind={kind}
-      sorts={ADDED_SORTS}
+      sorts={WATCHLIST_SORTS}
       sort={sort}
       setSort={setSort}
     />
