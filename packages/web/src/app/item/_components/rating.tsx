@@ -1,7 +1,7 @@
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import React from 'react';
-import { BiSolidStar, BiSolidStarHalf, BiStar } from 'react-icons/bi';
+import { BiSolidStar, BiStar } from 'react-icons/bi';
 import { Button, IconButton } from '@aiostreams/ui/button';
 import { Popover } from '@aiostreams/ui/popover';
 import { Tooltip } from '@aiostreams/ui/tooltip';
@@ -11,7 +11,6 @@ import { useSetRating } from '@/lib/jellyfin/watch-state';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
 
 const STARS = 10;
-const STEP = 0.5;
 
 function formatRating(value: number): string {
   return String(Number(value.toFixed(1)));
@@ -19,8 +18,6 @@ function formatRating(value: number): string {
 
 function Star({ fill }: { fill: number }) {
   if (fill >= 1) return <BiSolidStar className="text-brand-500" />;
-  if (fill >= STEP)
-    return <BiSolidStarHalf className="text-brand-500 rtl:-scale-x-100" />;
   return <BiStar className="text-white/30" />;
 }
 
@@ -51,7 +48,7 @@ export function PosterRating({ item }: { item: BaseItemDto }) {
   );
 }
 
-/** Ten stars in half steps, on the 0 to 10 scale Jellyfin keeps. */
+/** Ten stars, on Jellyfin's scale. Fork: whole ones only, as servers round a half up. */
 export const RatingButton = React.memo(function RatingButton({
   item,
   label = t`Rate`,
@@ -88,11 +85,6 @@ export const RatingButton = React.memo(function RatingButton({
     setDraft(null);
     setOpen(false);
   };
-  const valueAt = (e: React.PointerEvent | React.MouseEvent, star: number) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const into = pageRtl() ? rect.right - e.clientX : e.clientX - rect.left;
-    return star + (into < rect.width / 2 ? STEP : 1);
-  };
   const onKey = (e: React.KeyboardEvent) => {
     // The stars fill from the right, right to left.
     const [more, less] = pageRtl()
@@ -100,13 +92,13 @@ export const RatingButton = React.memo(function RatingButton({
       : ['ArrowRight', 'ArrowLeft'];
     const step =
       e.key === more || e.key === 'ArrowUp'
-        ? STEP
+        ? 1
         : e.key === less || e.key === 'ArrowDown'
-          ? -STEP
+          ? -1
           : 0;
     if (step) {
       e.preventDefault();
-      setDraft(Math.min(STARS, Math.max(STEP, shown + step)));
+      setDraft(Math.min(STARS, Math.max(1, Math.round(shown) + step)));
     } else if ((e.key === 'Enter' || e.key === ' ') && draft != null) {
       e.preventDefault();
       choose(draft);
@@ -219,8 +211,8 @@ export const RatingButton = React.memo(function RatingButton({
               tabIndex={-1}
               aria-hidden
               className="p-0.5"
-              onPointerMove={(e) => setDraft(valueAt(e, star))}
-              onClick={(e) => choose(valueAt(e, star))}
+              onPointerMove={() => setDraft(star + 1)}
+              onClick={() => choose(star + 1)}
             >
               <Star fill={shown - star} />
             </button>

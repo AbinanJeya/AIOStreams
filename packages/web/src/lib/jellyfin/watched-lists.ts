@@ -1,7 +1,11 @@
 import React from 'react';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import type { Sort } from '@/components/media/sort-picker';
-import { useItemPages, useKey } from './queries';
+import { useKey } from './queries';
 import { useSession } from './session';
 import type { BaseItemDto, BaseItemDtoQueryResult } from './types';
 
@@ -12,7 +16,9 @@ import type { BaseItemDto, BaseItemDtoQueryResult } from './types';
  * request for favourites with all of them, so they are put together here.
  */
 
-const PAGE = 100;
+/** The most the server answers at once; it may be set to less. */
+const PAGE = 500;
+const AT_ONCE = 4;
 /** A lookup of titles by id answers no more than 200. */
 const LOOKUP = 100;
 /** The server counts no more of what was started than it is asked for. */
@@ -24,6 +30,8 @@ const PLAYED = 'Movie,Episode';
 const LAST_PLAYED = 'DatePlayed';
 /* eslint-enable lingui/no-unlocalized-strings */
 
+const NONE: BaseItemDto[] = [];
+
 const done = (item: BaseItemDto) => !!item.UserData?.Played;
 /** The server also counts a rating this low as a dislike, which it tells a dropped show by. */
 const DISLIKED_BELOW = 6.5;
@@ -32,18 +40,48 @@ const dropped = ({ Type, UserData }: BaseItemDto) =>
   UserData?.Likes === false &&
   !(UserData.Rating != null && UserData.Rating < DISLIKED_BELOW);
 
-/** Fetches the rest of a list, as only all of it can be split. */
-function useWhole(pages: ReturnType<typeof useItemPages>) {
-  const { data, hasNextPage, isFetchingNextPage, isError, fetchNextPage } =
-    pages;
-  React.useEffect(() => {
-    if (hasNextPage && !isFetchingNextPage && !isError) void fetchNextPage();
-  }, [hasNextPage, isFetchingNextPage, isError, fetchNextPage]);
-  const items = React.useMemo(
-    () => data?.pages.flatMap((p) => p.Items ?? []) ?? [],
-    [data]
+type Page = { Items: BaseItemDto[]; TotalRecordCount: number };
+
+/** Reads all of a list, several parts at once, after its `first` part. */
+async function rest(
+  read: (start: number, limit: number) => Promise<Page>,
+  first: Page
+): Promise<BaseItemDto[]> {
+  const step = first.Items.length;
+  const total = first.TotalRecordCount;
+  if (!step || step >= total) return first.Items;
+  const starts = Array.from(
+    { length: Math.ceil(total / step) - 1 },
+    (_, i) => (i + 1) * step
   );
-  return { items, whole: !!data && !hasNextPage };
+  const parts: BaseItemDto[][] = [];
+  let next = 0;
+  const work = async () => {
+    while (next < starts.length) {
+      const at = next++;
+      const start = starts[at];
+      const { Items } = await read(start, step);
+      // A part is short when the server could not read some titles just then,
+      // and those after them move up.
+      const end = start + Items.length;
+      const short = Items.length < step && end < total;
+      parts[at] = short ? [...Items, ...(await read(end, step)).Items] : Items;
+    }
+  };
+  await Promise.all(Array.from({ length: AT_ONCE }, work));
+  return [first.Items, ...parts].flat();
+}
+
+/** The films watched and one episode of each show, as only its show matters of those. */
+function titlesOf(history: BaseItemDto[]): BaseItemDto[] {
+  const seen = new Set<string>();
+  return history.flatMap((item) => {
+    const episode = item.Type === 'Episode';
+    const id = episode ? item.SeriesId : item.Id;
+    if (!id || seen.has(id)) return [];
+    seen.add(id);
+    return episode ? { Id: item.Id, Type: item.Type, SeriesId: id } : item;
+  });
 }
 
 /** What a title goes by, as a watched episode may name its show by another id. */
@@ -104,25 +142,56 @@ export function useLookup() {
 export function useTitles() {
   const { client, user } = useSession();
   const key = useKey();
+  const queryClient = useQueryClient();
   const lookup = useLookup();
-  const addedPages = useItemPages('', {
-    filter: 'favorite',
-    types: TITLES,
-    recursive: true,
-    pageSize: PAGE,
-    sortBy: 'DateCreated',
-    descending: true,
+  const list =
+    (Filters: string, IncludeItemTypes: string, SortBy: string) =>
+    async (StartIndex: number, Limit: number): Promise<Page> => {
+      const page = await client.get<BaseItemDtoQueryResult>('/Items', {
+        userId: user.Id,
+        Filters,
+        IncludeItemTypes,
+        Recursive: true,
+        SortBy,
+        SortOrder: 'Descending',
+        StartIndex,
+        Limit,
+        EnableTotalRecordCount: true,
+      });
+      return {
+        Items: page.Items ?? [],
+        TotalRecordCount: page.TotalRecordCount ?? 0,
+      };
+    };
+  const added = useQuery({
+    queryKey: [...key, 'added-titles'],
+    meta: { cache: 'home' },
+    queryFn: async () => {
+      const read = list('IsFavorite', TITLES, 'DateCreated');
+      return rest(read, await read(0, PAGE));
+    },
+    staleTime: 5 * 60_000,
   });
-  const playedPages = useItemPages('', {
-    filter: 'played',
-    types: PLAYED,
-    recursive: true,
-    pageSize: PAGE,
-    sortBy: LAST_PLAYED,
-    descending: true,
+  const playedKey = [...key, 'played-titles'];
+  const played = useQuery({
+    queryKey: playedKey,
+    meta: { cache: 'home' },
+    queryFn: async (): Promise<Page> => {
+      const read = list('IsPlayed', PLAYED, LAST_PLAYED);
+      const before = queryClient.getQueryData<Page>(playedKey);
+      const first = await read(0, PAGE);
+      const total = first.TotalRecordCount;
+      const more = total - (before?.TotalRecordCount ?? 0);
+      // What was watched since comes first, so the rest is read again only
+      // when something was taken out, or more was added than that part holds.
+      const known = before && more >= 0 && more < first.Items.length;
+      const all = known
+        ? [...first.Items, ...before.Items]
+        : await rest(read, first);
+      return { Items: titlesOf(all), TotalRecordCount: total };
+    },
+    staleTime: 5 * 60_000,
   });
-  const added = useWhole(addedPages);
-  const played = useWhole(playedPages);
   const started = useQuery({
     queryKey: [...key, 'started'],
     meta: { cache: 'home' },
@@ -141,19 +210,20 @@ export function useTitles() {
     staleTime: 5 * 60_000,
   });
 
-  const ready =
-    added.whole && (played.whole || playedPages.isError) && !started.isPending;
+  const addedItems = added.data ?? NONE;
+  const playedItems = played.data?.Items ?? NONE;
+  const ready = !!added.data && !played.isPending && !started.isPending;
   // Only its episodes say that a show was watched, so those shows are looked up.
   const shows = React.useMemo(() => {
     if (!ready) return [];
-    const known = new Set(added.items.map((i) => i.Id));
-    const ids = [...(started.data ?? []), ...played.items].flatMap((i) =>
+    const known = new Set(addedItems.map((i) => i.Id));
+    const ids = [...(started.data ?? []), ...playedItems].flatMap((i) =>
       i.Type === 'Episode' && i.SeriesId && !known.has(i.SeriesId)
         ? i.SeriesId
         : []
     );
     return [...new Set(ids)];
-  }, [ready, added.items, started.data, played.items]);
+  }, [ready, addedItems, started.data, playedItems]);
   const found = useQuery({
     queryKey: [...key, 'watched-shows', shows],
     meta: { cache: 'home' },
@@ -165,14 +235,15 @@ export function useTitles() {
   });
 
   return {
-    added: added.items,
+    added: addedItems,
     started: started.data,
-    played: played.items,
+    played: playedItems,
     shows: found.data,
     // Without the history or those shows, what was added is still worth showing.
     loading:
-      !addedPages.isError && (!ready || (!!shows.length && found.isPending)),
-    isError: addedPages.isError,
+      !(added.isError && !added.data) &&
+      (!ready || (!!shows.length && found.isPending)),
+    isError: added.isError && !added.data,
   };
 }
 

@@ -1,6 +1,7 @@
 import React from 'react';
 import { useItem } from '@/lib/jellyfin/queries';
 import { settings } from '@/lib/settings';
+import { createLive } from '@/lib/live-value';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
 
 // eslint-disable-next-line lingui/no-unlocalized-strings -- Jellyfin's names
@@ -31,6 +32,9 @@ export const playingAnime = () => anime;
 
 export const upscalingOn = () =>
   picked ?? (anime && settings.video.upscaling.read());
+
+/** Fork: whether the web player upscales what it shows. */
+export const webUpscaling = createLive(false);
 
 export function pickUpscaling(on: boolean): void {
   picked = on;

@@ -47,7 +47,7 @@ import {
 } from './page-subtitles';
 import upscalePass from './aiostreams-upscale.wgsl';
 import { onShadersChange, readShaders } from './shaders';
-import { onUpscalingChange, upscalingOn } from './upscaling';
+import { onUpscalingChange, upscalingOn, webUpscaling } from './upscaling';
 import { gpuStatsRows, UPSCALE_PASS, type GpuStats } from './webgpu-stats';
 
 interface GpuAudioTrack {
@@ -417,6 +417,7 @@ export function webGpuEngine(
       leavePip();
       player?.destroy();
       player = null;
+      webUpscaling.set(false);
     };
 
     const applyPasses = async (shown: GpuPlayer) => {
@@ -434,6 +435,7 @@ export function webGpuEngine(
 
     const watchDrops = () => {
       const stats = player?.stats();
+      webUpscaling.set(!!stats?.passes.includes(UPSCALE_PASS));
       if (
         !stats ||
         paused ||

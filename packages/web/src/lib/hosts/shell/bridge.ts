@@ -112,6 +112,8 @@ export type ShellMessage =
       active: string | null;
       picked: string | null;
       slow: boolean;
+      /** Whether one runs right now; an app from before this doesn't say. */
+      running?: boolean;
     }
   | { type: 'fullscreen'; value: boolean }
   | { type: 'pip'; value: boolean }

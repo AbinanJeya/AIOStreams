@@ -207,7 +207,9 @@ export function useSetRating() {
   const queryClient = useQueryClient();
   const key = useKey();
   const refresh = useRefreshEdited();
+  const mutationKey = [...key, 'rating'];
   return useMutation({
+    mutationKey,
     mutationFn: (v: { itemId: string; rating: number | null }) =>
       v.rating == null
         ? client.delete(`/UserItems/${v.itemId}/Rating`, { userId: user.Id })
@@ -216,7 +218,12 @@ export function useSetRating() {
             { Rating: v.rating },
             { userId: user.Id }
           ),
-    onMutate: (v) => {
+    onMutate: async (v) => {
+      // A list being read again would bring the last rating back.
+      await queryClient.cancelQueries({
+        queryKey: key,
+        predicate: (query) => query.state.data !== undefined,
+      });
       queryClient.setQueriesData({ queryKey: key }, (data: unknown) =>
         withRating(data, v.itemId, v.rating)
       );
@@ -224,7 +231,11 @@ export function useSetRating() {
     onError: () => {
       toast.error(t`Could not save your rating`);
     },
-    onSettled: (_data, _error, v) => refresh(v.itemId),
+    // The last of several refreshes for them all.
+    onSettled: (_data, _error, v) =>
+      queryClient.isMutating({ mutationKey }) > 1
+        ? undefined
+        : refresh(v.itemId),
   });
 }
 

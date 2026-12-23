@@ -508,6 +508,8 @@ pub enum Outbound {
         picked: Option<String>,
         /// The upscaler came off, as this file dropped frames with it.
         slow: bool,
+        /// Whether one runs right now, by mpv.conf's own rules too.
+        running: bool,
     },
     Diagnostics {
         text: String,
