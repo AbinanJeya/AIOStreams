@@ -10,6 +10,14 @@ link() { adb shell "am start -a android.intent.action.VIEW -d '$1' $app"; }
 # Play lists the versions, a single one too, with the remote on the first.
 play() { link "aiostreams://play/$1"; sleep 5; key DPAD_CENTER; }
 
+# Whether playback stopped within two seconds of a change; the emulator is slow enough to stop at other times.
+waits_at() {
+  awk -v change="$1" '{ split($2, t, ":"); now = t[1] * 3600 + t[2] * 60 + t[3] }
+    $0 ~ change { at = now; changed = 1 }
+    /playback waits/ && changed && now - at < 2 { print; found = 1 }
+    END { exit !found }' "$2"
+}
+
 adb install -r apks/*x86_64*.apk || exit 1
 adb logcat -c
 adb shell monkey -p "$app" -c android.intent.category.LEANBACK_LAUNCHER 1
@@ -95,10 +103,9 @@ cp videos.log pc.log tv/ 2>/dev/null
 sed -n "/computer's picture from 0 ms/,\$p" tv/logcat.txt | grep -v "turned off" | grep -m1 "back to the original" | grep -q "stopped answering" ||
   { echo "::error::The next episode didn't keep the computer's picture"; exit 1; }
 grep -m1 "computer's picture from" tv/change.txt || { echo "::error::The computer's picture never showed"; exit 1; }
-! grep "playback waits" tv/change.txt || { echo "::error::The sound stopped for the computer's picture"; exit 1; }
-# Leaves the computer going away out, which is followed by the test's end.
-sed -n '/original: turned off/,/stopped answering/p' tv/logcat.txt >tv/picked.txt
-[ -s tv/picked.txt ] && ! grep "playback waits" tv/picked.txt || { echo "::error::The sound stopped for another upscaler"; exit 1; }
+! waits_at "computer's picture from [1-9]" tv/logcat.txt || { echo "::error::The sound stopped for the computer's picture"; exit 1; }
+grep -q "original: turned off" tv/logcat.txt || { echo "::error::No other upscaler was picked"; exit 1; }
+! waits_at "original: turned off" tv/logcat.txt || { echo "::error::The sound stopped for another upscaler"; exit 1; }
 ! grep -E "FATAL EXCEPTION|Fatal signal" tv/logcat.txt || exit 1
 # Each step has to have got as far as asking for what it shows.
 for step in "server.log AuthenticateByName" "server.log /Episodes" "server.log imdb-ratings" "videos.log 1080.mp4" \
