@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fork: the disc's blue, to the icon's edges. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="1200"
+    android:viewportHeight="1200">
+    <path android:pathData="M0,0h1200v1200h-1200z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="600" android:centerY="600" android:gradientRadius="560">
+                <item android:color="#1743A0" android:offset="0" />
+                <item android:color="#0A2869" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

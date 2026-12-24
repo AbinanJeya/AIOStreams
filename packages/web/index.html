@@ -110,14 +110,40 @@
       <div class="splash-logo">
         <div class="splash-breath">
           <svg viewBox="0 0 1080 1080">
-            <path
-              fill="#fff"
-              d="M508.34,338.5h3.14c65.24,0,106.01,70.62,73.39,127.12l-160.44,277.88h0c-66.63,0-108.27,-72.13 -74.96,-129.83l158.87,-275.17Z"
-            />
-            <path
-              fill="#fff"
-              d="M547.53,644.5a97.36,99 0,1 0,194.72 0a97.36,99 0,1 0,-194.72 0Z"
-            />
+            <g transform="translate(240 240) scale(0.75)">
+              <defs>
+                <radialGradient
+                  id="disc"
+                  gradientUnits="userSpaceOnUse"
+                  cx="400"
+                  cy="400"
+                  r="400"
+                >
+                  <stop offset="0" stop-color="#1743A0" />
+                  <stop offset="0.75" stop-color="#0F3789" />
+                  <stop offset="0.95" stop-color="#0A2869" />
+                  <stop offset="0.96" stop-color="#071C4C" />
+                  <stop offset="1" stop-color="#05143A" />
+                </radialGradient>
+              </defs>
+              <circle cx="400" cy="400" r="400" fill="url(#disc)" />
+              <circle
+                cx="400"
+                cy="400"
+                r="276"
+                fill="none"
+                stroke="#fff"
+                stroke-width="20"
+              />
+              <path
+                d="M372,140 L515,140 L544,664 L443,664 L440,572 L344,572 L321,664 L229,664 Z M429,277 L440,490 L367,490 Z"
+                fill="#fff"
+                fill-rule="evenodd"
+                stroke="#0B2A73"
+                stroke-width="24"
+                paint-order="stroke"
+              />
+            </g>
           </svg>
         </div>
       </div>

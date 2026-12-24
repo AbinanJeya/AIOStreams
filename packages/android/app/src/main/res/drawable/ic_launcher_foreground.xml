@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- branding/SVG/Logo White (No BG).svg, its canvas spread over the icon's 108dp. -->
+<!-- Fork: branding/fork/logo.svg without its disc, whose 800 fill the icon's visible 72dp of 108. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="1080"
-    android:viewportHeight="1080">
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M508.34,338.5h3.14c65.24,0,106.01,70.62,73.39,127.12l-160.44,277.88h0c-66.63,0-108.27,-72.13 -74.96,-129.83l158.87,-275.17Z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M547.53,644.5a97.36,99 0,1 0,194.72 0a97.36,99 0,1 0,-194.72 0Z" />
+    android:viewportWidth="1200"
+    android:viewportHeight="1200">
+    <group android:translateX="200" android:translateY="200" android:scaleX="1" android:scaleY="1">
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="20" android:pathData="M124,400a276,276 0 1,0 552,0a276,276 0 1,0 -552,0Z" />
+        <path android:strokeColor="#0B2A73" android:strokeWidth="24" android:pathData="M372,140 L515,140 L544,664 L443,664 L440,572 L344,572 L321,664 L229,664 Z M429,277 L440,490 L367,490 Z" />
+        <path android:fillColor="#FFFFFF" android:fillType="evenOdd" android:pathData="M372,140 L515,140 L544,664 L443,664 L440,572 L344,572 L321,664 L229,664 Z M429,277 L440,490 L367,490 Z" />
+    </group>
 </vector>

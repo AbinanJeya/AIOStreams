@@ -12,9 +12,9 @@ use serde_json::{Value, json};
 use crate::bridge::Outbound;
 
 const CLIENT_ID: &str = "1484926986865479680";
-/// The application's art asset.
+/// Fork: this fork's logo, in place of the application's art asset.
 const LOGO: &str =
-    "https://cdn.discordapp.com/app-assets/1484926986865479680/1553797379705020567.png";
+    "https://raw.githubusercontent.com/AbinanJeya/AIOStreams/main/branding/fork/logo.png";
 const REPO_URL: &str = "https://github.com/Viren070/AIOStreams";
 /// A presence Discord was not running for is sent again this often.
 const RETRY: Duration = Duration::from_secs(30);

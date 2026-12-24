@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fork: the ring and letter, for icons in the theme's colour. The letter is cut out of the ring. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="1200"
+    android:viewportHeight="1200">
+    <group android:translateX="200" android:translateY="200" android:scaleX="1" android:scaleY="1">
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="20" android:pathData="M419.3,675.3A276,276 0 0,1 342.6,670.0 M218.9,608.3A276,276 0 0,1 352.1,128.2 M542.2,163.4A276,276 0 0,1 566.1,620.4" />
+        <path android:fillColor="#FFFFFF" android:fillType="evenOdd" android:pathData="M372,140 L515,140 L544,664 L443,664 L440,572 L344,572 L321,664 L229,664 Z M429,277 L440,490 L367,490 Z" />
+    </group>
+</vector>
