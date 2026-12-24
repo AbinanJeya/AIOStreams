@@ -114,6 +114,17 @@ export type ShellMessage =
       slow: boolean;
       /** Whether one runs right now; an app from before this doesn't say. */
       running?: boolean;
+      /** Those that proved too slow for what plays. */
+      slowOnes?: string[];
+      /** The app answers `player-compare`. */
+      compares?: boolean;
+    }
+  /** Fork: the paused frame, without an upscaler where `profile` is null. */
+  | {
+      type: 'player-comparison';
+      profile: string | null;
+      src: string | null;
+      problem: 'failed' | 'unchanged' | null;
     }
   | { type: 'fullscreen'; value: boolean }
   | { type: 'pip'; value: boolean }

@@ -29,6 +29,8 @@ export interface Upscalers {
   select(id: string | null): void;
   /** Asks for the options again, as they can change with what plays. */
   refresh?(): void;
+  /** The app can show the frame with and without each. */
+  compares?: boolean;
 }
 
 /** Null until the app answers, and where mpv.conf has no upscaler profiles. */
@@ -42,6 +44,71 @@ export function useUpscalers(enabled: boolean): Upscalers | null {
     ],
     value: state.active ?? AUTO,
     select: (id) => pick(id || AUTO),
+    compares: state.compares,
+  };
+}
+
+interface Compared {
+  src: string | null;
+  problem: 'failed' | 'unchanged' | null;
+}
+
+/** Pauses on the frame and shows it with each upscaler asked for, until `end`. */
+export function useComparison() {
+  const state = store().use();
+  const [answers, setAnswers] = React.useState<Record<string, Compared>>({});
+  const [original, setOriginal] = React.useState<string | null>(null);
+  // What is on now comes first, else the first that upscales.
+  const [shown, setShown] = React.useState(() => {
+    const now = store().get();
+    if (now?.active && now.active !== OFF) return now.active;
+    if (now?.running) return AUTO;
+    return now?.profiles.find((p) => p.name !== OFF)?.name ?? AUTO;
+  });
+  const [first] = React.useState(shown);
+  const ended = React.useRef(false);
+  React.useEffect(() => {
+    const app = appBridge();
+    if (!app) return;
+    ended.current = false;
+    const stop = app.subscribe((m) => {
+      if (m.type !== 'player-comparison') return;
+      const { profile, src, problem } = m;
+      if (profile === null) setOriginal(src);
+      else setAnswers((a) => ({ ...a, [profile]: { src, problem } }));
+    });
+    app.send({ type: 'player-compare', profile: first });
+    return () => {
+      stop();
+      // Left another way than by its buttons.
+      if (!ended.current)
+        app.send({ type: 'player-compare-end', profile: null });
+    };
+  }, [first]);
+  return {
+    choices: [
+      { id: AUTO, label: 'Automatic', slow: false },
+      ...(state?.profiles ?? [])
+        .filter((p) => p.name !== OFF)
+        .map((p) => ({
+          id: p.name,
+          label: p.label,
+          slow: !!state?.slowOnes?.includes(p.name),
+        })),
+    ],
+    shown,
+    original,
+    answer: answers[shown] as Compared | undefined,
+    show: (id: string) => {
+      setShown(id);
+      if (!answers[id])
+        appBridge()?.send({ type: 'player-compare', profile: id });
+    },
+    /** Keeps one, or puts back what was on. */
+    end: (keep: string | null) => {
+      ended.current = true;
+      appBridge()?.send({ type: 'player-compare-end', profile: keep });
+    },
   };
 }
 

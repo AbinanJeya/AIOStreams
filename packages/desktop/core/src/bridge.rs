@@ -141,6 +141,15 @@ pub enum Inbound {
     PlayerUpscaler {
         profile: Option<String>,
     },
+    /// Fork: pauses, and answers with a `player-comparison` of the frame without an upscaler and
+    /// one with this, as `player-upscaler` names it.
+    PlayerCompare {
+        profile: String,
+    },
+    /// Fork: puts back what was on before, or keeps `profile`.
+    PlayerCompareEnd {
+        profile: Option<String>,
+    },
     /// A key the page left alone, in mpv's name for it, for the user's own key bindings.
     PlayerKey {
         key: String,
@@ -516,6 +525,18 @@ pub enum Outbound {
         slow: bool,
         /// Whether one runs right now, by mpv.conf's own rules too.
         running: bool,
+        /// Those that proved too slow for this file.
+        #[serde(rename = "slowOnes")]
+        slow_ones: Vec<String>,
+        /// The app answers `player-compare`.
+        compares: bool,
+    },
+    /// Fork: the paused frame, without an upscaler where `profile` is `None`. Without `src`, the
+    /// `problem` is `failed` or `unchanged`.
+    PlayerComparison {
+        profile: Option<String>,
+        src: Option<String>,
+        problem: Option<&'static str>,
     },
     Diagnostics {
         text: String,

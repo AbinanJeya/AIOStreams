@@ -26,6 +26,7 @@ import {
   LuScanEye,
   LuRatio,
   LuSignalHigh,
+  LuSquareSplitHorizontal,
   LuSlidersHorizontal,
   LuStretchHorizontal,
   LuTimer,
@@ -682,6 +683,7 @@ export function OptionButtons({
   onAddFile,
   onSyncByEar,
   onSyncToLine,
+  onCompare,
   onParty,
   quality,
   release,
@@ -698,6 +700,8 @@ export function OptionButtons({
   onAddFile(): void;
   onSyncByEar(): void;
   onSyncToLine(): void;
+  /** Fork: opens the upscalers side by side. */
+  onCompare(): void;
   quality?: Quality;
   release?: PlayingRelease;
   notice(text: string): void;
@@ -918,6 +922,17 @@ export function OptionButtons({
           options={upscalers.options}
           value={upscalers.value}
           onSelect={upscalers.select}
+          action={
+            upscalers.compares
+              ? {
+                  name: 'compare',
+                  // eslint-disable-next-line lingui/no-unlocalized-strings -- fork only
+                  label: 'Compare…',
+                  icon: <LuSquareSplitHorizontal className="flex-none" />,
+                  run: onCompare,
+                }
+              : undefined
+          }
           open={openMenu === 'upscaler'}
           onOpenChange={(open) => {
             if (open) upscalers.refresh?.();
