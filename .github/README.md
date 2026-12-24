@@ -1,0 +1,107 @@
+<p align="center">
+  <img src="../branding/fork/logo.png" alt="" width="140">
+</p>
+
+<h1 align="center">AIOAbzamer</h1>
+
+<p align="center">
+  A personal fork of <a href="https://github.com/Viren070/AIOStreams">AIOStreams</a>, with AI upscaling, IMDb ratings
+  on episodes, and a Watchlist that keeps itself up to date.
+</p>
+
+<h2 align="center">Download</h2>
+
+<p align="center">
+  <a href="https://github.com/AbinanJeya/AIOStreams/releases/download/desktop-nightly/aiostreams-desktop-win-x64-nightly.exe"><img src="https://img.shields.io/badge/Windows-Download-103A90?style=for-the-badge" alt="Download for Windows" height="40"></a>
+  <a href="https://github.com/AbinanJeya/AIOStreams/releases/download/android-nightly/aiostreams-tv-armeabi-v7a.apk"><img src="https://img.shields.io/badge/Android_TV-Download-103A90?style=for-the-badge" alt="Download for Android TV" height="40"></a>
+  <a href="https://github.com/AbinanJeya/AIOStreams/releases/download/android-fork/aiostreams-fork-android-arm64-v8a.apk"><img src="https://img.shields.io/badge/Android_phone-Download-103A90?style=for-the-badge" alt="Download for Android phones" height="40"></a>
+  <a href="https://abinanjeya.github.io/AIOStreams/"><img src="https://img.shields.io/badge/Web-Open-103A90?style=for-the-badge" alt="Open in a browser" height="40"></a>
+</p>
+
+You sign in with the address of an AIOStreams server and your account on it. No server yet? Start with the
+official guide to [public instances](https://aiostreams.org/getting-started/public-instances).
+
+| Device | How to install | Updates |
+| --- | --- | --- |
+| **Windows** | Open the downloaded file. If Windows warns about an unknown publisher, choose **More info**, then **Run anyway**. | By itself |
+| **Android TV** | On the TV, open `github.com/AbinanJeya/AIOStreams` in the free **Downloader** app and press the Android TV button above. Allow Downloader to install apps when the TV asks. | Offers new versions in the app |
+| **Android phone** | Open this page on the phone, press the button and open the file. Allow your browser to install apps when the phone asks. This is a test build. | Install the newer file over it |
+| **Web** | Nothing to install. Any browser works, iPhone and Mac included. | By itself |
+
+**Already have the official AIOStreams app?**
+
+- **Windows:** the installer replaces it and keeps your settings. To go back, open Settings, Desktop app and pick
+  the official Stable or Nightly.
+- **Android TV and phone:** this is a separate app, so you can keep both.
+
+**"App not compatible" or "App not installed"?** Take the other file for your device:
+
+- [Windows on Arm](https://github.com/AbinanJeya/AIOStreams/releases/download/desktop-nightly/aiostreams-desktop-win-arm64-nightly.exe), such as Snapdragon laptops
+- [Android TV, 64-bit](https://github.com/AbinanJeya/AIOStreams/releases/download/android-nightly/aiostreams-tv-arm64-v8a.apk)
+- [Older Android phones, 32-bit](https://github.com/AbinanJeya/AIOStreams/releases/download/android-fork/aiostreams-fork-android-armeabi-v7a.apk)
+
+## What it adds
+
+### AI upscaling on the PC
+
+- A libmpv with VapourSynth, so the desktop app can run AI upscalers set up in `mpv.conf`.
+- An **Upscaler button** in the player to change the upscaler while watching, and U to turn it off and on.
+- An **Upscaler on / Upscaler off tag** at the top of the player, on the PC, TV, phone and web page. It says
+  what really happens, so it turns off while the video is sped up.
+- Settings for which upscaler to use for anime and which for live action. Anime is recognised by itself.
+- An upscaler the PC can't keep up with comes off by itself for that video.
+- AI upscaling pauses while the video is sped up, as when holding for 2x, and comes back after.
+
+### AIOAbzamer for Android TV
+
+- An app of its own beside the official one, which **updates itself** from this fork.
+- **Sign in from a phone** by scanning a QR code on the TV, with no typing on the remote.
+
+### The PC upscales for the TV
+
+- The TV pairs with a PC on the same network, which upscales anime of up to 1080p to 4K with its AI.
+- The TV starts with the original picture and changes to the upscaled one once enough is ready. Sound and
+  subtitles stay the file's own.
+- The PC makes the **whole episode** ahead of time, then the **next episode**, so that can start upscaled.
+- Skipping within what is ready keeps the upscaled picture. After a skip further ahead the original plays
+  for a few seconds, until the PC has caught up there.
+- Upscaled video is kept on the drive with the most free space, or one picked in Settings: up to 60 GB, for
+  up to a week.
+- When the PC is off, asleep or too slow, the TV plays the original.
+
+### IMDb ratings on episodes
+
+- Each episode's thumbnail shows its rating as a badge.
+- Ratings come from IMDb's own daily data through a small self-hosted service, or else from OMDb or TMDB
+  with your own key.
+
+### Favourites, Watchlist and Watched
+
+- Three buttons: what you pressed the heart on, what you added or started, and everything you have finished. Titles move from Watchlist to Watched by themselves.
+- Each has tabs for All, Movies, Shows and **Anime**, itself split into films and series and kept out of Movies and Shows.
+- Watchlist posters show the percentage watched of started movies and shows, and a show's watched and total episodes, such as **11/153**. It can be sorted by that percentage.
+- **Upcoming** on Home starts with your next episodes that came out in the last week (**Out now**), marks new shows and seasons, gives the time for today and tomorrow, and counts down the last week.
+- Rate a movie or show 9 or higher and it joins Favourites. You can change the number or turn it off, and your ratings show on the posters. In Watched you can rate straight from the poster.
+
+### Builds and updates
+
+- Upstream's changes are merged every 4 hours and the PC app is rebuilt with them. The TV app gets them with
+  this fork's next change to it.
+- The PC app's own updater installs this fork's builds. Its installer replaces the official app and keeps
+  its settings, and Settings, Desktop app switches back to the official Stable or Nightly.
+- The TV app is tried on a TV emulator before each release, skipping and the PC's upscaling included.
+- An Android phone build for testing, which doesn't update itself, and the web app on
+  [GitHub Pages](https://abinanjeya.github.io/AIOStreams/).
+
+The AI models and `mpv.conf` presets are set up on the PC and aren't part of the downloads.
+[FORK.md](../FORK.md) has the technical details.
+
+## Credits
+
+AIOAbzamer is built on [AIOStreams](https://github.com/Viren070/AIOStreams) by Viren070 and its contributors, who
+made nearly all of it. For the official app, its [documentation](https://aiostreams.org), its support, or to
+[donate](https://github.com/sponsors/Viren070), go there. Please don't report this fork's problems to them. The
+[official README](../README.md) is kept here too.
+
+It does not host, store or distribute any content. It plays what the sources you configure return, and you are
+responsible for complying with the laws that apply to you.

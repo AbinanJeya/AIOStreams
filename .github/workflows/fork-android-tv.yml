@@ -213,15 +213,22 @@ jobs:
           name: tv-app
           path: out
       - run: |
+          base="${{ github.server_url }}/$GH_REPO/releases/download/$FEED"
           cat >notes.md <<NOTES
-          Unofficial Android TV build of this fork, $(jq -r .version out/update.json). It installs beside the official app as "AIOAbzamer" and updates itself from here.
+          AIOAbzamer for Android TV and Google TV, version $(jq -r .version out/update.json). It installs beside the official AIOStreams app, and offers new versions by itself.
 
-          - armeabi-v7a: works on most TV boxes, including 32-bit ones
-          - arm64-v8a: 64-bit devices
+          | Your TV or box | Download |
+          | --- | --- |
+          | Most of them | [APK]($base/aiostreams-tv-armeabi-v7a.apk) |
+          | If that one isn't compatible (64-bit) | [APK]($base/aiostreams-tv-arm64-v8a.apk) |
+
+          **To install:** on the TV, open github.com/AbinanJeya/AIOStreams in the free Downloader app and press the Android TV button. Allow Downloader to install apps when the TV asks.
+
+          The other files are what installed copies update from.
           NOTES
           gh release view "$FEED" >/dev/null 2>&1 ||
-            gh release create "$FEED" --prerelease --latest=false --title "AIOAbzamer" --notes-file notes.md
+            gh release create "$FEED" --prerelease --latest=false --title "AIOAbzamer for Android TV" --notes-file notes.md
           # The apps first, so update.json never names one that isn't there yet.
           gh release upload "$FEED" out/*.apk out/*.apk.xz --clobber
           gh release upload "$FEED" out/update.json --clobber
-          gh release edit "$FEED" --title "AIOAbzamer" --notes-file notes.md
+          gh release edit "$FEED" --title "AIOAbzamer for Android TV" --notes-file notes.md
