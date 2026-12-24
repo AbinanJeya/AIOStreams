@@ -247,6 +247,7 @@ internal class PcPicture(
         val screen = screen()
         screen.setSpeed(player.playbackParameters)
         if (link.onePicture) useOriginal(false)
+        AppLog.i(TAG, "opening the computer's picture for $positionMs ms")
         screen.open("${session.url}/list.m3u8", positionMs, atOnce = false)
     }
 
@@ -464,7 +465,8 @@ internal class PcPicture(
             }
             // The original would stand still until then.
             if (link.onePicture && at > position + ALONE_NOTICE_MS + TICK_MS) return
-            arm(session, at.toLong())
+            // Rounded up, as just before a piece is in the one before it, which may never be made.
+            arm(session, ceil(at - ROUNDING_MS).toLong())
             return
         }
         val made = report.ready.find { askedForMs >= it.fromMs - session.pieceMs && askedForMs < it.toMs }
@@ -531,6 +533,7 @@ internal class PcPicture(
         const val AUTO = "auto"
         private const val TAG = "pc"
         private const val TICK_MS = 500L
+        private const val ROUNDING_MS = 0.01
 
         /** How far ahead of playback the computer starts, until it is known how long it takes to have some ready. */
         private const val HEAD_START_MS = 7000L

@@ -93,6 +93,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.answer(True)
         if path == "/QuickConnect/Connect":
             return self.answer(CODE)
+        if path == "/Shows/NextUp":
+            return self.answer(listed(EPISODES[2:3]))
         if path.endswith("/Seasons"):
             return self.answer(listed(SEASONS))
         if path.endswith("/Episodes"):

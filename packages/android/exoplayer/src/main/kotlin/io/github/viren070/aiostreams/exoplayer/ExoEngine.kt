@@ -146,11 +146,18 @@ class ExoEngine(private val context: Context, private val pc: PcLink? = null) : 
             if (value == field) return
             field = value
             applyTunneling()
-            // What plays starts over with it, by the original until then.
-            if (!loaded || url == null || pcPicture == null) return
-            pcPicture.turnOff()
+            main.removeCallbacks(pickUpscaler)
+            // Another file's is told a moment before that opens, which what plays until then needs none of.
+            if (loaded && url != null && pcPicture != null) main.postDelayed(pickUpscaler, PICK_AFTER_MS)
+        }
+
+    /** Fork: what plays starts over with another upscaler, by the original until then. */
+    private val pickUpscaler = Runnable {
+        if (loaded && url != null) {
+            pcPicture?.turnOff()
             offerToPc()
         }
+    }
 
     private var listener: Engine.Listener? = null
 
@@ -517,6 +524,7 @@ class ExoEngine(private val context: Context, private val pc: PcLink? = null) : 
     private fun open(request: LoadRequest) {
         selector.tracksKnown = false
         if (url != null) listener?.onEnded("stop", null, null)
+        main.removeCallbacks(pickUpscaler)
         pcPicture?.end()
         this.request = request
         http.setDefaultRequestProperties(request.headers)
@@ -958,6 +966,9 @@ class ExoEngine(private val context: Context, private val pc: PcLink? = null) : 
 
     private companion object {
         const val TAG = "exo"
+
+        /** Fork: from a pick of an upscaler until it is asked for. */
+        const val PICK_AFTER_MS = 700L
         const val PC_MAX_HEIGHT = 1080
         const val POLL_MS = 250L
         const val IDLE_POLL_MS = 1000L

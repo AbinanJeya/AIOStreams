@@ -32,7 +32,8 @@ def work(video, position_ms=0):
     start, folder = max(0, piece * PIECE - 0.5 / FPS), video["dir"]
     video["firsts"].append(piece)
     video["worker"] = subprocess.Popen([
-        "ffmpeg", "-loglevel", "error", "-copyts", "-ss", f"{start:.6f}", "-i", VIDEO, "-an", "-sn",
+        # The TV is on the same few processors.
+        "nice", "-n", "19", "ffmpeg", "-threads", "1", "-loglevel", "error", "-copyts", "-ss", f"{start:.6f}", "-i", VIDEO, "-an", "-sn",
         "-vf", "fps=24000/1001," + ("hue=s=0" if video["upscaler"] == "upscaler-grey" else "negate"), "-c:v", "libx264", "-preset", "ultrafast", "-crf", "30", "-pix_fmt", "yuv420p",
         "-g", str(FRAMES), "-keyint_min", str(FRAMES), "-sc_threshold", "0", "-bf", "0", "-muxdelay", "0",
         "-muxpreload", "0", "-f", "hls", "-hls_time", f"{PIECE - 0.1:.3f}", "-hls_list_size", "0", "-hls_flags",
