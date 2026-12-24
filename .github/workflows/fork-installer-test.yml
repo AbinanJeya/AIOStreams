@@ -115,7 +115,9 @@ jobs:
           Test-Install $env:TITLE
           if (-not (Test-Fork)) { throw 'the fork did not take its place' }
           if ('${{ matrix.repo }}' -ne $env:GITHUB_REPOSITORY) {
-            # As its picker does.
+            # As its picker does, whose download clears the packages before it. A newer one left there
+            # would install itself on the next start.
+            Remove-Item "$app/packages/*.nupkg"
             Update-App (Get-ChildItem before/*-full.nupkg).FullName
             Test-Install $before
             if (Test-Fork) { throw 'the official app did not come back' }
