@@ -17,7 +17,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: fork-android-${{ inputs.run && 'open' || 'build' }}
+  group: fork-android-${{ inputs.run || 'build' }}
   cancel-in-progress: true
 
 jobs:
@@ -96,6 +96,7 @@ jobs:
           disable-animations: true
           script: |
             adb install -r apks/*x86_64*.apk
+            (adb logcat > live.txt 2>&1 &)
             adb shell monkey -p io.github.viren070.aiostreams.debug -c android.intent.category.LAUNCHER 1
             sleep 3; adb exec-out screencap -p > opening.png
             sleep 27
@@ -111,4 +112,5 @@ jobs:
           path: |
             *.png
             logcat.txt
+            live.txt
           retention-days: 7
