@@ -24,7 +24,7 @@ const PROBLEMS = {
     "That computer can't be reached. If Windows asked about AIOAbzamer on your network, choose Allow.",
 };
 
-/** On a TV: pairs it with a computer that upscales anime for it. */
+/** On a TV: pairs it with a computer that upscales for it. */
 export function PcUpscalingCard() {
   const state = usePcUpscaling();
   const [address, setAddress] = React.useState('');
@@ -36,7 +36,7 @@ export function PcUpscalingCard() {
       <SettingsCard name="pc-upscaling" title="Upscaling by a computer">
         <SettingsRow
           label={`Paired with ${name}`}
-          help="Video up to 1080p starts as it is, and changes to the computer's larger picture once that is ready, with no break in the sound. It starts on a title when you open its page, and on the next episode while you watch. Only anime is upscaled, unless you pick an upscaler for something else with the Upscaler button in the player. The computer has to be on. Without it, everything plays as it is."
+          help="Video up to 1080p starts as it is, and changes to the computer's larger picture once that is ready, with no break in the sound. It starts on a title when you open its page, and on the next episode while you watch. The computer uses the best upscaler it can keep up with. The Upscaler button in the player picks another, or none. The computer has to be on. Without it, everything plays as it is."
         >
           <Button intent="gray-outline" onClick={forgetPc}>
             Unpair
@@ -48,7 +48,7 @@ export function PcUpscalingCard() {
     <SettingsCard name="pc-upscaling" title="Upscaling by a computer">
       <SettingsRow
         label="Find a computer"
-        help="A computer on your network with AIOAbzamer can upscale anime to 4K for this TV. On the computer, open Settings, Player and turn on Upscale for my TV."
+        help="A computer on your network with AIOAbzamer can upscale video for this TV. On the computer, open Settings, Player and turn on Upscale for my TV."
       >
         <Button intent="gray-outline" loading={busy} onClick={findPcs}>
           Search
@@ -101,7 +101,7 @@ export function TvUpscalingCard() {
       <Switch
         side="right"
         label="Upscale for my TV"
-        help="AIOAbzamer on a TV on the same network can have this computer upscale anime for it. It works in the background and starts with Windows, so AIOStreams can stay closed. It uses the Anime upscaler above where that is an AI one, and the TV can pick others. While nobody uses this computer, it gets its upscalers ready for the usual picture sizes."
+        help="AIOAbzamer on a TV on the same network can have this computer upscale video for it. It works in the background and starts with Windows, so AIOStreams can stay closed. While nobody uses this computer, it gets its upscalers ready and times them, to use the best one it can keep up with. For anime that is the Anime upscaler above, where it is an AI one and fast enough."
         value={enabled}
         onValueChange={upscaleForTvs}
       />

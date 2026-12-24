@@ -140,7 +140,7 @@ class ExoEngine(private val context: Context, private val pc: PcLink? = null) : 
     }
     private var request: LoadRequest? = null
 
-    /** Fork: the computer's upscaler for what plays, [PcPicture.AUTO] for its own choice, or null for none. */
+    /** Fork: the computer's upscaler for what plays, [PcPicture.AUTO] or [PcPicture.AUTO_LIVE] for its own choice, or null for none. */
     var pcUpscaler: String? = null
         set(value) {
             if (value == field) return

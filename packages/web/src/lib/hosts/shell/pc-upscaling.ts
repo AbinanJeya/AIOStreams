@@ -89,9 +89,10 @@ export function usePcUpscalers(
       {
         id: 'auto',
         label: 'Automatic',
-        detail: forAnime
-          ? `${state.name}'s choice for anime`
-          : 'Only anime is upscaled',
+        detail:
+          value === 'auto' && state.using
+            ? `Now ${state.using}`
+            : `The best ${state.name} can keep up with`,
       },
       ...state.upscalers.map(({ id, label, tooSlow }) => ({
         id,
@@ -107,8 +108,7 @@ export function usePcUpscalers(
       const pick = id || 'auto';
       setValue(pick);
       window.clearTimeout(watching.current);
-      if (pick === 'off' || (pick === 'auto' && !forAnime))
-        return notice('Upscaler off');
+      if (pick === 'off') return notice('Upscaler off');
       notice('Upscaler starting…');
       watch(Date.now() + RESULT_WITHIN_MS);
     },

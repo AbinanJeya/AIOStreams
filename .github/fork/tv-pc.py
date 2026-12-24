@@ -20,7 +20,8 @@ UPSCALERS = [{"name": "upscaler-anime-4k", "label": "Anime: inverted", "speeds":
 FRAMES, FPS = 48, 24000 / 1001
 PIECE = FRAMES / FPS
 videos = {}
-now = {"video": None}
+# The first upscaler turns out too slow, so that Automatic has to ask for another.
+now = {"video": None, "slow": True}
 lock = threading.Lock()
 
 
@@ -37,7 +38,7 @@ def work(video, position_ms=0):
     video["worker"] = subprocess.Popen([
         # The TV is on the same few processors.
         "nice", "-n", "19", "ffmpeg", "-threads", "1", "-loglevel", "error", "-copyts", "-ss", f"{start:.6f}", "-i", VIDEO, "-an", "-sn",
-        "-vf", "fps=24000/1001," + ("hue=s=0" if video["upscaler"] == "upscaler-grey" else "negate"), "-c:v", "libx264", "-preset", "ultrafast", "-crf", "30", "-pix_fmt", "yuv420p",
+        "-vf", "fps=24000/1001," + ("hue=s=0" if video["upscaler"] in ("upscaler-grey", "auto-live") else "negate"), "-c:v", "libx264", "-preset", "ultrafast", "-crf", "30", "-pix_fmt", "yuv420p",
         "-g", str(FRAMES), "-keyint_min", str(FRAMES), "-sc_threshold", "0", "-bf", "0", "-muxdelay", "0",
         "-muxpreload", "0", "-f", "hls", "-hls_time", f"{PIECE - 0.1:.3f}", "-hls_list_size", "0", "-hls_flags",
         "temp_file", "-start_number", str(piece), "-hls_segment_filename", f"{folder}/%d.ts", f"{folder}/{piece}.m3u8"])
@@ -69,7 +70,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def play(self, video):
         now["video"] = video
-        self.answer({"session": "test", "pieceMs": PIECE * 1000, "durationMs": video["duration"], "upscalers": UPSCALERS})
+        self.answer({"session": "test", "pieceMs": PIECE * 1000, "durationMs": video["duration"], "upscalers": UPSCALERS,
+                     "upscaler": UPSCALERS[2 if "grey" in video["upscaler"] or "live" in video["upscaler"] else 0]["label"]})
 
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or "{}")
@@ -113,7 +115,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/s/test/state":
             with lock:
                 ready = [[first * PIECE * 1000, to * PIECE * 1000] for first, to in made(now["video"]) if to > first]
-            return self.answer({"failed": None, "building": False, "ready": ready})
+                slow, now["slow"] = now["slow"], False
+            return self.answer({"failed": "Test PC is too slow for it with this video" if slow else None, "slow": slow, "building": False, "ready": ready})
         if self.path == "/s/test/list.m3u8":
             total = now["video"]["duration"] / 1000
             lines = ["#EXTM3U", "#EXT-X-VERSION:3", "#EXT-X-PLAYLIST-TYPE:VOD", f"#EXT-X-TARGETDURATION:{math.ceil(PIECE)}",

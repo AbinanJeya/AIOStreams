@@ -11,7 +11,7 @@ use crate::{logging, platform};
 const SERVER: &str = "--upscale-server";
 const WORKER: &str = "--upscale-worker";
 
-/// `AIOSTREAMS_TV_DIR` is for trying it out beside the user's own.
+/// `AIOSTREAMS_TV_DIR` and the like are for trying it out beside the user's own.
 fn folder(data_dir: &Path) -> PathBuf {
     std::env::var_os("AIOSTREAMS_TV_DIR")
         .map_or_else(|| data_dir.join("tv-upscaling"), PathBuf::from)
@@ -52,7 +52,8 @@ fn serve(config_dir: &Path, data_dir: &Path) {
     };
     let setup = Setup {
         store: store(data_dir),
-        mpv_conf: config_dir.join("mpv/mpv.conf"),
+        mpv_conf: std::env::var_os("AIOSTREAMS_TV_MPV_CONF")
+            .map_or_else(|| config_dir.join("mpv/mpv.conf"), PathBuf::from),
         library: std::path::absolute(&library).unwrap_or(library),
         cache: folder.join("pieces"),
         // Trying it out keeps its pieces beside its settings.

@@ -64,6 +64,11 @@ const BUSY_SPEED_FOR: u64 = 6 * 3600;
 const SPEED_FOR: u64 = 7 * 24 * 3600;
 /// Measured this many times as fast as a video needs, an engine isn't what holds it up.
 const PLENTY: f64 = 1.2;
+/// How much faster than a video needs an upscaler is best, for Automatic.
+const SPARE: f64 = 1.15;
+/// What a TV asks for to get the best this computer keeps up with, for anime and for the rest.
+const AUTO: &str = "auto";
+const AUTO_LIVE: &str = "auto-live";
 /// How much is made of a video that may be about to play, and how long that stays worth it.
 const EARLY_PIECES: u64 = 60;
 const EARLY_FOR: Duration = Duration::from_secs(600);
@@ -270,19 +275,92 @@ fn presets(conf: &str) -> Vec<Preset> {
     found
 }
 
-/// The preset the TV asks for, or else the app's own choice for anime where that is one.
+impl Preset {
+    fn anime(&self) -> bool {
+        self.name.contains("anime") || self.label.to_lowercase().contains("anime")
+    }
+}
+
+/// A picture size and frame rate, by which an engine is fast enough or not.
+#[derive(Debug, Clone, Copy)]
+struct Shape {
+    width: u64,
+    height: u64,
+    rate: Rate,
+}
+
+impl Shape {
+    /// As most videos are.
+    fn usual() -> Option<Self> {
+        Some(Self {
+            width: 1920,
+            height: 1080,
+            rate: Rate::new(23.976)?,
+        })
+    }
+
+    /// Of a video with that engine, unless its size isn't known yet.
+    fn of(engine: &str, rate: Rate) -> Option<Self> {
+        let (width, height) = engine.split_once(' ')?.0.split_once('x')?;
+        Some(Self {
+            width: width.parse().ok()?,
+            height: height.parse().ok()?,
+            rate,
+        })
+    }
+
+    fn engine(self, vf: &str) -> String {
+        engine_for(self.width, self.height, vf)
+    }
+}
+
+#[derive(Debug, PartialEq)]
+enum No {
+    Missing,
+    Slow,
+}
+
+/// The preset the TV asks for by name. For Automatic it is the app's own choice for anime where that
+/// is one, then the first in mpv.conf of the right kind, so that the best go on top there. One that
+/// is known to have speed to spare goes before one never timed, and that before one that just does.
 fn choose<'a>(
     presets: &'a [Preset],
+    speeds: &Speeds,
     asked: Option<&str>,
-    anime: Option<&str>,
-) -> Option<&'a Preset> {
-    let by = |wanted: &dyn Fn(&str) -> bool| presets.iter().find(|p| wanted(&p.name));
-    if let Some(asked) = asked.filter(|a| *a != "auto") {
-        return by(&|name| name == asked);
+    own: Option<&str>,
+    shape: Shape,
+) -> Result<&'a Preset, No> {
+    let slow = |p: &Preset| known_slow(speeds, &shape.engine(&p.vf), shape.rate);
+    let asked = asked.unwrap_or(AUTO);
+    if asked != AUTO && asked != AUTO_LIVE {
+        let named = presets.iter().find(|p| p.name == asked);
+        return named
+            .ok_or(No::Missing)
+            .and_then(|p| if slow(p) { Err(No::Slow) } else { Ok(p) });
     }
-    by(&|name| Some(name) == anime)
-        .or_else(|| by(&|name| name.contains("anime") && name.contains("4k")))
-        .or_else(|| by(&|name| name.contains("anime")))
+    let anime = asked == AUTO;
+    let own = presets
+        .iter()
+        .find(|p| anime && Some(p.name.as_str()) == own);
+    let fit = || {
+        own.into_iter()
+            .chain(presets.iter().filter(|p| p.anime() == anime))
+    };
+    if fit().next().is_none() {
+        return Err(No::Missing);
+    }
+    if let Some(own) = own.filter(|p| !slow(p)) {
+        return Ok(own);
+    }
+    let speed = |p: &Preset| {
+        let speed = speeds.get(&shape.engine(&p.vf))?;
+        speed.believed().then_some(speed.fps / shape.rate.fps())
+    };
+    fit()
+        .find(|p| speed(p).is_some_and(|s| s >= SPARE))
+        .or_else(|| fit().find(|p| speed(p).is_none()))
+        .or_else(|| fit().find(|p| !slow(p)))
+        .ok_or(No::Slow)
 }
 
 fn engine_for(width: u64, height: u64, vf: &str) -> String {
@@ -872,6 +950,8 @@ struct Old {
 /// A video whose page is open on the TV.
 struct Ahead {
     video: String,
+    /// The upscaler the TV asked for.
+    asked: Option<String>,
     /// Where it would play from.
     from: u64,
     since: Instant,
@@ -885,6 +965,8 @@ struct Session {
     wanted: u64,
     seen: Instant,
     failed: Option<String>,
+    /// It failed only for the upscaler being too slow, so that Automatic may have another.
+    slow: bool,
 }
 
 #[derive(Default)]
@@ -1502,8 +1584,21 @@ impl Server {
             return no("it is not smaller than 4K already");
         }
         let presets = self.presets();
-        let Some(preset) = self.pick(&presets, start.upscaler.as_deref()) else {
-            return no("this computer doesn't have that upscaler");
+        let shape = Shape {
+            width: start.width,
+            height: start.height,
+            rate,
+        };
+        let mut state = self.lock();
+        let preset = match self.pick(&presets, &state, start.upscaler.as_deref(), shape) {
+            Ok(preset) => preset,
+            Err(No::Missing) => return no("this computer has no upscaler for it"),
+            Err(No::Slow) => {
+                return Reply::json(json!({
+                    "error": self.too_slow(),
+                    "upscalers": list(&presets, &state.speeds),
+                }));
+            }
         };
         let vf = preset.vf.clone();
         log::info!(
@@ -1514,14 +1609,7 @@ impl Server {
             preset.name
         );
         let key = start.key.clone().unwrap_or_else(|| start.url.clone());
-        let mut state = self.lock();
-        let engine = engine_for(start.width, start.height, &vf);
-        if known_slow(&state.speeds, &engine, rate) {
-            return Reply::json(json!({
-                "error": self.too_slow(),
-                "upscalers": list(&presets, &state.speeds),
-            }));
-        }
+        let engine = shape.engine(&vf);
         let video = Video::id(&key, rate, &vf);
         if state.video(&video).is_none() {
             state.session = None;
@@ -1547,7 +1635,7 @@ impl Server {
             video.url = start.url;
             video.headers = start.headers;
             video.tries = 0;
-            video.engine = engine_for(start.width, start.height, &vf);
+            video.engine = shape.engine(&vf);
             video.info.seconds = Some(start.duration_ms / 1000.0);
             video.save();
         }
@@ -1562,9 +1650,15 @@ impl Server {
         presets(&std::fs::read_to_string(&self.setup.mpv_conf).unwrap_or_default())
     }
 
-    fn pick<'a>(&self, presets: &'a [Preset], asked: Option<&str>) -> Option<&'a Preset> {
-        let anime = self.setup.store.config().anime_upscaler;
-        choose(presets, asked, anime.as_deref())
+    fn pick<'a>(
+        &self,
+        presets: &'a [Preset],
+        state: &State,
+        asked: Option<&str>,
+        shape: Shape,
+    ) -> Result<&'a Preset, No> {
+        let own = self.setup.store.config().anime_upscaler;
+        choose(presets, &state.speeds, asked, own.as_deref(), shape)
     }
 
     /// Uses the folder that is to be used now.
@@ -1584,29 +1678,42 @@ impl Server {
     /// Makes the start of a video whose page is open on the TV, unless something plays.
     fn early(&self, early: Early) -> Reply {
         let web = early.url.starts_with("http://") || early.url.starts_with("https://");
-        let presets = self.presets();
-        let Some(vf) = self
-            .pick(&presets, early.upscaler.as_deref())
-            .map(|p| p.vf.clone())
-            .filter(|_| web)
-        else {
+        let Some(usual) = Shape::usual().filter(|_| web) else {
             return Reply::error(BAD);
         };
+        let presets = self.presets();
         let mut state = self.lock();
         if state.session.is_some() {
             return Reply::json(json!({}));
         }
-        // Films and most series; what the worker finds puts it right.
-        let Some(rate) = state
-            .videos
-            .iter()
-            .find(|v| v.vf == vf && v.id == Video::id(&early.key, v.rate, &vf))
-            .map(|v| v.rate)
-            .or(Rate::new(23.976))
-        else {
-            return Reply::error(BAD);
+        let asked = early.upscaler.as_deref();
+        // Its size may be known from the last time; else what the worker finds puts it right.
+        let known = state.videos.iter().find_map(|v| {
+            let shape = Shape::of(&v.engine, v.rate)?;
+            let vf = &self.pick(&presets, &state, asked, shape).ok()?.vf;
+            (v.vf == *vf && v.id == Video::id(&early.key, v.rate, vf))
+                .then(|| (v.rate, vf.clone(), v.engine.clone()))
+        });
+        if let Some((rate, vf, engine)) = known {
+            self.open_early(&mut state, early, rate, (vf, engine));
+            self.advance(&mut state);
+            state.tidy();
+            return Reply::json(json!({}));
+        }
+        // Being too slow for the usual size says nothing of a smaller one.
+        let named = presets.iter().find(|p| Some(p.name.as_str()) == asked);
+        let vf = match (self.pick(&presets, &state, asked, usual), named) {
+            (Ok(preset), _) | (Err(No::Slow), Some(preset)) => preset.vf.clone(),
+            (Err(No::Slow), None) => {
+                let anime = asked != Some(AUTO_LIVE);
+                match presets.iter().find(|p| p.anime() == anime) {
+                    Some(preset) => preset.vf.clone(),
+                    None => return Reply::error(BAD),
+                }
+            }
+            (Err(No::Missing), _) => return Reply::error(BAD),
         };
-        self.open_early(&mut state, early, rate, (vf, String::new()));
+        self.open_early(&mut state, early, usual.rate, (vf, String::new()));
         self.advance(&mut state);
         state.tidy();
         Reply::json(json!({}))
@@ -1625,6 +1732,7 @@ impl Server {
         }
         state.early = Some(Ahead {
             video: id,
+            asked: early.upscaler,
             from: rate.piece_at(early.position_ms),
             since: Instant::now(),
         });
@@ -1633,7 +1741,6 @@ impl Server {
     /// Goes on with a video that is known here already, without the TV having opened it.
     fn resume(&self, key: &str, position_ms: f64, upscaler: Option<&str>) -> Reply {
         let presets = self.presets();
-        let vf = self.pick(&presets, upscaler).map(|p| p.vf.as_str());
         let mut state = self.lock();
         let found = state
             .videos
@@ -1641,19 +1748,20 @@ impl Server {
             .find(|v| {
                 v.info.seconds.is_some()
                     && v.tries < TRIES
-                    && Some(v.vf.as_str()) == vf
                     && v.id == Video::id(key, v.rate, &v.vf)
+                    && Shape::of(&v.engine, v.rate).is_some_and(|shape| {
+                        self.pick(&presets, &state, upscaler, shape)
+                            .is_ok_and(|p| p.vf == v.vf)
+                    })
             })
             .map(|v| (v.id.clone(), v.rate.piece_at(position_ms)));
         let Some((video, at)) = found else {
             return Reply::json(json!({ "error": "not known" }));
         };
         // Enough to play until the rest is there.
-        let ready = state.videos.iter().any(|v| {
-            v.id == video
-                && v.missing(at).is_none_or(|n| n >= at + NEAR)
-                && !known_slow(&state.speeds, &v.engine, v.rate)
-        });
+        let ready = state
+            .video(&video)
+            .is_some_and(|v| v.missing(at).is_none_or(|n| n >= at + NEAR));
         if !ready {
             return Reply::json(json!({ "error": "not ready" }));
         }
@@ -1671,6 +1779,7 @@ impl Server {
         let Some(played) = state.video(&video) else {
             return Reply::error(NOT_FOUND);
         };
+        let vf = played.vf.clone();
         let (piece, seconds) = (played.rate.piece(), played.info.seconds.unwrap_or(0.0));
         let wanted = played.rate.piece_at(position_ms);
         state.session = Some(Session {
@@ -1679,14 +1788,17 @@ impl Server {
             wanted,
             seen: Instant::now(),
             failed: None,
+            slow: false,
         });
         self.advance(state);
         state.tidy();
+        let presets = self.presets();
         Reply::json(json!({
             "session": id,
+            "upscaler": presets.iter().find(|p| p.vf == vf).map(|p| &p.label),
             "pieceMs": piece * 1000.0,
             "durationMs": seconds * 1000.0,
-            "upscalers": list(&self.presets(), &state.speeds),
+            "upscalers": list(&presets, &state.speeds),
         }))
     }
 
@@ -1790,6 +1902,7 @@ impl Server {
             videos,
             built,
             speeds,
+            early,
             ..
         } = state;
         let Some(worker) = slot.as_mut() else {
@@ -1807,9 +1920,8 @@ impl Server {
         video.have.extend(worker.reach());
         let made = worker.at > worker.first;
         let source = worker.source.lock().ok().and_then(|s| *s);
-        if video.engine.is_empty()
-            && let Some(source) = source
-        {
+        let new_size = video.engine.is_empty() && source.is_some();
+        if new_size && let Some(source) = source {
             video.engine = engine_for(source.width as u64, source.height as u64, &video.vf);
         }
         if made && !video.engine.is_empty() && !built.contains(&video.engine) {
@@ -1829,6 +1941,7 @@ impl Server {
         {
             log::info!("too slow: {speed:.2} seconds of video in one");
             playing.failed = Some(self.too_slow());
+            playing.slow = true;
             // Where it is known to be faster than that, a game or the link held it up.
             let plenty = speeds
                 .get(&video.engine)
@@ -1853,7 +1966,6 @@ impl Server {
         // Nothing would come of the start of it.
         let mut wrong = (!plays && known_slow(speeds, &video.engine, video.rate))
             .then(|| "too slow for what may play next".to_owned());
-        let mut other_rate = None;
         // The next episode was only taken to be like the one before.
         if video.info.seconds.is_none()
             && let Some(source) = source
@@ -1861,13 +1973,26 @@ impl Server {
             log::info!("what may play next: {source:?}");
             // Not every file says its rate up front; the TV asks again with what it finds.
             let other = source.fps > 0.0 && Rate::new(source.fps) != Some(video.rate);
-            other_rate = Rate::new(source.fps).filter(|_| other && source.height <= 1080.0);
             if source.height > 1080.0 || other || source.seconds <= 0.0 {
                 wrong = Some("what plays next is not like this".to_owned());
             } else {
                 video.info.seconds = Some(source.seconds);
                 worker.end = worker.end.min(video.end());
                 video.save();
+            }
+        }
+        // Automatic goes by the size, which was only a guess until now.
+        if new_size
+            && wrong.is_none()
+            && let Some(early) = early.as_ref().filter(|e| e.video == id)
+            && let Some(shape) = Shape::of(&video.engine, video.rate)
+        {
+            let own = self.setup.store.config().anime_upscaler;
+            let asked = early.asked.as_deref();
+            if choose(&self.presets(), speeds, asked, own.as_deref(), shape)
+                .is_ok_and(|p| p.vf != video.vf)
+            {
+                wrong = Some("another upscaler suits it better".to_owned());
             }
         }
         let over = worker.at >= worker.end;
@@ -1899,23 +2024,33 @@ impl Server {
         let Some(why) = wrong else {
             return;
         };
-        // What was opened early had only a guess for its frame rate.
+        // What was opened early had only a guess for its frame rate and size.
         let early = state.early.take_if(|e| e.video == id);
-        if let (Some(rate), Some(early)) = (other_rate, early)
-            && let Some(old) = state.video(&id)
+        if let (Some(early), Some(source)) = (early, source)
+            && source.height <= 1080.0
+            && let Some(old) = state.videos.iter().find(|v| v.id == id)
         {
-            let guessed = old.rate;
-            let again = Early {
-                key: std::mem::take(&mut old.key),
-                url: old.url.clone(),
-                headers: old.headers.clone(),
-                position_ms: early.from as f64 * guessed.piece() * 1000.0,
-                upscaler: None,
-            };
-            let made_with = (old.vf.clone(), old.engine.clone());
-            let _ = std::fs::remove_dir_all(&old.dir);
-            state.videos.retain(|v| v.id != id);
-            return self.open_early(state, again, rate, made_with);
+            let rate = Rate::new(source.fps).unwrap_or(old.rate);
+            let presets = self.presets();
+            let better = Shape::of(&old.engine, rate)
+                .and_then(|shape| {
+                    let asked = early.asked.as_deref();
+                    let preset = self.pick(&presets, state, asked, shape).ok()?;
+                    Some((preset.vf.clone(), shape.engine(&preset.vf)))
+                })
+                .filter(|(vf, _)| rate != old.rate || *vf != old.vf);
+            if let Some(made_with) = better {
+                let again = Early {
+                    key: old.key.clone(),
+                    url: old.url.clone(),
+                    headers: old.headers.clone(),
+                    position_ms: early.from as f64 * old.rate.piece() * 1000.0,
+                    upscaler: early.asked,
+                };
+                let _ = std::fs::remove_dir_all(&old.dir);
+                state.videos.retain(|v| v.id != id);
+                return self.open_early(state, again, rate, made_with);
+            }
         }
         state.failed(&id, why);
     }
@@ -1968,14 +2103,11 @@ impl Server {
             return false;
         }
         let presets = self.presets();
-        let Some(first) = self.pick(&presets, None) else {
-            return false;
-        };
-        // All sizes for the one anime goes by, then for the others, then what else has played.
-        let rest = presets.iter().filter(|p| *p != first);
-        let usual = std::iter::once(first)
-            .chain(rest)
-            .flat_map(|p| SIZES.map(|(w, h)| engine_for(w.into(), h.into(), &p.vf)));
+        // Each size with all of them, for Automatic to pick from, then what else has played.
+        let usual = SIZES.into_iter().flat_map(|(w, h)| {
+            let engine = move |p: &Preset| engine_for(w.into(), h.into(), &p.vf);
+            presets.iter().map(engine)
+        });
         let played = state.built.iter().chain(state.speeds.keys()).cloned();
         let wanted = usual.chain(played).find(|engine| {
             !state.unbuilt.contains(engine)
@@ -2058,6 +2190,7 @@ impl Server {
             let near = stretches.iter().find(|(_, to)| *to > session.wanted);
             Reply::json(json!({
                 "failed": session.failed,
+                "slow": session.slow,
                 "building": building,
                 "fromMs": near.map(|(from, _)| ms(*from)),
                 "toMs": near.map(|(_, to)| ms(*to)),
@@ -2316,6 +2449,7 @@ mod tests {
                 wanted,
                 seen: Instant::now(),
                 failed: None,
+                slow: false,
             }),
             next: videos.get(1).map(|v| v.id.clone()),
             videos,
@@ -2354,19 +2488,7 @@ mod tests {
         );
         assert_eq!(all[0].label, "Anime: SD");
         assert_eq!(all[0].vf, "@ai:vapoursynth=a");
-        let pick = |asked, anime| choose(&all, asked, anime).map(|p| p.name.as_str());
-        assert_eq!(pick(None, None), Some("upscaler-anime-4k"));
-        assert_eq!(pick(Some("auto"), Some("upscaler-rtx")), pick(None, None));
-        assert_eq!(
-            pick(None, Some("upscaler-anime-sd-hd")),
-            Some("upscaler-anime-sd-hd")
-        );
-        assert_eq!(
-            pick(Some("upscaler-live"), Some("upscaler-anime-4k")),
-            Some("upscaler-live")
-        );
-        // Not another in its place.
-        assert_eq!(pick(Some("upscaler-rtx"), None), None);
+        assert!(all[1].anime() && !all[2].anime());
         assert!(presets("[other]\nvf=vapoursynth=c").is_empty());
     }
 
@@ -2375,6 +2497,7 @@ mod tests {
         let mut early = state(vec![video("a", Some(400.0), &[5, 6])], 0);
         early.early = Some(Ahead {
             video: "a".into(),
+            asked: None,
             from: 5,
             since: Instant::now(),
         });
@@ -2458,6 +2581,53 @@ mod tests {
         assert!(!too_slow(1.0, 0, 1, 100));
         // Near the end little is left to wait for.
         assert!(!too_slow(0.8, 90, 92, 100));
+    }
+
+    #[test]
+    fn picks_the_best_it_keeps_up_with() {
+        let all = ["anime-a", "anime-b", "live-a", "live-b", "live-c"].map(|name| Preset {
+            name: name.into(),
+            label: name.into(),
+            vf: format!("vapoursynth={name}"),
+        });
+        let shape = Shape::usual().unwrap();
+        let pick = |timed: &[(usize, f64)], asked, own| {
+            let speed = |&(p, times): &(usize, f64)| {
+                let speed = Speed {
+                    fps: times * shape.rate.fps(),
+                    quiet: true,
+                    at: now(),
+                };
+                (shape.engine(&all[p].vf), speed)
+            };
+            let speeds = timed.iter().map(speed).collect();
+            choose(&all, &speeds, asked, own, shape).map(|p| p.name.clone())
+        };
+        let is = |name: &str| Ok(name.to_owned());
+        let live = Some(AUTO_LIVE);
+        // The first of its kind, as an older TV asks for anime.
+        assert_eq!(pick(&[], None, None), is("anime-a"));
+        assert_eq!(pick(&[], Some(AUTO), Some("gone")), is("anime-a"));
+        assert_eq!(pick(&[], live, Some("anime-b")), is("live-a"));
+        // The app's own choice for anime, unless it is too slow.
+        assert_eq!(pick(&[(0, 2.0)], None, Some("anime-b")), is("anime-b"));
+        assert_eq!(pick(&[(1, 0.5)], None, Some("anime-b")), is("anime-a"));
+        // Speed to spare goes first, then what was never timed, then what just keeps up.
+        assert_eq!(
+            pick(&[(2, 0.5), (3, 1.1), (4, 1.3)], live, None),
+            is("live-c")
+        );
+        assert_eq!(pick(&[(2, 0.5), (3, 1.1)], live, None), is("live-c"));
+        assert_eq!(
+            pick(&[(2, 0.5), (3, 1.1), (4, 0.9)], live, None),
+            is("live-b")
+        );
+        let slow = [(2, 0.5), (3, 0.8), (4, 0.9)];
+        assert_eq!(pick(&slow, live, None), Err(No::Slow));
+        // By name it is that one or none.
+        assert_eq!(pick(&slow, Some("live-a"), None), Err(No::Slow));
+        assert_eq!(pick(&[], Some("live-b"), None), is("live-b"));
+        assert_eq!(pick(&[], Some("upscaler-rtx"), None), Err(No::Missing));
     }
 
     #[test]

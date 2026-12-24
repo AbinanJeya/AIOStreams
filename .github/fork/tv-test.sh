@@ -110,7 +110,7 @@ grep -q "original: turned off" tv/logcat.txt || { echo "::error::No other upscal
 ! grep -E "FATAL EXCEPTION|Fatal signal" tv/logcat.txt || exit 1
 # Each step has to have got as far as asking for what it shows.
 for step in "server.log AuthenticateByName" "server.log /Episodes" "server.log imdb-ratings" "videos.log 1080.mp4" \
-  "pc.log /pair" "pc.log /s/test/next" "pc.log /resume" "pc.log /early" "pc.log upscaler-grey" "tv/logcat.txt computer's picture from 0 ms" "tv/logcat.txt showing the computer's picture" "tv/logcat.txt back to the original" \
+  "pc.log /pair" "pc.log /s/test/next" "pc.log /resume" "pc.log /early" "pc.log upscaler-grey" "tv/logcat.txt computer's picture from 0 ms" "tv/logcat.txt looks for a faster upscaler" "tv/logcat.txt showing the computer's picture" "tv/logcat.txt back to the original" \
   "server.log QuickConnect/Authorize" "server.log AuthenticateWithQuickConnect"; do
   read -r file text <<<"$step"
   grep -q "$text" "$file" || { echo "::error::The app never asked for $text"; exit 1; }

@@ -40,7 +40,7 @@ class PcLink(context: Context) {
 
     internal class Playing(val width: Int, val height: Int, val frameRate: Double)
 
-    internal class Report(val ready: List<Ready>, val building: Boolean, val failed: String?)
+    internal class Report(val ready: List<Ready>, val building: Boolean, val failed: String?, val slow: Boolean)
     internal class Session(val url: String, val pieceMs: Double, val durationMs: Long)
 
     /** The computer said no, for the reason in the message. */
@@ -67,6 +67,17 @@ class PcLink(context: Context) {
     /** The upscalers it said it has when last asked. */
     val upscalers: List<Upscaler>
         get() = saved.getString("upscalers", null)?.let { runCatching { upscalersIn(Json.parseToJsonElement(it)) }.getOrNull() }.orEmpty()
+
+    /** What the computer uses for the picture it was last asked for, by its label. */
+    @Volatile
+    private var used: String? = null
+
+    /** What the picture that plays is upscaled with. */
+    val using: String? get() = used.takeIf { showing }
+
+    /** Its picture is the one that shows. */
+    @Volatile
+    internal var showing = false
 
     /** The computer is known not to keep up with what plays now with it. */
     fun tooSlow(upscaler: Upscaler) = playing?.let(upscaler::tooSlow) ?: false
@@ -189,6 +200,7 @@ class PcLink(context: Context) {
     private fun session(base: String, answer: JsonObject?): Session? {
         val id = answer?.text("session") ?: return null
         val piece = answer["pieceMs"]?.jsonPrimitive?.doubleOrNull ?: return null
+        used = answer.text("upscaler")
         return Session("$base/s/$id", piece, answer["durationMs"]?.jsonPrimitive?.doubleOrNull?.toLong() ?: 0)
     }
 
@@ -204,6 +216,7 @@ class PcLink(context: Context) {
             },
             building = answer.text("building") == "true",
             failed = answer.text("failed"),
+            slow = answer.text("slow") == "true",
         )
     }
 

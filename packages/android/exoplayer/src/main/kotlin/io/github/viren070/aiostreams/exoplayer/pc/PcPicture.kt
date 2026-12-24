@@ -50,7 +50,7 @@ internal class PcPicture(
         val frameRate: Float,
         val width: Int,
         val height: Int,
-        /** One of the computer's upscalers, or [AUTO]. */
+        /** One of the computer's upscalers, [AUTO] or [AUTO_LIVE]. */
         val upscaler: String,
     )
 
@@ -61,6 +61,12 @@ internal class PcPicture(
     private var session: PcLink.Session? = null
     private var ready = emptyList<PcLink.Ready>()
     private var next: Next? = null
+
+    /** What the computer already knows plays after this. */
+    private var told: Next? = null
+
+    /** How many times it was asked for a faster upscaler for what plays. */
+    private var others = 0
     private var falls = 0
     private var asking = false
 
@@ -100,6 +106,7 @@ internal class PcPicture(
         private set(value) {
             if (field == value) return
             field = value
+            link.showing = value
             stalledAt = 0
             shownAt = now()
             listener.onShowing(value)
@@ -192,6 +199,7 @@ internal class PcPicture(
         this.video = video
         video.key?.let(link.known::add)
         falls = 0
+        others = 0
         connect(player.currentPosition)
         main.post(tick)
     }
@@ -218,6 +226,7 @@ internal class PcPicture(
                 )
                 session = found
                 falls = 0
+                others = 0
                 useOriginal(false)
                 clock.waiting = true
                 open()
@@ -240,6 +249,7 @@ internal class PcPicture(
         val session = session ?: return
         val next = next?.takeIf { it.key != video?.key } ?: return
         this.next = null
+        told = next
         calls.execute { runCatching { link.next(session, next.key, next.url, next.headers) } }
     }
 
@@ -323,6 +333,7 @@ internal class PcPicture(
         video = null
         ready = emptyList()
         next = null
+        told = null
         asking = false
         misses = 0
         status = null
@@ -451,7 +462,7 @@ internal class PcPicture(
                 val report = answer.getOrNull()
                 when {
                     report == null -> lost("${link.name} stopped answering")
-                    report.failed != null -> lost(report.failed)
+                    report.failed != null -> if (!report.slow || !another()) lost(report.failed)
                     else -> {
                         ready = report.ready
                         if (!showing) plan(session, report)
@@ -514,6 +525,21 @@ internal class PcPicture(
         }
     }
 
+    /** Automatic has the computer go on with a faster upscaler, or say that it has none; false where it doesn't apply. */
+    private fun another(): Boolean {
+        val auto = video?.upscaler == AUTO || video?.upscaler == AUTO_LIVE
+        if (!auto || others >= MAX_OTHERS) return false
+        others++
+        AppLog.i(TAG, "${link.name} looks for a faster upscaler")
+        leave()
+        main.removeCallbacks(settle)
+        session = null
+        ready = emptyList()
+        next = next ?: told
+        connect(player.currentPosition)
+        return true
+    }
+
     private fun lost(why: String) {
         if (showing) fallBack(why, final = true) else giveUp(why)
     }
@@ -542,8 +568,11 @@ internal class PcPicture(
     private fun now() = android.os.SystemClock.elapsedRealtime()
 
     companion object {
-        /** The computer's own choice. */
+        /** Its best for anime. */
         const val AUTO = "auto"
+
+        /** Its best for anything else. */
+        const val AUTO_LIVE = "auto-live"
         private const val TAG = "pc"
         private const val TICK_MS = 500L
         private const val ROUNDING_MS = 0.01
@@ -575,6 +604,7 @@ internal class PcPicture(
         private const val STALL_MS = 2500L
         private const val OPEN_MS = 8000L
         private const val MAX_FALLS = 3
+        private const val MAX_OTHERS = 2
         private const val MAX_MISSES = 3
         private const val MAX_SPEED = 1.25f
         private val DECODER_ERRORS = setOf(

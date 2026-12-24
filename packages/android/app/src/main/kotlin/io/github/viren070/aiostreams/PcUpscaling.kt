@@ -78,6 +78,7 @@ class PcUpscaling(
         put("name", link.name)
         put("busy", busy)
         put("error", error)
+        put("using", link.using)
         putJsonArray("upscalers") {
             for (upscaler in link.upscalers) addJsonObject {
                 put("id", upscaler.id)

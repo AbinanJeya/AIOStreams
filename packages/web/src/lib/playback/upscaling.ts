@@ -37,10 +37,10 @@ export const upscalingOn = () =>
 export const pcUpscalerSetting = (forAnime = anime) =>
   forAnime ? settings.video.pcAnimeUpscaler : settings.video.pcLiveUpscaler;
 
-/** Fork: what a paired computer does for this kind of video: anime only, unless picked otherwise. */
+/** Fork: what a paired computer does for this kind of video, by the names `tv_upscaling.rs` knows. */
 export function pcUpscaler(forAnime = anime): string {
   const pick = pcUpscalerSetting(forAnime).read();
-  return pick === 'auto' && !forAnime ? 'off' : pick;
+  return pick === 'auto' && !forAnime ? 'auto-live' : pick;
 }
 
 /** Fork: whether the web player upscales what it shows. */
