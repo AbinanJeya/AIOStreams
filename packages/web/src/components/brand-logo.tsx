@@ -17,7 +17,8 @@ export function BrandLogo({ className }: { className?: string }) {
         logo && !failed && !official(logo)
           ? logo
           : __STANDALONE__
-            ? './logo.png'
+            ? // Apart from the official logo an update finds saved under the plain address.
+              './logo.png?fork'
             : '/logo.png'
       }
       alt={name ?? 'AIOAbzamer'}
