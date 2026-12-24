@@ -20,7 +20,7 @@ import { touchScreen, tvLayout } from '@/lib/device';
 import { clock, clockTime, itemSubtitle, itemTitle } from '@/lib/format';
 import { currentHost } from '@/lib/hosts';
 import type { PlayerController } from '@/lib/playback/controller';
-import { useSlowUpscalerNotice } from '@/lib/hosts/shell/upscalers';
+import { useUpscalerNotice } from '@/lib/hosts/shell/upscalers';
 import { settings, useSetting } from '@/lib/settings';
 import { delayNotice, syncNotice } from '@/lib/subtitles/delay';
 import { useLatest } from '@/hooks/use-latest';
@@ -227,7 +227,7 @@ export function PlayerControls({
   const [flash, showFlash] = useToggleFlash();
   const [seekFlash, showSeekFlash] = useSeekFlash();
   const [notice, showNotice] = useNotice();
-  useSlowUpscalerNotice(showNotice);
+  useUpscalerNotice(showNotice);
   const numbers = useNumberEntry(channel?.toNumber, showNotice);
   const syncOutcome = player.autoSync?.outcome;
   React.useEffect(() => {

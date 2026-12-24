@@ -139,7 +139,12 @@ pub struct Upscalers {
     told: bool,
     /// What the page was last told.
     running: bool,
+    /// Whether an AI script is on.
+    ai: bool,
     slow_ones: Vec<String>,
+    /// An AI script that is on but does nothing, as its model is not ready: true while it is made
+    /// so, and false where it can't be.
+    unready: Option<bool>,
     /// What was picked, blocked and insisted on before a comparison, which puts it back.
     held: Option<(Option<Choice>, bool, bool)>,
 }
@@ -210,7 +215,9 @@ impl Upscalers {
             extra: 0,
             told: false,
             running: false,
+            ai: false,
             slow_ones: Vec::new(),
+            unready: None,
             held: None,
         }
     }
@@ -230,6 +237,7 @@ impl Upscalers {
                 .filter(|p| self.file.large && p.filters.contains("vapoursynth"))
                 .map(|p| p.name.clone())
                 .collect(),
+            preparing: self.unready == Some(true) && self.ai,
             compares: true,
         }
     }
@@ -256,6 +264,10 @@ impl Upscalers {
     /// What is on: a preset, or mpv.conf's own rules.
     pub fn on(&self) -> Choice {
         self.applied.clone().map_or(Choice::Auto, Choice::Preset)
+    }
+
+    pub fn set_unready(&mut self, unready: Option<bool>) {
+        self.unready = unready;
     }
 
     /// Before a comparison.
@@ -288,8 +300,13 @@ impl Upscalers {
             Some(name) if name != OFF => text("glsl-shaders"),
             _ => String::new(),
         };
-        let running = !self.told && upscales(&text("vf"), &shaders);
-        std::mem::replace(&mut self.running, running) != running
+        let filters = text("vf");
+        let ai = filters.contains("vapoursynth");
+        let idle = self.told || (ai && self.unready.is_some());
+        let running = !idle && upscales(&filters, &shaders);
+        let changed = (running, ai) != (self.running, self.ai);
+        (self.running, self.ai) = (running, ai);
+        changed
     }
 
     /// Whether anything changed; `refresh` applies it.
@@ -320,6 +337,7 @@ impl Upscalers {
         self.blocked = false;
         self.insisted = false;
         self.slow_ones.clear();
+        self.unready = None;
         self.held = None;
     }
 
@@ -329,6 +347,7 @@ impl Upscalers {
         self.blocked = false;
         self.insisted = false;
         self.slow_ones.clear();
+        self.unready = None;
     }
 
     /// Whether this takes the upscaler off.
@@ -452,6 +471,8 @@ impl Upscalers {
         if preset == self.applied && flag == self.flag {
             return Ok(());
         }
+        // What comes on next says so itself.
+        self.unready = None;
         // Else a profile could keep it as part of what it later puts back.
         if self.keeping > 1 {
             mpv.command(&["vf", "remove", SKIP])?;

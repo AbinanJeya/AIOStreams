@@ -133,6 +133,9 @@ export function useUpscalerRunning(): boolean | null {
   return state.running ?? (state.active !== null && state.active !== OFF);
 }
 
+/** Whether one is on that is still being made ready for this picture size. */
+export const useUpscalerPreparing = (): boolean => !!store().use()?.preparing;
+
 /** What the settings offer for each kind of video; null as for `useUpscalers`. */
 export function useUpscalerOptions():
   { value: string; label: string }[] | null {
@@ -163,12 +166,23 @@ export function toggleUpscaler(): string | null {
   return 'Upscaling: on';
 }
 
-/** Says so when the app takes an upscaler off a video that plays too slowly with it. */
-export function useSlowUpscalerNotice(
+/**
+ * Says so when the app takes an upscaler off a video that plays too slowly with it, or first has to
+ * make one ready.
+ */
+export function useUpscalerNotice(
   notice: (text: string, ms?: number) => void
 ): void {
   const slow = !!store().use()?.slow;
   React.useEffect(() => {
     if (slow) notice("Upscaling off: this PC can't keep up", 4000);
   }, [slow, notice]);
+  const preparing = useUpscalerPreparing();
+  React.useEffect(() => {
+    if (preparing)
+      notice(
+        'Getting the upscaler ready for this picture size. It turns on by itself.',
+        6000
+      );
+  }, [preparing, notice]);
 }

@@ -6,7 +6,10 @@ import { cn } from '@aiostreams/ui/core/styling';
 import { currentHost } from '@/lib/hosts';
 import { ask } from '@/lib/hosts/shell/bridge';
 import { playsWithExoPlayer } from '@/lib/hosts/shell/player';
-import { useUpscalerRunning } from '@/lib/hosts/shell/upscalers';
+import {
+  useUpscalerPreparing,
+  useUpscalerRunning,
+} from '@/lib/hosts/shell/upscalers';
 import {
   onUpscalingChange,
   upscalingOn,
@@ -50,6 +53,7 @@ function useAndroidRunning(shown: boolean): boolean | null {
 
 export function UpscalerTag() {
   const desktop = useUpscalerRunning();
+  const preparing = useUpscalerPreparing();
   const android = useAndroidRunning(useControlsShown());
   const web = useLive(webUpscaling);
   const asked = React.useSyncExternalStore(onUpscalingChange, upscalingOn);
@@ -63,17 +67,21 @@ export function UpscalerTag() {
         // Under the bar on a phone held upright, where it would leave the title no room.
         'max-sm:absolute max-sm:end-4 max-sm:top-full',
         'flex flex-none items-center gap-1.5 whitespace-nowrap rounded-full bg-black/50 px-2.5 py-1 text-xs font-semibold',
-        on ? 'text-white' : 'text-gray-400'
+        on || preparing ? 'text-white' : 'text-gray-400'
       )}
     >
       <span
         aria-hidden
         className={cn(
           'size-2 rounded-full',
-          on ? 'bg-green-500' : 'bg-gray-500'
+          on ? 'bg-green-500' : preparing ? 'bg-amber-400' : 'bg-gray-500'
         )}
       />
-      {on ? 'Upscaler on' : 'Upscaler off'}
+      {on
+        ? 'Upscaler on'
+        : preparing
+          ? 'Upscaler getting ready'
+          : 'Upscaler off'}
     </p>
   );
 }

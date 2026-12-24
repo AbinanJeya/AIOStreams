@@ -118,6 +118,8 @@ export type ShellMessage =
       slowOnes?: string[];
       /** The AI ones, where what plays is above 1080p. */
       tooLarge?: string[];
+      /** One is on, but does nothing until it is ready for this picture size. */
+      preparing?: boolean;
       /** The app answers `player-compare`. */
       compares?: boolean;
     }

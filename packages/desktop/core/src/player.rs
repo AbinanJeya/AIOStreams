@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 use aiostreams_container::{RangeReader, subtitle_timelines};
 use serde_json::Value;
 
+use crate::aside::{self, Outcome, Preparing};
 use crate::bridge::Outbound;
 use crate::compare::{self, Ask, Compare};
 use crate::logs::MpvLog;
@@ -68,6 +69,8 @@ enum Request {
     UpscalerPace,
     /// mpv gave up on a filter.
     UpscalerFailed,
+    /// An AI script has no model for this picture size yet.
+    UpscalerNotReady,
     Compare(Choice),
     CompareEnd(Option<Choice>),
     /// Fork: ends the worker, as the event thread sends requests too.
@@ -267,6 +270,11 @@ impl Player {
         display: Option<DisplayProbe>,
         emit: Emit,
     ) -> Result<Self, String> {
+        // SAFETY: Windows guards its environment; elsewhere no such script exists.
+        #[cfg(windows)]
+        unsafe {
+            std::env::set_var(aside::PLAYER, std::process::id().to_string());
+        }
         let mpv = Arc::new(Mpv::new(library, defaults)?);
         for (name, value) in required {
             if let Err(e) = mpv.set_property(name, value) {
@@ -775,7 +783,21 @@ fn serve(mpv: &Mpv, emit: &Emit, inbox: &mpsc::Receiver<Request>, mut upscalers:
     let mut hwdec: Option<String> = None;
     let mut compare = Compare::default();
     let mut look_at = Instant::now();
+    let mut preparing = Preparing::default();
+    let mut prepared_at = Instant::now();
     loop {
+        if preparing.running() && prepared_at <= Instant::now() {
+            if let Some(outcome) = preparing.look(mpv) {
+                match outcome {
+                    Outcome::On => upscalers.set_unready(None),
+                    Outcome::Failed => upscalers.set_unready(Some(false)),
+                    Outcome::Unused => {}
+                }
+                upscalers.look(mpv);
+                emit(upscalers.report());
+            }
+            prepared_at = Instant::now() + aside::LOOK_EVERY;
+        }
         if compare.waiting() && look_at <= Instant::now() {
             let large = upscalers.large();
             match compare.look(mpv, emit, |name| upscalers.filters(name), large) {
@@ -792,7 +814,9 @@ fn serve(mpv: &Mpv, emit: &Emit, inbox: &mpsc::Receiver<Request>, mut upscalers:
             look_at = Instant::now() + compare::LOOK_EVERY;
         }
         let look = compare.waiting().then_some(look_at);
-        let request = match refresh_at.into_iter().chain(look).min() {
+        let prepared = preparing.running().then_some(prepared_at);
+        let next = refresh_at.into_iter().chain(look).chain(prepared).min();
+        let request = match next {
             None => inbox.recv().ok(),
             Some(at) => match inbox.recv_timeout(at.saturating_duration_since(Instant::now())) {
                 Ok(request) => Some(request),
@@ -868,7 +892,13 @@ fn serve(mpv: &Mpv, emit: &Emit, inbox: &mpsc::Receiver<Request>, mut upscalers:
                 refresh(&mut upscalers);
                 mpv.hook_continue(hook);
             }
-            Request::UpscalerSlow if compare.running() => {}
+            Request::UpscalerNotReady => {
+                upscalers.set_unready(Some(preparing.start(mpv)));
+                upscalers.look(mpv);
+                emit(upscalers.report());
+            }
+            // Making a model ready takes the graphics card's time from the video.
+            Request::UpscalerSlow if compare.running() || preparing.running() => {}
             Request::UpscalerSlow => match upscalers.too_slow_sped_up(mpv) {
                 Ok(true) => {}
                 Ok(false) => {
@@ -1131,6 +1161,11 @@ fn pump(
                 } => {
                     if cause.is_none() {
                         cause = reader_error(&prefix, &level, &text);
+                    }
+                    if text.contains(aside::NOT_READY)
+                        && let Some((_, requests)) = &watch
+                    {
+                        let _ = requests.send(Request::UpscalerNotReady);
                     }
                     if (text.contains("Disabling filter") || text.contains("Creating filter"))
                         && let Some((_, requests)) = &watch

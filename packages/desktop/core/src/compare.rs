@@ -1,25 +1,21 @@
 //! Fork: the player's Compare, which takes the paused frame with an upscaler and without.
 //!
-//! An AI script gets the frame as a picture in a process of its own: making its model ready for a
-//! new size takes minutes, for which mpv answers nothing, and then neither would the app.
+//! An AI script gets the frame as a picture in a process of its own, as its model may not be ready.
 
 use std::collections::VecDeque;
 use std::hash::{DefaultHasher, Hash, Hasher};
-use std::io::Write;
-use std::net::TcpListener;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
+use crate::aside::{Aside, LONGEST};
 use crate::bridge::Outbound;
 use crate::mpv::{Kind, Mpv};
 use crate::player::Emit;
-use crate::tv_upscaling::{Job, accept};
-use crate::upscalers::{Choice, SPED_UP, upscales};
+use crate::upscalers::{Choice, upscales};
 
 const PATH: &str = "/comparison/";
 const KEPT: usize = 16;
@@ -33,8 +29,6 @@ const ORIGINAL_WAIT: Duration = Duration::from_secs(4);
 const RULES_WAIT: Duration = Duration::from_secs(2);
 /// For filters that keep the size, which only a picture that stays changed tells of.
 const SAME_SIZE_WAIT: Duration = Duration::from_secs(8);
-/// An AI model can take minutes to be made ready for a new size.
-const LONGEST: Duration = Duration::from_secs(900);
 
 type Image = (String, Arc<Vec<u8>>);
 
@@ -144,119 +138,39 @@ struct Original {
 }
 
 /// Upscales the frame's picture with an AI script.
-struct Helper {
-    child: Child,
-    /// It ends once this closes.
-    _control: std::net::TcpStream,
-}
+struct Helper(Aside);
 
 impl Helper {
     const PICTURE: &str = "frame.png";
-    const LOG: &str = "helper.log";
 
     fn start(library: &Path, vf: &str, original: &Original) -> Result<Self, String> {
-        let text = |e: std::io::Error| e.to_string();
         let dir = folder();
         let made = dir.join("made");
         let _ = std::fs::remove_dir_all(&made);
-        std::fs::create_dir_all(&made).map_err(text)?;
-        let listener = TcpListener::bind(("127.0.0.1", 0)).map_err(text)?;
+        std::fs::create_dir_all(&made).map_err(|e| e.to_string())?;
         let path = |p: &Path| p.to_string_lossy().replace('\\', "/");
-        let options = [
-            ("config", "no".into()),
-            ("ytdl", "no".into()),
-            ("load-scripts", "no".into()),
+        let options = vec![
             ("vo", "image".into()),
             ("vo-image-format", "jpg".into()),
             ("vo-image-jpeg-quality", "95".into()),
             ("vo-image-outdir", path(&made)),
             ("vf", filters(vf, original)),
         ];
-        let job = Job {
-            library: library.to_owned(),
-            url: path(&dir.join(Self::PICTURE)),
-            options: options.map(|(k, v)| (k.to_owned(), v)).into(),
-            control: listener.local_addr().map_err(text)?.port(),
-        };
-        let log = std::fs::File::create(dir.join(Self::LOG)).map_err(text)?;
-        let mut command = Command::new(std::env::current_exe().map_err(text)?);
-        command
-            .arg("--upscale-worker")
-            .env_remove(SPED_UP)
-            .stdin(Stdio::piped())
-            .stdout(log)
-            .stderr(Stdio::null());
-        hide(&mut command);
-        let mut child = command.spawn().map_err(text)?;
-        let told = (|| {
-            let job = serde_json::to_vec(&job).map_err(|e| e.to_string())?;
-            let mut input = child.stdin.take().ok_or("no input")?;
-            input.write_all(&job).map_err(text)?;
-            drop(input);
-            accept(&listener)
-        })();
-        match told {
-            Ok(control) => Ok(Self {
-                child,
-                _control: control,
-            }),
-            Err(e) => {
-                let _ = child.kill();
-                let _ = child.wait();
-                Err(e)
-            }
-        }
+        let picture = path(&dir.join(Self::PICTURE));
+        Aside::start(library, picture, options, dir.join("helper.log"), false).map(Self)
     }
 
     /// The picture, or why there is none, once it has ended.
     fn look(&mut self, original: &Original) -> Option<Result<Vec<u8>, &'static str>> {
-        let status = self.child.try_wait().ok()??;
-        let log = std::fs::read(folder().join(Self::LOG)).unwrap_or_default();
-        let log = String::from_utf8_lossy(&log);
-        let made = std::fs::read(folder().join("made/00000001.jpg")).ok();
-        // mpv goes on without a filter it could not make.
-        if !status.success() || log.contains("Creating filter") {
-            let why = log
-                .lines()
-                .rfind(|l| l.contains("failed") || l.contains("rror"));
-            log::warn!("comparing: {status}, {}", why.unwrap_or("no reason given"));
+        if !self.0.ended()? {
             return Some(Err("failed"));
         }
+        let made = std::fs::read(folder().join("made/00000001.jpg")).ok();
         let made = made.filter(|jpeg| {
             jpeg_size(jpeg).is_some_and(|size| size != (original.width, original.height))
         });
         Some(made.ok_or("unchanged"))
     }
-}
-
-impl Drop for Helper {
-    fn drop(&mut self) {
-        if !matches!(self.child.try_wait(), Ok(None)) {
-            return;
-        }
-        // With what makes the model ready, which would keep the graphics card busy for minutes.
-        #[cfg(windows)]
-        {
-            let mut command = Command::new("taskkill");
-            command.args(["/T", "/F", "/PID", &self.child.id().to_string()]);
-            command.stdout(Stdio::null()).stderr(Stdio::null());
-            hide(&mut command);
-            let _ = command.status();
-        }
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-    }
-}
-
-fn hide(command: &mut Command) {
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        command.creation_flags(CREATE_NO_WINDOW);
-    }
-    #[cfg(not(windows))]
-    let _ = command;
 }
 
 /// `vf` between a picture turned back into video as it was, and its result shaped like the picture.

@@ -534,6 +534,8 @@ pub enum Outbound {
         /// The AI ones, where this file is above 1080p.
         #[serde(rename = "tooLarge")]
         too_large: Vec<String>,
+        /// An AI one is on, but does nothing until its model is ready for this picture size.
+        preparing: bool,
         /// The app answers `player-compare`.
         compares: bool,
     },
