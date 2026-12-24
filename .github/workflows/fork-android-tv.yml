@@ -188,6 +188,8 @@ jobs:
           arch: x86_64
           target: android-tv
           profile: tv_1080p
+          # Two pictures at once, decoded without a video chip, are too much for the usual two.
+          cores: 4
           disable-animations: true
           script: bash .github/fork/tv-test.sh "$APP_ID"
       - uses: actions/upload-artifact@v7

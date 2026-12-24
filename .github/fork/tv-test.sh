@@ -85,7 +85,7 @@ sleep 8; shot pc-9-early
 # In one go, as the controls go away by themselves.
 adb shell 'input keyevent KEYCODE_DPAD_DOWN; sleep 1; for n in 1 2 3 4 5 6 7 8 9 10; do input keyevent KEYCODE_DPAD_RIGHT; done; input keyevent KEYCODE_DPAD_CENTER'
 sleep 1; shot pc-9-menu
-# Without a screenshot during the change, as taking one holds the emulator up enough for the sound to run dry.
+# Without a screenshot during the change, which the emulator would have to make room for.
 key DPAD_DOWN DPAD_DOWN DPAD_CENTER; sleep 18; shot pc-9-picked
 for n in 1 2; do sleep 4; shot "pc-9-picked-$n"; done
 # Without the computer the original goes on.
