@@ -1,0 +1,41 @@
+name: 'Problem or idea'
+description: Something wrong in AIOAbzamer, or something you'd like it to do.
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        This is for **AIOAbzamer**, a personal fork of AIOStreams. **Everyone can read what you post here**, so leave
+        out your server address, passwords and any links from your setup.
+  - type: dropdown
+    id: device
+    attributes:
+      label: Where does it happen?
+      options:
+        - Windows
+        - Android TV
+        - Android phone
+        - Web page
+        - Installing or updating
+        - Not about one device
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, or what would you like?
+      description: For a problem, say what you did, what you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: >-
+        In the app, under Settings, About: the number beside Desktop app, Android app or Web app. Don't copy the Address
+        row, which is private.
+      placeholder: 0.32.2-nightly.202612240443
+  - type: textarea
+    id: pictures
+    attributes:
+      label: Screenshots
+      description: Optional. A photo of the TV is fine. Hide your server address if it shows.

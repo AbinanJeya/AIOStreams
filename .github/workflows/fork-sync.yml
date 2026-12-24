@@ -53,11 +53,17 @@ jobs:
             echo "changed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          if ! git merge --no-edit upstream/main -m "Merge upstream main into fork"; then
-            git merge --abort
+          git merge --no-ff --no-commit upstream/main || true
+          # The issue forms are the fork's own, whatever upstream does to its.
+          forms=.github/ISSUE_TEMPLATE
+          git rm -rqf --ignore-unmatch "$forms"
+          git checkout "$before" -- "$forms"
+          if [ -n "$(git ls-files --unmerged)" ] || ! git rev-parse -q --verify MERGE_HEAD >/dev/null; then
+            git merge --abort || true
             echo "conflict=true" >> "$GITHUB_OUTPUT"
             exit 1
           fi
+          git commit -m "Merge upstream main into fork"
           git push origin HEAD:main
           if git diff --quiet "$before" HEAD -- packages/desktop packages/web packages/ui; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
