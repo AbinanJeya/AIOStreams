@@ -112,7 +112,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       FEED: ${{ inputs.channel == 'nightly' && 'desktop-nightly' || 'desktop' }}
-      TITLE: ${{ inputs.channel == 'nightly' && 'Abzamers Fork, PC app' || 'Desktop app' }}
+      TITLE: ${{ inputs.channel == 'nightly' && 'AIOAbzamer for PC' || 'Desktop app' }}
       SUFFIX: ${{ inputs.channel == 'nightly' && '-nightly' || '' }}
       PRERELEASE: ${{ inputs.channel == 'nightly' }}
     steps:
@@ -217,7 +217,7 @@ jobs:
           vpk download http --url $feed --channel $env:CHANNEL -o releases
           if ($LASTEXITCODE -ne 0) { Write-Host 'No earlier release to build a delta from' }
           vpk pack --packId aiostreams-desktop --packVersion ${{ inputs.version }} `
-            --packDir stage --mainExe aiostreams-desktop.exe --packTitle AIOStreams `
+            --packDir stage --mainExe aiostreams-desktop.exe --packTitle AIOAbzamer `
             --packAuthors AIOStreams --icon packages/desktop/app/icons/aiostreams.ico `
             --channel $env:CHANNEL --runtime win-${{ matrix.arch }} --outputDir releases
           if ($LASTEXITCODE -ne 0) { throw 'vpk pack failed' }

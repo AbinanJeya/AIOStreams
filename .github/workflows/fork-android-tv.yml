@@ -1,6 +1,6 @@
 name: Fork Android TV
 
-# Fork only. Builds the Android app as "AIOStreams TV", an app of its own beside the official
+# Fork only. Builds the Android app as "AIOAbzamer", an app of its own beside the official
 # one, tries it on a TV emulator and publishes it to the android-nightly release, which
 # installed copies update from. Without the ANDROID_* secrets it signs with a throwaway key
 # and publishes nothing; see FORK.md.
@@ -103,7 +103,7 @@ jobs:
           build() {
             ./gradlew --no-configuration-cache :app:assembleRelease \
               -Paiostreams.version="$version" -Paiostreams.versionCode="$code" \
-              -Paiostreams.id="$APP_ID" -Paiostreams.name="AIOStreams TV" \
+              -Paiostreams.id="$APP_ID" -Paiostreams.name="AIOAbzamer" \
               -Paiostreams.updateFeed="https://github.com/$GITHUB_REPOSITORY/releases/download" "$@"
           }
           sum() { sha256sum "$1" | cut -d' ' -f1; }
@@ -214,14 +214,14 @@ jobs:
           path: out
       - run: |
           cat >notes.md <<NOTES
-          Unofficial Android TV build of this fork, $(jq -r .version out/update.json). It installs beside the official app as "AIOStreams TV" and updates itself from here.
+          Unofficial Android TV build of this fork, $(jq -r .version out/update.json). It installs beside the official app as "AIOAbzamer" and updates itself from here.
 
           - armeabi-v7a: works on most TV boxes, including 32-bit ones
           - arm64-v8a: 64-bit devices
           NOTES
           gh release view "$FEED" >/dev/null 2>&1 ||
-            gh release create "$FEED" --prerelease --latest=false --title "AIOStreams TV" --notes-file notes.md
+            gh release create "$FEED" --prerelease --latest=false --title "AIOAbzamer" --notes-file notes.md
           # The apps first, so update.json never names one that isn't there yet.
           gh release upload "$FEED" out/*.apk out/*.apk.xz --clobber
           gh release upload "$FEED" out/update.json --clobber
-          gh release edit "$FEED" --title "AIOStreams TV" --notes-file notes.md
+          gh release edit "$FEED" --title "AIOAbzamer" --notes-file notes.md

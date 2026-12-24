@@ -510,10 +510,6 @@ msgstr "A week"
 msgid "About"
 msgstr "About"
 
-#: src/app/settings/apps.tsx
-msgid "Abzamers Fork"
-msgstr "Abzamers Fork"
-
 #: src/app/settings/theme.tsx
 msgid "Accent"
 msgstr "Accent"
@@ -669,6 +665,10 @@ msgstr "Advanced"
 #: src/lib/streams/index.ts
 msgid "Ahead"
 msgstr "Ahead"
+
+#: src/app/settings/apps.tsx
+msgid "AIOAbzamer"
+msgstr "AIOAbzamer"
 
 #: src/lib/i18n.ts
 msgid "AIOStreams is a solo project built and maintained by me in my free time. If you find it useful, please consider supporting my work. Your donation helps me keep the project alive and improve it for everyone!"
@@ -5284,8 +5284,8 @@ msgid "Stable"
 msgstr "Stable"
 
 #: src/app/settings/apps.tsx
-msgid "Stable and Nightly are the official app. Abzamers Fork is this one, with features of its own."
-msgstr "Stable and Nightly are the official app. Abzamers Fork is this one, with features of its own."
+msgid "Stable and Nightly are the official app. AIOAbzamer is this one, with features of its own."
+msgstr "Stable and Nightly are the official app. AIOAbzamer is this one, with features of its own."
 
 #: src/features/party/not-in-party.tsx
 msgid "Start a party"
@@ -5696,8 +5696,8 @@ msgid "The app did not answer"
 msgstr "The app did not answer"
 
 #: src/app/settings/apps.tsx
-msgid "The app downloads the official version and restarts into it. Your settings and sign-in stay, but everything Abzamers Fork adds goes away."
-msgstr "The app downloads the official version and restarts into it. Your settings and sign-in stay, but everything Abzamers Fork adds goes away."
+msgid "The app downloads the official version and restarts into it. Your settings and sign-in stay, but everything AIOAbzamer adds goes away."
+msgstr "The app downloads the official version and restarts into it. Your settings and sign-in stay, but everything AIOAbzamer adds goes away."
 
 #: src/app/settings/downloads.tsx
 msgid "The app saves what you download and plays it without a connection."
@@ -5797,8 +5797,12 @@ msgid "The next update replaces this app with a faster one. It keeps nothing thi
 msgstr "The next update replaces this app with a faster one. It keeps nothing this app saved on the TV, so you'll add your server and sign in again. Your profile's settings come back once you do."
 
 #: src/app/settings/apps.tsx
-msgid "The official app can't switch back. To return, run the installer from the <0>Abzamers Fork download page</0>."
-msgstr "The official app can't switch back. To return, run the installer from the <0>Abzamers Fork download page</0>."
+msgid "The official app can't switch back. To return, run the installer from the <0>AIOAbzamer download page</0>."
+msgstr "The official app can't switch back. To return, run the installer from the <0>AIOAbzamer download page</0>."
+
+#: src/app/settings/about.tsx
+msgid "The official app, which this one is a fork of."
+msgstr "The official app, which this one is a fork of."
 
 #: src/app/settings/player.tsx
 msgid "The older way mpv draws, for Macs where the others fail. Some Dolby Vision videos show the wrong colours."

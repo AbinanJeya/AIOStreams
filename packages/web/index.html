@@ -6,8 +6,8 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
-    <title>AIOStreams</title>
-    <meta name="apple-mobile-web-app-title" content="AIOStreams" />
+    <title>AIOAbzamer</title>
+    <meta name="apple-mobile-web-app-title" content="AIOAbzamer" />
     <meta
       name="apple-mobile-web-app-status-bar-style"
       content="black-translucent"
@@ -110,14 +110,30 @@
       <div class="splash-logo">
         <div class="splash-breath">
           <svg viewBox="0 0 1080 1080">
-            <path
-              fill="#fff"
-              d="M508.34,338.5h3.14c65.24,0,106.01,70.62,73.39,127.12l-160.44,277.88h0c-66.63,0-108.27,-72.13 -74.96,-129.83l158.87,-275.17Z"
-            />
-            <path
-              fill="#fff"
-              d="M547.53,644.5a97.36,99 0,1 0,194.72 0a97.36,99 0,1 0,-194.72 0Z"
-            />
+            <!-- Flat colours: a gradient here crashed the Android emulator's graphics. -->
+            <g transform="translate(240 240) scale(0.75)">
+              <circle cx="400" cy="400" r="400" fill="#06173F" />
+              <circle cx="400" cy="400" r="384" fill="#103A90" />
+              <circle
+                cx="400"
+                cy="400"
+                r="276"
+                fill="none"
+                stroke="#fff"
+                stroke-width="20"
+              />
+              <path
+                fill="none"
+                stroke="#0B2A73"
+                stroke-width="24"
+                d="M372,140 L515,140 L544,664 L443,664 L440,572 L344,572 L321,664 L229,664 Z M429,277 L440,490 L367,490 Z"
+              />
+              <path
+                fill="#fff"
+                fill-rule="evenodd"
+                d="M372,140 L515,140 L544,664 L443,664 L440,572 L344,572 L321,664 L229,664 Z M429,277 L440,490 L367,490 Z"
+              />
+            </g>
           </svg>
         </div>
       </div>

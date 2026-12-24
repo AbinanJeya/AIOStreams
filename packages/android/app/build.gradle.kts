@@ -84,7 +84,7 @@ android {
         debug {
             // Beside a released copy, which a differently signed build can't replace.
             applicationIdSuffix = ".debug"
-            resValue("string", "app_name", "AIOStreams Debug")
+            resValue("string", "app_name", "AIOAbzamer")
             val webUrl = providers.gradleProperty("aiostreams.webUrl").getOrElse("")
             buildConfigField("String", "WEB_URL", "\"$webUrl\"")
         }

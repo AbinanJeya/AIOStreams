@@ -1,14 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- On Android 12's 288 dp splash icon canvas; the web app's index.html draws it alike. -->
+<!-- Fork: branding/fork/logo.svg inside the circle Android 12 shows of a 288 dp splash icon; the web app's index.html draws it alike. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="288dp"
     android:height="288dp"
     android:viewportWidth="1080"
     android:viewportHeight="1080">
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M508.34,338.5h3.14c65.24,0,106.01,70.62,73.39,127.12l-160.44,277.88h0c-66.63,0-108.27,-72.13 -74.96,-129.83l158.87,-275.17Z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M547.53,644.5a97.36,99 0,1 0,194.72 0a97.36,99 0,1 0,-194.72 0Z" />
+    <group android:translateX="240" android:translateY="240" android:scaleX="0.75" android:scaleY="0.75">
+        <path android:fillColor="#06173F" android:pathData="M0,400a400,400 0 1,0 800,0a400,400 0 1,0 -800,0Z" />
+        <path android:fillColor="#103A90" android:pathData="M16,400a384,384 0 1,0 768,0a384,384 0 1,0 -768,0Z" />
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="20" android:pathData="M124,400a276,276 0 1,0 552,0a276,276 0 1,0 -552,0Z" />
+        <path android:strokeColor="#0B2A73" android:strokeWidth="24" android:pathData="M372,140 L515,140 L544,664 L443,664 L440,572 L344,572 L321,664 L229,664 Z M429,277 L440,490 L367,490 Z" />
+        <path android:fillColor="#FFFFFF" android:fillType="evenOdd" android:pathData="M372,140 L515,140 L544,664 L443,664 L440,572 L344,572 L321,664 L229,664 Z M429,277 L440,490 L367,490 Z" />
+    </group>
 </vector>

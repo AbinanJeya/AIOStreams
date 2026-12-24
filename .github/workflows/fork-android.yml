@@ -1,7 +1,7 @@
 name: Fork Android
 
 # Fork only. Builds the Android app as a debug build, which needs no signing secrets and
-# installs beside the official app as "AIOStreams Debug". Each run signs with a throwaway
+# installs beside the official app as "AIOAbzamer". Each run signs with a throwaway
 # key, so sign the APKs again with one kept key before sharing them; see FORK.md.
 
 on:
@@ -17,7 +17,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: fork-android-${{ inputs.run && 'open' || 'build' }}
+  group: fork-android-${{ inputs.run || 'build' }}
   cancel-in-progress: true
 
 jobs:
@@ -96,9 +96,13 @@ jobs:
           disable-animations: true
           script: |
             adb install -r apks/*x86_64*.apk
+            (adb logcat > live.txt 2>&1 &)
             adb shell monkey -p io.github.viren070.aiostreams.debug -c android.intent.category.LAUNCHER 1
-            sleep 30
+            sleep 3; adb exec-out screencap -p > opening.png
+            sleep 27
             adb exec-out screencap -p > screen.png
+            adb shell input keyevent KEYCODE_HOME; sleep 2; adb shell input swipe 540 1800 540 400; sleep 4
+            adb exec-out screencap -p > apps.png
             adb logcat -d > logcat.txt
             adb shell pidof io.github.viren070.aiostreams.debug
       - uses: actions/upload-artifact@v7
@@ -106,6 +110,7 @@ jobs:
         with:
           name: android-screen
           path: |
-            screen.png
+            *.png
             logcat.txt
+            live.txt
           retention-days: 7

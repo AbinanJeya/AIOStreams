@@ -510,10 +510,6 @@ msgstr ""
 msgid "About"
 msgstr ""
 
-#: src/app/settings/apps.tsx
-msgid "Abzamers Fork"
-msgstr ""
-
 #: src/app/settings/theme.tsx
 msgid "Accent"
 msgstr ""
@@ -668,6 +664,10 @@ msgstr ""
 
 #: src/lib/streams/index.ts
 msgid "Ahead"
+msgstr ""
+
+#: src/app/settings/apps.tsx
+msgid "AIOAbzamer"
 msgstr ""
 
 #: src/lib/i18n.ts
@@ -5284,7 +5284,7 @@ msgid "Stable"
 msgstr ""
 
 #: src/app/settings/apps.tsx
-msgid "Stable and Nightly are the official app. Abzamers Fork is this one, with features of its own."
+msgid "Stable and Nightly are the official app. AIOAbzamer is this one, with features of its own."
 msgstr ""
 
 #: src/features/party/not-in-party.tsx
@@ -5696,7 +5696,7 @@ msgid "The app did not answer"
 msgstr ""
 
 #: src/app/settings/apps.tsx
-msgid "The app downloads the official version and restarts into it. Your settings and sign-in stay, but everything Abzamers Fork adds goes away."
+msgid "The app downloads the official version and restarts into it. Your settings and sign-in stay, but everything AIOAbzamer adds goes away."
 msgstr ""
 
 #: src/app/settings/downloads.tsx
@@ -5797,7 +5797,11 @@ msgid "The next update replaces this app with a faster one. It keeps nothing thi
 msgstr ""
 
 #: src/app/settings/apps.tsx
-msgid "The official app can't switch back. To return, run the installer from the <0>Abzamers Fork download page</0>."
+msgid "The official app can't switch back. To return, run the installer from the <0>AIOAbzamer download page</0>."
+msgstr ""
+
+#: src/app/settings/about.tsx
+msgid "The official app, which this one is a fork of."
 msgstr ""
 
 #: src/app/settings/player.tsx

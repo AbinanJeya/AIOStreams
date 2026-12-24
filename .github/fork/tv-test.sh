@@ -13,7 +13,7 @@ play() { link "aiostreams://play/$1"; sleep 5; key DPAD_CENTER; }
 adb install -r apks/*x86_64*.apk || exit 1
 adb logcat -c
 adb shell monkey -p "$app" -c android.intent.category.LEANBACK_LAUNCHER 1
-sleep 25; shot 1-start
+sleep 3; shot 0-opening; sleep 22; shot 1-start
 link "aiostreams://server?url=$server"
 sleep 8; shot 2-server
 key DPAD_DOWN DPAD_CENTER; sleep 8; shot 3-connected
@@ -69,6 +69,7 @@ adb forward tcp:8900 "tcp:$port"
 python3 .github/fork/tv-phone.py "http://127.0.0.1:8900/${page##*/}" "$server" tv || phone=failed
 shot 10-signing-in
 sleep 12; shot 11-signed-in
+adb shell input keyevent KEYCODE_HOME; sleep 5; shot 12-tv-home
 adb logcat -d > tv/logcat.txt
 adb shell dumpsys package "$app" | grep -E "versionName|versionCode|flags=" | tee tv/package.txt
 cp server.log tv/ 2>/dev/null

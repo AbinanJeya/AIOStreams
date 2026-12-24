@@ -21,7 +21,7 @@ const PROBLEMS = {
   none: 'No computer answered. Check that its setting is on and that it is on the same network, or enter its address below.',
   code: 'That code is wrong or has run out. Enter the one the computer shows now.',
   unreachable:
-    "That computer can't be reached. If Windows asked about AIOStreams on your network, choose Allow.",
+    "That computer can't be reached. If Windows asked about AIOAbzamer on your network, choose Allow.",
 };
 
 /** On a TV: pairs it with a computer that upscales anime for it. */
@@ -48,7 +48,7 @@ export function PcUpscalingCard() {
     <SettingsCard name="pc-upscaling" title="Upscaling by a computer">
       <SettingsRow
         label="Find a computer"
-        help="A computer on your network with AIOStreams can upscale anime to 4K for this TV. On the computer, open Settings, Player and turn on Upscale for my TV."
+        help="A computer on your network with AIOAbzamer can upscale anime to 4K for this TV. On the computer, open Settings, Player and turn on Upscale for my TV."
       >
         <Button intent="gray-outline" loading={busy} onClick={findPcs}>
           Search
@@ -101,7 +101,7 @@ export function TvUpscalingCard() {
       <Switch
         side="right"
         label="Upscale for my TV"
-        help="AIOStreams TV on the same network can have this computer upscale anime for it. It works in the background and starts with Windows, so AIOStreams can stay closed. It uses the Anime upscaler above where that is an AI one."
+        help="AIOAbzamer on a TV on the same network can have this computer upscale anime for it. It works in the background and starts with Windows, so AIOStreams can stay closed. It uses the Anime upscaler above where that is an AI one."
         value={enabled}
         onValueChange={upscaleForTvs}
       />

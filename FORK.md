@@ -5,13 +5,16 @@ desktop-app changes, built on GitHub Actions.
 
 ## What differs from upstream
 
+- **Name and logo.** The apps are called AIOAbzamer and have the logo in `branding/fork/`. The Windows
+  package id, the settings folders and `aiostreams://` links stay upstream's, so it installs over the
+  official app. A server that sends the official logo gets this one drawn in its place.
 - **Custom libmpv (Windows x64).** `packages/desktop/fork.pin` names a VapourSynth-enabled
   libmpv-2.dll hosted on this fork's `libmpv-custom` release, which
   `packages/desktop/scripts/fork-swap-libmpv.ps1` swaps in after the stock libs are fetched.
 - **Updates come from this fork.** `packages/desktop/app/src/updates.rs` points at this fork's
   releases, so the app's own updater installs fork nightlies and keeps the custom libmpv.
 - **Switching to the official app.** Settings, Desktop app offers Stable and Nightly, the official
-  app's, beside Abzamers Fork. Picking one downloads it whole (never its deltas), and restarts into it.
+  app's, beside AIOAbzamer. Picking one downloads it whole (never its deltas), and restarts into it.
   The official app has no way back: this fork's installer goes over it, as it has the same package id,
   and keeps its settings. The fork ignores the channel the official app saved. Upscaling for a TV stops
   starting with Windows while the official app is there. `fork-installer-test.yml` installs this fork
@@ -19,10 +22,10 @@ desktop-app changes, built on GitHub Actions.
 - **Fork Pages** (`.github/workflows/fork-pages.yml`) publishes the web app to
   <https://abinanjeya.github.io/AIOStreams/> on every change to it, for trying it in a browser.
 - **Fork Android** (`.github/workflows/fork-android.yml`), run by hand, builds the Android app as
-  "AIOStreams Debug", beside the official one. Its APKs are signed again with one PC's
+  "AIOAbzamer", beside the official one. Its APKs are signed again with one PC's
   `~/.android/debug.keystore` (`apksigner sign --ks`) and put on the `android-fork` release, so a
   newer one installs over an older. It does not update itself.
-- **AIOStreams TV** (`.github/workflows/fork-android-tv.yml`) is the Android app as an app of its
+- **AIOAbzamer for TV** (`.github/workflows/fork-android-tv.yml`) is the Android app as an app of its
   own, `io.github.abinanjeya.aiostreams.tv`. Every change to the web or Android app builds it, tries
   it on a TV emulator (`.github/fork/`) and puts it on the `android-nightly` release, which installed
   copies update from. The key it is signed with is made once with
