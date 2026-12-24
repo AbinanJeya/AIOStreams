@@ -65,6 +65,8 @@ internal class PcPicture(
     /** What the computer already knows plays after this. */
     private var told: Next? = null
 
+    private var leftAt = 0L
+
     /** How many times it was asked for a faster upscaler for what plays. */
     private var others = 0
     private var falls = 0
@@ -283,6 +285,7 @@ internal class PcPicture(
         showing = false
         clock.waiting = false
         leaving = true
+        leftAt = now()
         if (link.onePicture) screen?.stop()
         useOriginal(true)
     }
@@ -292,7 +295,10 @@ internal class PcPicture(
         if (!originalOff) holdsOriginal = false
         if (showing) return
         screen?.hide()
-        if (leaving) screen?.stop()
+        if (leaving) {
+            AppLog.i(TAG, "the original showed after ${now() - leftAt} ms")
+            screen?.stop()
+        }
         leaving = false
     }
 

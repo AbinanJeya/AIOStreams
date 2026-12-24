@@ -18,6 +18,14 @@ waits_at() {
     END { exit !found }' "$2"
 }
 
+# Whether the sound had a gap while one picture took over from the other.
+dry_at() {
+  awk -v change="$1" '{ split($2, t, ":"); now = t[1] * 3600 + t[2] * 60 + t[3] }
+    $0 ~ change { at = now; changed = 1 }
+    /the sound ran dry/ && changed && now - at < 12 { print; found = 1 }
+    END { exit !found }' "$2"
+}
+
 adb install -r apks/*x86_64*.apk || exit 1
 adb logcat -c
 adb shell monkey -p "$app" -c android.intent.category.LEANBACK_LAUNCHER 1
@@ -107,6 +115,7 @@ grep -m1 "computer's picture from" tv/change.txt || { echo "::error::The compute
 grep -q "original: turned off" tv/logcat.txt || { echo "::error::No other upscaler was picked"; exit 1; }
 ! grep -q "upscaler-slow" pc.log || { echo "::error::An upscaler that is too slow could be picked"; exit 1; }
 ! waits_at "original: turned off" tv/logcat.txt || { echo "::error::The sound stopped for another upscaler"; exit 1; }
+! dry_at "computer's picture from [1-9]|back to the original" tv/logcat.txt || { echo "::error::The sound had a gap at a change of picture"; exit 1; }
 ! grep -E "FATAL EXCEPTION|Fatal signal" tv/logcat.txt || exit 1
 # Each step has to have got as far as asking for what it shows.
 for step in "server.log AuthenticateByName" "server.log /Episodes" "server.log imdb-ratings" "videos.log 1080.mp4" \

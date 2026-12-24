@@ -14,7 +14,10 @@ import kotlin.math.pow
 
 /** The sound's way out: shaped, passed through as the page allows, delayed, or re-encoded to Dolby Digital. */
 @OptIn(UnstableApi::class)
-internal class AudioOutput {
+internal class AudioOutput(
+    /** Fork: whether to hold more sound, as [AudioTracks] does. */
+    private val roomy: () -> Boolean,
+) {
     val levels = SoundLevels()
     private lateinit var output: OutputSink
     private lateinit var ac3: Ac3Sink
@@ -26,7 +29,7 @@ internal class AudioOutput {
             .setEnableFloatOutput(enableFloatOutput)
             .setEnableAudioOutputPlaybackParameters(enablePlaybackParameters)
             .setAudioProcessors(arrayOf(SoundProcessor(levels)))
-            .setAudioOutputProvider(AudioTracks(context))
+            .setAudioOutputProvider(AudioTracks(context, roomy))
             .build()
         ac3 = Ac3Sink(TrueHdSink(sink), levels)
         output = OutputSink(ac3)

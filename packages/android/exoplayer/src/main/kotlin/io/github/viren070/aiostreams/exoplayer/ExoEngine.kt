@@ -102,7 +102,7 @@ class ExoEngine(private val context: Context, private val pc: PcLink? = null) : 
     private val data = DefaultDataSource.Factory(context, cache.factory)
     private val frames = VideoFrames()
     private val subtitles = Subtitles(context, frames, cache, DefaultDataSource.Factory(context, http))
-    private val audio = AudioOutput()
+    private val audio = AudioOutput { pc?.name != null }
     private val tracks = ExoTracks()
     private val events = Events()
     private val selector = object : DefaultTrackSelector(context) {
@@ -925,6 +925,9 @@ class ExoEngine(private val context: Context, private val pc: PcLink? = null) : 
         ) {
             decoders["video"] = decoderName
         }
+
+        override fun onAudioUnderrun(eventTime: AnalyticsListener.EventTime, bufferSize: Int, bufferSizeMs: Long, elapsedSinceLastFeedMs: Long) =
+            AppLog.w(TAG, "the sound ran dry at ${player.currentPosition} ms, its $bufferSizeMs ms last filled $elapsedSinceLastFeedMs ms ago")
 
         override fun onAudioDecoderInitialized(
             eventTime: AnalyticsListener.EventTime,
