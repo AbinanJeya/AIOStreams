@@ -15,10 +15,10 @@ import { LicensesSetting } from './_components/licenses';
 import { SettingsCard, SettingsRow } from './_components/settings-card';
 import { DOCS_URL } from './_components/common';
 
-const REPO_URL = 'https://github.com/Viren070/AIOStreams';
+const REPO_URL = 'https://github.com/AbinanJeya/AIOStreams';
 
-/** The desktop app's stable release, whose notes link each download. */
-const DESKTOP_DOWNLOAD_URL = `${REPO_URL}/releases/tag/desktop`;
+/** The desktop app's release, whose notes link each download. */
+const DESKTOP_DOWNLOAD_URL = `${REPO_URL}/releases/tag/desktop-nightly`;
 
 const links = () => [
   {
@@ -151,6 +151,11 @@ function credits(
   shell: ShellInfo | null
 ): { name: string; help: string; url: string }[] {
   return [
+    {
+      name: 'AIOStreams',
+      help: t`The official app, which this one is a fork of.`,
+      url: 'https://github.com/Viren070/AIOStreams',
+    },
     {
       name: 'Seanime',
       help: t`The interface is built on its components.`,

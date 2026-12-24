@@ -56,8 +56,7 @@ function ForkChannel({
       <>
         <Trans>
           The app downloads the official version and restarts into it. Your
-          settings and sign-in stay, but everything Abzamers Fork adds goes
-          away.
+          settings and sign-in stay, but everything AIOAbzamer adds goes away.
         </Trans>{' '}
         <Trans>
           The official app can't switch back. To return, run the installer from
@@ -67,7 +66,7 @@ function ForkChannel({
             className="underline"
             onClick={() => window.open(FORK_URL, '_blank', 'noopener')}
           >
-            Abzamers Fork download page
+            AIOAbzamer download page
           </button>
           .
         </Trans>
@@ -80,11 +79,11 @@ function ForkChannel({
     <>
       <Select
         label={t`Version`}
-        help={t`Stable and Nightly are the official app. Abzamers Fork is this one, with features of its own.`}
+        help={t`Stable and Nightly are the official app. AIOAbzamer is this one, with features of its own.`}
         options={[
           { value: 'stable', label: t`Stable` },
           { value: 'nightly', label: t`Nightly` },
-          { value: 'fork', label: t`Abzamers Fork` },
+          { value: 'fork', label: t`AIOAbzamer` },
         ]}
         value={(moving && update?.channel) || 'fork'}
         disabled={moving || update?.state === 'off'}

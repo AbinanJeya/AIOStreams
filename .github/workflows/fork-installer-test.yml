@@ -1,6 +1,8 @@
 name: Fork Installer Test
 
-# Fork only: puts this fork's installer over the official app on a clean Windows, as its users do.
+# Fork only: on a clean Windows, puts this fork over the official app, as its users do, over a copy
+# from before it was renamed, and the official app back over the fork. The newest release is packed
+# again with this checkout's name and logo, which needs no build.
 on:
   push:
     branches: [watched-watchlist]
@@ -12,62 +14,109 @@ permissions:
   contents: read
 
 jobs:
-  over-official:
-    name: Over the official ${{ matrix.from }}
+  install:
+    name: Over ${{ matrix.from }}
     runs-on: windows-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         include:
-          - from: Stable
-            url: https://github.com/Viren070/AIOStreams/releases/download/desktop/aiostreams-desktop-win-x64.exe
-          - from: Nightly
-            url: https://github.com/Viren070/AIOStreams/releases/download/desktop-nightly/aiostreams-desktop-win-x64-nightly.exe
+          - from: the official Stable
+            repo: Viren070/AIOStreams
+            feed: desktop
+            channel: win-x64
+          - from: the official Nightly
+            repo: Viren070/AIOStreams
+            feed: desktop-nightly
+            channel: win-x64-nightly
+          - from: an earlier build of the fork
+            repo: AbinanJeya/AIOStreams
+            feed: desktop-nightly
+            channel: win-x64-nightly
     defaults:
       run:
         shell: pwsh
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 9.0.x
+      - name: Pack the fork as its build does
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $build = Get-Content .github/workflows/desktop-build.yml -Raw
+          $title = [regex]::Match($build, '--packTitle (\S+)').Groups[1].Value
+          "TITLE=$title" >> $env:GITHUB_ENV
+          dotnet tool install -g vpk --version ([regex]::Match($build, 'VPK_VERSION: (\S+)').Groups[1].Value)
+          gh release download desktop-nightly -R $env:GITHUB_REPOSITORY -p aiostreams-desktop-win-x64-nightly.zip
+          Expand-Archive aiostreams-desktop-win-x64-nightly.zip fork
+          Remove-Item fork/current/sq.version
+          vpk pack --packId aiostreams-desktop --packVersion 99.0.0-nightly.1 --packDir fork/current `
+            --mainExe aiostreams-desktop.exe --packTitle $title --packAuthors AIOStreams `
+            --icon packages/desktop/app/icons/aiostreams.ico --channel win-x64-nightly --runtime win-x64 --outputDir packed
+          if ($LASTEXITCODE -ne 0) { throw 'vpk pack failed' }
+          Get-ChildItem packed | Format-Table Name, Length
       - name: Install one over the other
         run: |
           $ErrorActionPreference = 'Stop'
           $app = "$env:LOCALAPPDATA/aiostreams-desktop"
           $data = "$env:LOCALAPPDATA/AIOStreams Desktop"
           $config = "$env:APPDATA/AIOStreams Desktop"
-          $fork = 'https://github.com/${{ github.repository }}/releases/download/desktop-nightly/aiostreams-desktop-win-x64-nightly.exe'
           function Get-Version { ([xml](Get-Content "$app/current/sq.version" -Raw)).package.metadata.version }
           function Test-Fork { [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes("$app/current/aiostreams-desktop.exe")).Contains('AbinanJeya/AIOStreams') }
-          function Install-App($url) {
-            Invoke-WebRequest $url -OutFile setup.exe
-            $run = Start-Process ./setup.exe '--silent' -PassThru
+          function Stop-App { Get-Process aiostreams-desktop -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2 }
+          function Install-App($setup) {
+            $run = Start-Process $setup '--silent' -PassThru
             if (-not $run.WaitForExit(180000)) { throw 'the installer did not finish' }
             if ($run.ExitCode -ne 0) { throw "the installer ended with $($run.ExitCode)" }
           }
-          function Open-App {
-            $run = Start-Process "$app/current/aiostreams-desktop.exe" -PassThru
-            Start-Sleep 15
-            $open = -not $run.HasExited
-            Get-Process aiostreams-desktop -ErrorAction SilentlyContinue | Stop-Process -Force
-            Start-Sleep 2
-            $open
+          function Update-App($package) {
+            $run = Start-Process "$app/Update.exe" "apply --silent --norestart --package `"$package`"" -PassThru
+            if (-not $run.WaitForExit(120000)) { throw 'the update did not finish' }
+            if ($run.ExitCode -ne 0) { throw "the update ended with $($run.ExitCode)" }
           }
-          Install-App '${{ matrix.url }}'
-          $official = Get-Version
-          if (Test-Fork) { throw 'the official app is already the fork' }
-          Write-Host "official $official, opened: $(Open-App)"
-          # What a user has by then: files of the app's own, and the page's storage.
+          # The app opens, and there is one of it, by the name it should have.
+          function Test-Install($name) {
+            $run = Start-Process "$app/current/aiostreams-desktop.exe" -PassThru
+            Start-Sleep 12
+            $open = -not $run.HasExited
+            Stop-App
+            $links = @(Get-ChildItem ([Environment]::GetFolderPath('Desktop')), ([Environment]::GetFolderPath('StartMenu')) -Recurse -Filter AIO*.lnk)
+            $entries = @(Get-ChildItem HKCU:/Software/Microsoft/Windows/CurrentVersion/Uninstall |
+              Get-ItemProperty | Where-Object DisplayName -like 'AIO*')
+            Write-Host "$(Get-Version) opened: $open, shortcuts: $($links.FullName -join '; '), installed apps: $($entries.DisplayName -join '; ')"
+            if (-not $open) { throw 'the app did not stay open' }
+            if ($entries.Count -ne 1 -or $entries[0].DisplayName -ne $name) { throw 'wrong entry in Installed apps' }
+            if ($links.Count -lt 1 -or @($links | Where-Object BaseName -ne $name).Count) { throw 'wrong shortcuts' }
+            foreach ($file in "$config/mpv/kept.txt", "$data/kept.txt") {
+              if (-not (Test-Path $file)) { throw "$file is gone" }
+            }
+          }
+          gh release download ${{ matrix.feed }} -R ${{ matrix.repo }} -D before -p "aiostreams-desktop-${{ matrix.channel }}.exe" -p "*-${{ matrix.channel }}-full.nupkg"
+          $setup = (Get-ChildItem before/*.exe).FullName
           New-Item -ItemType Directory -Force "$config/mpv", $data | Out-Null
           Set-Content "$config/mpv/kept.txt" kept
           Set-Content "$data/kept.txt" kept
-          $before = (Get-ChildItem $data, $config -Recurse -File).Count
-          Install-App $fork
-          Write-Host "fork $(Get-Version), opened: $(Open-App)"
-          if (-not (Test-Fork)) { throw 'the fork did not replace the official app' }
-          foreach ($file in "$config/mpv/kept.txt", "$data/kept.txt") {
-            if (-not (Test-Path $file)) { throw "$file is gone" }
+          Install-App $setup
+          Stop-App
+          $before = (Get-ItemProperty HKCU:/Software/Microsoft/Windows/CurrentVersion/Uninstall/aiostreams-desktop).DisplayName
+          Test-Install $before
+          if ('${{ matrix.repo }}' -eq $env:GITHUB_REPOSITORY) {
+            # Installed copies of the fork get the new name as an update.
+            Update-App (Get-ChildItem packed/*-full.nupkg).FullName
+          } else {
+            if (Test-Fork) { throw 'the official app is already the fork' }
+            Install-App (Get-ChildItem packed/*Setup.exe).FullName
+            Stop-App
           }
-          $entries = @(Get-ChildItem HKCU:/Software/Microsoft/Windows/CurrentVersion/Uninstall |
-            Get-ItemProperty | Where-Object DisplayName -like 'AIOStreams*')
-          Write-Host "files before $before, after $((Get-ChildItem $data, $config -Recurse -File).Count), entries in Installed apps: $($entries.Count)"
-          if ($entries.Count -ne 1) { throw 'the app is installed more than once' }
-          Get-Content "$data/logs/*" -ErrorAction SilentlyContinue | Select-Object -Last 40
+          Test-Install $env:TITLE
+          if (-not (Test-Fork)) { throw 'the fork did not take its place' }
+          if ('${{ matrix.repo }}' -ne $env:GITHUB_REPOSITORY) {
+            # As its picker does.
+            Update-App (Get-ChildItem before/*-full.nupkg).FullName
+            Test-Install $before
+            if (Test-Fork) { throw 'the official app did not come back' }
+          }

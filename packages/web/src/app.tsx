@@ -325,7 +325,7 @@ function Session({
   );
   useShareServerInfo(info);
   React.useEffect(() => {
-    document.title = info.name || 'AIOStreams';
+    document.title = info.name || 'AIOAbzamer';
   }, [info.name]);
   React.useEffect(() => {
     if (ready) currentHost().signedIn?.(ready.client);

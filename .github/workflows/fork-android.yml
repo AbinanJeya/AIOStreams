@@ -1,7 +1,7 @@
 name: Fork Android
 
 # Fork only. Builds the Android app as a debug build, which needs no signing secrets and
-# installs beside the official app as "AIOStreams Debug". Each run signs with a throwaway
+# installs beside the official app as "AIOAbzamer". Each run signs with a throwaway
 # key, so sign the APKs again with one kept key before sharing them; see FORK.md.
 
 on:

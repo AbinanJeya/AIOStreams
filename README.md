@@ -1,9 +1,9 @@
 > [!NOTE]
-> **This is a personal fork of [Viren070/AIOStreams](https://github.com/Viren070/AIOStreams)**, not the
+> **AIOAbzamer is a personal fork of [Viren070/AIOStreams](https://github.com/Viren070/AIOStreams)**, not the
 > official app. It keeps up with upstream's newest code by itself and adds the changes below. For the
 > official app, its support and its downloads, go to upstream. The original README follows this part.
 
-## What this fork adds
+## What AIOAbzamer adds
 
 **AI upscaling on the PC**
 - A libmpv with VapourSynth, so the desktop app can run AI upscalers set up in `mpv.conf`.
@@ -14,7 +14,7 @@
 - An upscaler the PC can't keep up with comes off by itself for that video.
 - AI upscaling pauses while the video is sped up, as when holding for 2x, and comes back after.
 
-**AIOStreams TV, an Android TV app**
+**AIOAbzamer for Android TV**
 - An app of its own beside the official one, which **updates itself** from this fork.
 - **Sign in from a phone** by scanning a QR code on the TV, with no typing on the remote.
 

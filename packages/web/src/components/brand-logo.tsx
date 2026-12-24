@@ -20,7 +20,7 @@ export function BrandLogo({ className }: { className?: string }) {
             ? './logo.png'
             : '/logo.png'
       }
-      alt={name ?? 'AIOStreams'}
+      alt={name ?? 'AIOAbzamer'}
       onError={() => setFailed(true)}
       className={className}
     />

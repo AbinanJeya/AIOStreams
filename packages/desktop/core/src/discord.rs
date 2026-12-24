@@ -15,7 +15,7 @@ const CLIENT_ID: &str = "1484926986865479680";
 /// Fork: this fork's logo, in place of the application's art asset.
 const LOGO: &str =
     "https://raw.githubusercontent.com/AbinanJeya/AIOStreams/main/branding/fork/logo.png";
-const REPO_URL: &str = "https://github.com/Viren070/AIOStreams";
+const REPO_URL: &str = "https://github.com/AbinanJeya/AIOStreams";
 /// A presence Discord was not running for is sent again this often.
 const RETRY: Duration = Duration::from_secs(30);
 /// Discord takes five updates every twenty seconds.
@@ -248,7 +248,7 @@ fn activity(p: &Presence) -> Value {
         "type": 3,
         "details": clip(&p.title),
         "assets": { "large_image": LOGO, "large_text": clip(&hover) },
-        "buttons": [{ "label": "AIOStreams", "url": REPO_URL }],
+        "buttons": [{ "label": "AIOAbzamer", "url": REPO_URL }],
     });
     if let Some(state) = state {
         activity["state"] = json!(clip(&state));
@@ -265,12 +265,12 @@ fn activity(p: &Presence) -> Value {
         ));
         activity["buttons"] = json!([
             { "label": "View on IMDb", "url": page },
-            { "label": "AIOStreams", "url": REPO_URL },
+            { "label": "AIOAbzamer", "url": REPO_URL },
         ]);
     }
     if imdb.is_some() {
         activity["assets"]["small_image"] = json!(LOGO);
-        activity["assets"]["small_text"] = json!("AIOStreams");
+        activity["assets"]["small_text"] = json!("AIOAbzamer");
     }
     if let (false, Some(d)) = (p.paused, duration) {
         let now = SystemTime::now()
