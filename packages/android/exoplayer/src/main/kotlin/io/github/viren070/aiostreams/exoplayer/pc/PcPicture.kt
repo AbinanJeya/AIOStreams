@@ -109,6 +109,14 @@ internal class PcPicture(
     var originalOff = false
         private set
 
+    /**
+     * The file's own picture has to be held from its last keyframe on, for it to come back without the
+     * sound stopping: until it shows, as it is only then that the player has read it.
+     */
+    @Volatile
+    var holdsOriginal = false
+        private set
+
     /** The frames on the screen are the computer's. */
     val covers get() = screen?.visible == true
 
@@ -271,6 +279,7 @@ internal class PcPicture(
 
     /** The file's own picture is on the screen, or would be. */
     fun originalShown() {
+        if (!originalOff) holdsOriginal = false
         if (showing) return
         screen?.hide()
         if (leaving) screen?.stop()
@@ -280,6 +289,7 @@ internal class PcPicture(
     private fun useOriginal(on: Boolean) {
         if (originalOff == !on) return
         originalOff = !on
+        if (!on) holdsOriginal = true
         player.trackSelectionParameters =
             player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, !on).build()
     }
@@ -326,7 +336,10 @@ internal class PcPicture(
     }
 
     /** Nothing more of it for what plays. */
-    fun turnOff() = giveUp("turned off")
+    fun turnOff() {
+        if (showing) AppLog.i(TAG, "back to the original: turned off")
+        giveUp("turned off")
+    }
 
     fun seek(positionMs: Long) {
         val session = session

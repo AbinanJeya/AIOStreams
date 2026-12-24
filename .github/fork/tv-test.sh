@@ -96,6 +96,8 @@ sed -n "/computer's picture from 0 ms/,\$p" tv/logcat.txt | grep -m1 "back to th
   { echo "::error::The next episode didn't keep the computer's picture"; exit 1; }
 grep -m1 "computer's picture from" tv/change.txt || { echo "::error::The computer's picture never showed"; exit 1; }
 ! grep "playback waits" tv/change.txt || { echo "::error::The sound stopped for the computer's picture"; exit 1; }
+sed -n '/original: turned off/,/stopped answering/p' tv/logcat.txt >tv/picked.txt
+[ -s tv/picked.txt ] && ! grep "playback waits" tv/picked.txt || { echo "::error::The sound stopped for another upscaler"; exit 1; }
 ! grep -E "FATAL EXCEPTION|Fatal signal" tv/logcat.txt || exit 1
 # Each step has to have got as far as asking for what it shows.
 for step in "server.log AuthenticateByName" "server.log /Episodes" "server.log imdb-ratings" "videos.log 1080.mp4" \

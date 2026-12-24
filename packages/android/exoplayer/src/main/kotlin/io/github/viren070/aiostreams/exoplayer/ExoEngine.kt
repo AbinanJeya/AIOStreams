@@ -579,7 +579,7 @@ class ExoEngine(private val context: Context, private val pc: PcLink? = null) : 
             player.setMediaItem(item)
         } else {
             val source = sources.createMediaSource(item)
-            val kept = if (pcPicture == null) source else KeyframeKeeper(source) { pcPicture.originalOff }
+            val kept = if (pcPicture == null) source else KeyframeKeeper(source) { pcPicture.holdsOriginal }
             player.setMediaSource(kept, request.startMs.toLong())
         }
         player.prepare()
