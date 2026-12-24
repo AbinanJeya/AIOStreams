@@ -4,12 +4,17 @@ use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::time::Duration;
 
 use aiostreams_desktop_core::bridge::{Outbound, UpdateChannel};
+use aiostreams_desktop_core::tv_upscaling::Store;
 use velopack::locator::{LocationContext, auto_locate_app_manifest};
 use velopack::sources::HttpSource;
 use velopack::{UpdateCheck, UpdateInfo, UpdateManager, UpdateOptions};
 
-// Fork: updates come from this fork's own releases, which ship the custom libmpv.
+use crate::tv_upscaling;
+
+// Fork: updates come from this fork's own releases, which ship the custom libmpv. The official
+// app's are only for switching to it.
 const RELEASES: &str = "https://github.com/AbinanJeya/AIOStreams/releases/download";
+const OFFICIAL: &str = "https://github.com/Viren070/AIOStreams/releases/download";
 const RECHECK: Duration = Duration::from_secs(6 * 60 * 60);
 /// Velopack's names for the operating systems, which begin its channel names.
 const OS: &str = if cfg!(windows) {
@@ -31,21 +36,24 @@ fn feed(channel: UpdateChannel) -> String {
         return url;
     }
     match channel {
-        UpdateChannel::Stable => format!("{RELEASES}/desktop/"),
-        UpdateChannel::Nightly => format!("{RELEASES}/desktop-nightly/"),
+        UpdateChannel::Stable => format!("{OFFICIAL}/desktop/"),
+        UpdateChannel::Nightly => format!("{OFFICIAL}/desktop-nightly/"),
+        UpdateChannel::Fork => format!("{RELEASES}/desktop-nightly/"),
     }
 }
 
 fn velopack_channel(channel: UpdateChannel) -> String {
     match channel {
         UpdateChannel::Stable => format!("{OS}-{ARCH}"),
-        UpdateChannel::Nightly => format!("{OS}-{ARCH}-nightly"),
+        // The fork's builds are packed as nightlies, on a feed of their own.
+        UpdateChannel::Nightly | UpdateChannel::Fork => format!("{OS}-{ARCH}-nightly"),
     }
 }
 
 pub enum Command {
-    /// `None` keeps the channel this copy was installed from.
-    Check(Option<UpdateChannel>),
+    Check,
+    /// Downloads the official app of that channel and restarts into it.
+    Switch(UpdateChannel),
     Apply,
 }
 
@@ -55,34 +63,26 @@ pub struct Updater {
 
 impl Updater {
     /// Nothing to update in a build Velopack did not pack, such as `cargo run`.
-    pub fn start(emit: impl Fn(Outbound) + Send + 'static) -> Option<Updater> {
-        let installed = match auto_locate_app_manifest(LocationContext::FromCurrentExe) {
-            Ok(locator) => locator.get_manifest_channel(),
-            Err(e) => {
-                log::info!("updates off: {e}");
-                return None;
-            }
-        };
-        let installed = if installed.ends_with("-nightly") {
-            UpdateChannel::Nightly
-        } else {
-            UpdateChannel::Stable
-        };
+    pub fn start(tvs: Store, emit: impl Fn(Outbound) + Send + 'static) -> Option<Updater> {
+        if let Err(e) = auto_locate_app_manifest(LocationContext::FromCurrentExe) {
+            log::info!("updates off: {e}");
+            return None;
+        }
         let (commands, received) = mpsc::channel();
         std::thread::Builder::new()
             .name("updates".into())
             .spawn(move || {
                 let mut state = State {
-                    installed,
-                    channel: installed,
+                    channel: UpdateChannel::Fork,
                     ready: None,
                     emit,
                 };
                 loop {
                     match received.recv_timeout(RECHECK) {
-                        Ok(Command::Check(channel)) => state.check(channel),
+                        Ok(Command::Check) => state.check(),
+                        Ok(Command::Switch(channel)) => state.switch(channel, &tvs),
                         Ok(Command::Apply) => state.apply(),
-                        Err(RecvTimeoutError::Timeout) => state.check(None),
+                        Err(RecvTimeoutError::Timeout) => state.check(),
                         Err(RecvTimeoutError::Disconnected) => return,
                     }
                 }
@@ -97,7 +97,7 @@ impl Updater {
 }
 
 struct State<E> {
-    installed: UpdateChannel,
+    /// The fork's own but while switching to the official app.
     channel: UpdateChannel,
     /// Downloaded and waiting for a restart.
     ready: Option<(UpdateManager, UpdateInfo)>,
@@ -117,18 +117,31 @@ impl<E: Fn(Outbound)> State<E> {
     fn manager(&self) -> Result<UpdateManager, velopack::Error> {
         let options = UpdateOptions {
             ExplicitChannel: Some(velopack_channel(self.channel)),
-            // Leaving nightlies for stable goes back a version.
-            AllowVersionDowngrade: self.channel != self.installed,
+            // The official app may be a version behind.
+            AllowVersionDowngrade: self.channel != UpdateChannel::Fork,
             ..Default::default()
         };
         UpdateManager::new(HttpSource::new(feed(self.channel)), Some(options), None)
     }
 
-    fn check(&mut self, channel: Option<UpdateChannel>) {
-        if let Some(channel) = channel.filter(|c| *c != self.channel) {
-            self.channel = channel;
-            self.ready = None;
+    /// Restarting is part of what was asked for. Left waiting, the next start would install an
+    /// official build only where it is the newer one.
+    fn switch(&mut self, channel: UpdateChannel, tvs: &Store) {
+        log::info!("switching to channel={channel:?}");
+        self.channel = channel;
+        self.ready = None;
+        self.check();
+        if self.ready.is_some() {
+            tv_upscaling::leave(tvs);
+            self.apply();
         }
+        // Still here, so it failed and has said so.
+        self.channel = UpdateChannel::Fork;
+        self.ready = None;
+    }
+
+    fn check(&mut self) {
+        let switching = self.channel != UpdateChannel::Fork;
         if let Some((_, info)) = &self.ready {
             let version = info.TargetFullRelease.Version.clone();
             return self.report("ready", Some(version), None);
@@ -139,7 +152,12 @@ impl<E: Fn(Outbound)> State<E> {
             Ok((manager, check))
         });
         match found {
-            Ok((manager, UpdateCheck::UpdateAvailable(info))) => {
+            Ok((manager, UpdateCheck::UpdateAvailable(mut info))) => {
+                // Its deltas are made from its own builds, and Velopack would apply them to this one.
+                if switching {
+                    info.BaseRelease = None;
+                    info.DeltasToTarget.clear();
+                }
                 let version = info.TargetFullRelease.Version.clone();
                 log::info!("update found version={version} channel={:?}", self.channel);
                 self.report("downloading", Some(version.clone()), None);
@@ -147,7 +165,9 @@ impl<E: Fn(Outbound)> State<E> {
                     Ok(()) => {
                         log::info!("update downloaded version={version}");
                         self.ready = Some((manager, *info));
-                        self.report("ready", Some(version), None);
+                        if !switching {
+                            self.report("ready", Some(version), None);
+                        }
                     }
                     Err(e) => self.fail(e),
                 }

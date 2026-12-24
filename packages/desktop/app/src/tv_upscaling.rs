@@ -82,7 +82,12 @@ fn serve(config_dir: &Path, data_dir: &Path) {
 
 /// Starts the server where the setting is on and none runs yet.
 pub fn start(store: &Store) {
-    if !store.config().enabled || tv_upscaling::running() {
+    if !store.config().enabled {
+        return;
+    }
+    // Back from the official app, for which `leave` took it out.
+    platform::run_at_login(Some(SERVER));
+    if tv_upscaling::running() {
         return;
     }
     let Ok(exe) = std::env::current_exe() else {
@@ -92,6 +97,15 @@ pub fn start(store: &Store) {
     command.arg(SERVER);
     if let Err(e) = command.spawn() {
         log::warn!("upscaling for TVs: {e}");
+    }
+}
+
+/// Before the official app takes this one's place: it knows no server, so it would open its window
+/// each time Windows starts.
+pub fn leave(store: &Store) {
+    if store.config().enabled {
+        store.hold();
+        platform::run_at_login(None);
     }
 }
 

@@ -76,6 +76,8 @@ export interface AppUpdates {
   /** The system's installer applies an update; otherwise the app restarts into it. */
   installs: boolean;
   check(channel: UpdateChannelSetting): void;
+  /** Fork: replaces the app with the official one, where it can be. */
+  switchTo?(channel: 'stable' | 'nightly'): void;
   apply(): void;
   useStatus(): UpdateState | null;
 }

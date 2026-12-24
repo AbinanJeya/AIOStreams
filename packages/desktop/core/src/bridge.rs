@@ -19,6 +19,8 @@ pub const PROTOCOL_VERSION: u32 = 2;
 pub enum UpdateChannel {
     Stable,
     Nightly,
+    /// Fork: this fork's own builds. The others are the official app's.
+    Fork,
 }
 
 /// Where the page's mini player leaves room for the video, in the page's pixels.
@@ -221,6 +223,10 @@ pub enum Inbound {
     /// Checks for an update and downloads it; `None` keeps the installed channel.
     UpdateCheck {
         channel: Option<UpdateChannel>,
+    },
+    /// Fork: replaces the app with the official one of that channel, and restarts into it.
+    UpdateSwitch {
+        channel: UpdateChannel,
     },
     /// Restarts into a downloaded update.
     UpdateApply,

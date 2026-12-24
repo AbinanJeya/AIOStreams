@@ -510,6 +510,10 @@ msgstr ""
 msgid "About"
 msgstr ""
 
+#: src/app/settings/apps.tsx
+msgid "Abzamers Fork"
+msgstr ""
+
 #: src/app/settings/theme.tsx
 msgid "Accent"
 msgstr ""
@@ -5279,6 +5283,10 @@ msgstr ""
 msgid "Stable"
 msgstr ""
 
+#: src/app/settings/apps.tsx
+msgid "Stable and Nightly are the official app. Abzamers Fork is this one, with features of its own."
+msgstr ""
+
 #: src/features/party/not-in-party.tsx
 msgid "Start a party"
 msgstr ""
@@ -5489,6 +5497,10 @@ msgstr ""
 msgid "Switch"
 msgstr ""
 
+#: src/app/settings/apps.tsx
+msgid "Switch and restart"
+msgstr ""
+
 #: src/app/settings/account.tsx
 #: src/components/media/no-catalogs.tsx
 #: src/components/shell/layout.tsx
@@ -5497,6 +5509,14 @@ msgstr ""
 
 #: src/app.tsx
 msgid "Switch server"
+msgstr ""
+
+#: src/app/settings/apps.tsx
+msgid "Switch to the official Nightly?"
+msgstr ""
+
+#: src/app/settings/apps.tsx
+msgid "Switch to the official Stable?"
 msgstr ""
 
 #: src/app/settings/player.tsx
@@ -5675,6 +5695,10 @@ msgstr ""
 msgid "The app did not answer"
 msgstr ""
 
+#: src/app/settings/apps.tsx
+msgid "The app downloads the official version and restarts into it. Your settings and sign-in stay, but everything Abzamers Fork adds goes away."
+msgstr ""
+
 #: src/app/settings/downloads.tsx
 msgid "The app saves what you download and plays it without a connection."
 msgstr ""
@@ -5770,6 +5794,10 @@ msgstr ""
 
 #: src/components/shell/new-app-notice.tsx
 msgid "The next update replaces this app with a faster one. It keeps nothing this app saved on the TV, so you'll add your server and sign in again. Your profile's settings come back once you do."
+msgstr ""
+
+#: src/app/settings/apps.tsx
+msgid "The official app can't switch back. To return, run the installer from the <0>Abzamers Fork download page</0>."
 msgstr ""
 
 #: src/app/settings/player.tsx
@@ -6439,6 +6467,7 @@ msgstr ""
 msgid "UUID or alias"
 msgstr ""
 
+#: src/app/settings/apps.tsx
 #: src/lib/downloads/index.ts
 msgid "Version"
 msgstr ""

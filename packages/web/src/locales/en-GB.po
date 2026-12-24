@@ -510,6 +510,10 @@ msgstr "A week"
 msgid "About"
 msgstr "About"
 
+#: src/app/settings/apps.tsx
+msgid "Abzamers Fork"
+msgstr "Abzamers Fork"
+
 #: src/app/settings/theme.tsx
 msgid "Accent"
 msgstr "Accent"
@@ -5279,6 +5283,10 @@ msgstr "Speed up while held"
 msgid "Stable"
 msgstr "Stable"
 
+#: src/app/settings/apps.tsx
+msgid "Stable and Nightly are the official app. Abzamers Fork is this one, with features of its own."
+msgstr "Stable and Nightly are the official app. Abzamers Fork is this one, with features of its own."
+
 #: src/features/party/not-in-party.tsx
 msgid "Start a party"
 msgstr "Start a party"
@@ -5489,6 +5497,10 @@ msgstr "Swipe up or down on the right for volume"
 msgid "Switch"
 msgstr "Switch"
 
+#: src/app/settings/apps.tsx
+msgid "Switch and restart"
+msgstr "Switch and restart"
+
 #: src/app/settings/account.tsx
 #: src/components/media/no-catalogs.tsx
 #: src/components/shell/layout.tsx
@@ -5498,6 +5510,14 @@ msgstr "Switch profile"
 #: src/app.tsx
 msgid "Switch server"
 msgstr "Switch server"
+
+#: src/app/settings/apps.tsx
+msgid "Switch to the official Nightly?"
+msgstr "Switch to the official Nightly?"
+
+#: src/app/settings/apps.tsx
+msgid "Switch to the official Stable?"
+msgstr "Switch to the official Stable?"
 
 #: src/app/settings/player.tsx
 msgid "Switches the TV to a refresh rate that suits each video, so motion plays smoothly, and back when you stop. The screen goes blank for a moment as it switches."
@@ -5675,6 +5695,10 @@ msgstr "The app closed unexpectedly"
 msgid "The app did not answer"
 msgstr "The app did not answer"
 
+#: src/app/settings/apps.tsx
+msgid "The app downloads the official version and restarts into it. Your settings and sign-in stay, but everything Abzamers Fork adds goes away."
+msgstr "The app downloads the official version and restarts into it. Your settings and sign-in stay, but everything Abzamers Fork adds goes away."
+
 #: src/app/settings/downloads.tsx
 msgid "The app saves what you download and plays it without a connection."
 msgstr "The app saves what you download and plays it without a connection."
@@ -5771,6 +5795,10 @@ msgstr "The movie or show whose page is open."
 #: src/components/shell/new-app-notice.tsx
 msgid "The next update replaces this app with a faster one. It keeps nothing this app saved on the TV, so you'll add your server and sign in again. Your profile's settings come back once you do."
 msgstr "The next update replaces this app with a faster one. It keeps nothing this app saved on the TV, so you'll add your server and sign in again. Your profile's settings come back once you do."
+
+#: src/app/settings/apps.tsx
+msgid "The official app can't switch back. To return, run the installer from the <0>Abzamers Fork download page</0>."
+msgstr "The official app can't switch back. To return, run the installer from the <0>Abzamers Fork download page</0>."
 
 #: src/app/settings/player.tsx
 msgid "The older way mpv draws, for Macs where the others fail. Some Dolby Vision videos show the wrong colours."
@@ -6439,6 +6467,7 @@ msgstr "User or UUID"
 msgid "UUID or alias"
 msgstr "UUID or alias"
 
+#: src/app/settings/apps.tsx
 #: src/lib/downloads/index.ts
 msgid "Version"
 msgstr "Version"

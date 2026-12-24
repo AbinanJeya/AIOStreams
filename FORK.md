@@ -10,6 +10,12 @@ desktop-app changes, built on GitHub Actions.
   `packages/desktop/scripts/fork-swap-libmpv.ps1` swaps in after the stock libs are fetched.
 - **Updates come from this fork.** `packages/desktop/app/src/updates.rs` points at this fork's
   releases, so the app's own updater installs fork nightlies and keeps the custom libmpv.
+- **Switching to the official app.** Settings, Desktop app offers Stable and Nightly, the official
+  app's, beside Abzamers Fork. Picking one downloads it whole (never its deltas), and restarts into it.
+  The official app has no way back: this fork's installer goes over it, as it has the same package id,
+  and keeps its settings. The fork ignores the channel the official app saved. Upscaling for a TV stops
+  starting with Windows while the official app is there. `fork-installer-test.yml` installs this fork
+  over both official versions on a clean Windows.
 - **Fork Pages** (`.github/workflows/fork-pages.yml`) publishes the web app to
   <https://abinanjeya.github.io/AIOStreams/> on every change to it, for trying it in a browser.
 - **Fork Android** (`.github/workflows/fork-android.yml`), run by hand, builds the Android app as
