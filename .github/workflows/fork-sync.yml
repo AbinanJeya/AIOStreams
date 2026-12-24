@@ -69,7 +69,7 @@ jobs:
         run: |
           title='Fork sync: merge conflict with upstream'
           if ! gh issue list --state open --search "$title in:title" --json number --jq '.[0].number' | grep -q .; then
-            gh issue create --title "$title" --body "Upstream main no longer merges cleanly into the fork's main. Merge it locally (\`git fetch upstream && git merge upstream/main\`), resolve, and push. Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            gh issue create --title "$title" --assignee "$GITHUB_REPOSITORY_OWNER" --body "Upstream main no longer merges cleanly into the fork's main. Merge it locally (\`git fetch upstream && git merge upstream/main\`), resolve, and push. Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
           fi
 
       - if: steps.merge.outputs.changed == 'true' || inputs.build
