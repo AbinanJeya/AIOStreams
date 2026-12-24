@@ -123,8 +123,8 @@ class ExoEngine(private val context: Context, private val pc: PcLink? = null) : 
     private val buffers = BufferControl(cache)
 
     /** Fork: what a computer's picture goes by. */
-    private val clock = FollowedClock()
-    private val player = ExoPlayer.Builder(context, Renderers(context, audio, clock), sources)
+    private val followed = FollowedClock()
+    private val player = ExoPlayer.Builder(context, Renderers(context, audio, followed), sources)
         .setTrackSelector(selector)
         // The app keeps audio focus and pauses for noise itself.
         .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), false)
@@ -134,7 +134,7 @@ class ExoEngine(private val context: Context, private val pc: PcLink? = null) : 
 
     /** Fork: a computer that upscales the picture. */
     private val pcPicture = if (pc != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-        PcPicture(context, pc, player, clock, main, PcEvents())
+        PcPicture(context, pc, player, followed, main, PcEvents())
     } else {
         null
     }

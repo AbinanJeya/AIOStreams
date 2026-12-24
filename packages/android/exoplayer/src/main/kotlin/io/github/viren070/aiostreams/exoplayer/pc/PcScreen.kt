@@ -1,5 +1,6 @@
 package io.github.viren070.aiostreams.exoplayer.pc
 
+import android.annotation.TargetApi
 import android.content.Context
 import android.media.MediaFormat
 import android.net.Uri
@@ -10,7 +11,6 @@ import android.view.SurfaceControl
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import androidx.annotation.OptIn
-import androidx.annotation.RequiresApi
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
@@ -33,7 +33,7 @@ import androidx.media3.exoplayer.video.VideoFrameMetadataListener
  * with the sound, so that changing between the two pictures leaves the sound alone. On the main
  * thread, but for the frames.
  */
-@RequiresApi(Build.VERSION_CODES.Q)
+@TargetApi(Build.VERSION_CODES.Q)
 @OptIn(UnstableApi::class)
 internal class PcScreen(
     context: Context,

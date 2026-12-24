@@ -1,11 +1,11 @@
 package io.github.viren070.aiostreams.exoplayer.pc
 
+import android.annotation.TargetApi
 import android.content.Context
 import android.os.Build
 import android.os.Handler
 import android.view.SurfaceView
 import androidx.annotation.OptIn
-import androidx.annotation.RequiresApi
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.util.UnstableApi
@@ -22,7 +22,7 @@ import kotlin.math.max
  * or goes away. The sound plays on through each change, as the computer's picture is a player's of
  * its own. On the main thread.
  */
-@RequiresApi(Build.VERSION_CODES.Q)
+@TargetApi(Build.VERSION_CODES.Q)
 @OptIn(UnstableApi::class)
 internal class PcPicture(
     private val context: Context,
