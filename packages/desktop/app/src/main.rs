@@ -863,8 +863,9 @@ pub fn handle(
             emit(Outbound::Diagnostics { text });
         }
         Inbound::Licenses => emit(Outbound::Licenses(licenses::read(&licence_dirs()))),
-        Inbound::UpdateCheck { channel } => match updater {
-            Some(updater) => updater.send(Command::Check(channel)),
+        // Fork: a channel the official app left in its settings is not one picked here.
+        Inbound::UpdateCheck { channel: _ } => match updater {
+            Some(updater) => updater.send(Command::Check),
             None => emit(Outbound::UpdateState {
                 state: "off",
                 channel: None,
@@ -872,6 +873,11 @@ pub fn handle(
                 error: None,
             }),
         },
+        Inbound::UpdateSwitch { channel } => {
+            if let Some(updater) = updater {
+                updater.send(Command::Switch(channel));
+            }
+        }
         Inbound::UpdateApply => {
             if let Some(updater) = updater {
                 tv_upscaling::store(&paths.data).hold();

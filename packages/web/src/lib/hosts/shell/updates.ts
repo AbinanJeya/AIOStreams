@@ -1,5 +1,5 @@
 import { t } from '@lingui/core/macro';
-import type { UpdateChannelSetting } from '@/lib/settings';
+import { settings, type UpdateChannelSetting } from '@/lib/settings';
 import type { AppUpdates, UpdateState } from '..';
 import { appBridge, bridgeStore } from './bridge';
 
@@ -18,6 +18,16 @@ export const shellUpdates = (installs: boolean): AppUpdates => ({
   apply: () => appBridge()?.send({ type: 'update-apply' }),
   useStatus: status.use,
 });
+
+/** Fork: the PC app's, which can also become the official app. */
+export const desktopUpdates: AppUpdates = {
+  ...shellUpdates(false),
+  switchTo(channel) {
+    // The official app then follows the same channel. This one never reads it.
+    settings.app.updateChannel.write(channel);
+    appBridge()?.send({ type: 'update-switch', channel });
+  },
+};
 
 export const applyLabel = ({ installs }: AppUpdates) =>
   installs ? t`Install` : t`Restart now`;

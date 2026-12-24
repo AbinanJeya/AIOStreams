@@ -5,6 +5,10 @@ import { toast } from 'sonner';
 import { Select } from '@aiostreams/ui/select';
 import { Switch } from '@aiostreams/ui/switch';
 import { Button } from '@aiostreams/ui/button';
+import {
+  ConfirmationDialog,
+  useConfirmationDialog,
+} from '@aiostreams/ui/shared/confirmation-dialog';
 import { copyToClipboard } from '@aiostreams/ui/utils/clipboard';
 import {
   diagnosticsReport,
@@ -28,6 +32,76 @@ import {
 import { useServerInfo } from '@/lib/jellyfin/server-info';
 import { SettingsCard, SettingsRow } from './_components/settings-card';
 
+/** Fork: the page to get this app back from. */
+const FORK_URL =
+  'https://github.com/AbinanJeya/AIOStreams/releases/tag/desktop-nightly';
+
+function ForkChannel({
+  updates,
+  switchTo,
+}: {
+  updates: AppUpdates;
+  switchTo: NonNullable<AppUpdates['switchTo']>;
+}) {
+  const update = updates.useStatus();
+  const [asked, setAsked] = React.useState<'stable' | 'nightly' | null>(null);
+  const moving =
+    update?.state === 'checking' || update?.state === 'downloading';
+  const question = useConfirmationDialog({
+    title:
+      asked === 'nightly'
+        ? t`Switch to the official Nightly?`
+        : t`Switch to the official Stable?`,
+    description: (
+      <>
+        <Trans>
+          The app downloads the official version and restarts into it. Your
+          settings and sign-in stay, but everything Abzamers Fork adds goes
+          away.
+        </Trans>{' '}
+        <Trans>
+          The official app can't switch back. To return, run the installer from
+          the{' '}
+          <button
+            type="button"
+            className="underline"
+            onClick={() => window.open(FORK_URL, '_blank', 'noopener')}
+          >
+            Abzamers Fork download page
+          </button>
+          .
+        </Trans>
+      </>
+    ),
+    actionText: t`Switch and restart`,
+    onConfirm: () => asked && switchTo(asked),
+  });
+  return (
+    <>
+      <Select
+        label={t`Version`}
+        help={t`Stable and Nightly are the official app. Abzamers Fork is this one, with features of its own.`}
+        options={[
+          { value: 'stable', label: t`Stable` },
+          { value: 'nightly', label: t`Nightly` },
+          { value: 'fork', label: t`Abzamers Fork` },
+        ]}
+        value={(moving && update?.channel) || 'fork'}
+        disabled={moving || update?.state === 'off'}
+        onValueChange={(v) => {
+          if (v === 'stable' || v === 'nightly') setAsked(v);
+        }}
+      />
+      <ConfirmationDialog
+        {...question}
+        name="switch-app"
+        isOpen={!!asked}
+        close={() => setAsked(null)}
+      />
+    </>
+  );
+}
+
 function UpdatesCard({ updates }: { updates: AppUpdates }) {
   const [setting, setSetting] = useSetting(settings.app.updateChannel);
   const update = updates.useStatus();
@@ -37,16 +111,20 @@ function UpdatesCard({ updates }: { updates: AppUpdates }) {
   const button = 'w-full rounded-full sm:w-auto';
   return (
     <SettingsCard name="updates" title={t`Updates`} holds="local">
-      <Select
-        label={t`Channel`}
-        help={t`Nightly builds come from every change, ahead of releases, and can break.`}
-        options={[
-          { value: 'stable', label: t`Stable` },
-          { value: 'nightly', label: t`Nightly` },
-        ]}
-        value={channel}
-        onValueChange={(v) => setSetting(v as 'stable' | 'nightly')}
-      />
+      {updates.switchTo ? (
+        <ForkChannel updates={updates} switchTo={updates.switchTo} />
+      ) : (
+        <Select
+          label={t`Channel`}
+          help={t`Nightly builds come from every change, ahead of releases, and can break.`}
+          options={[
+            { value: 'stable', label: t`Stable` },
+            { value: 'nightly', label: t`Nightly` },
+          ]}
+          value={channel}
+          onValueChange={(v) => setSetting(v as 'stable' | 'nightly')}
+        />
+      )}
       <SettingsRow label={t`Status`} help={updateStatus(update, updates)}>
         {update?.state === 'ready' ? (
           <Button intent="white" className={button} onClick={updates.apply}>

@@ -13,7 +13,7 @@ import {
 import { shellDownloads } from './downloads';
 import { appEngine, keepSubtitleFont } from './player';
 import { desktopStreams } from './streams';
-import { shellUpdates } from './updates';
+import { desktopUpdates } from './updates';
 import { resolveYouTube } from './youtube';
 
 const discord: AppDiscord = {
@@ -133,7 +133,7 @@ export const desktopHost = appHost({
   },
   device: () => ({ name: appBridge()?.device }),
   player: appEngine,
-  updates: shellUpdates(false),
+  updates: desktopUpdates,
   discord,
   window: appWindow,
   nowPlaying: appNowPlaying,

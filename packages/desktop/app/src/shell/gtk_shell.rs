@@ -19,7 +19,7 @@ use crate::placement::{self, MIN_SIZE, Placement, SETTLE};
 use crate::updates::Updater;
 use crate::{
     App, Edge, Served, UserEvent, allowed_navigation, handle, platform, receive_script, serve,
-    start_downloads, start_external, start_player, start_torrents,
+    start_downloads, start_external, start_player, start_torrents, tv_upscaling,
 };
 use aiostreams_desktop_core::downloads::{Command as DownloadCommand, Downloads};
 
@@ -307,9 +307,10 @@ pub fn run(app: App) {
     let external = Rc::new(start_external(&paths, |message| {
         post(UserEvent::Emit(receive_script(&message)))
     }));
-    let updater = Rc::new(Updater::start(|message| {
-        post(UserEvent::Emit(receive_script(&message)))
-    }));
+    let updater = Rc::new(Updater::start(
+        tv_upscaling::store(&paths.data),
+        |message| post(UserEvent::Emit(receive_script(&message))),
+    ));
     let downloads = Rc::new(start_downloads(&paths, |message| {
         post(UserEvent::Emit(receive_script(&message)))
     }));

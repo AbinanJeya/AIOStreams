@@ -44,7 +44,8 @@
 **Builds and updates**
 - Upstream's changes are merged every 4 hours and the PC app is rebuilt with them. The TV app gets them with
   this fork's next change to it.
-- The PC app's own updater installs this fork's builds.
+- The PC app's own updater installs this fork's builds. Its installer replaces the official app and keeps
+  its settings, and Settings, Desktop app switches back to the official Stable or Nightly.
 - The TV app is tried on a TV emulator before each release, skipping and the PC's upscaling included.
 - An Android phone build for testing, which doesn't update itself, and the web app on
   [GitHub Pages](https://abinanjeya.github.io/AIOStreams/).

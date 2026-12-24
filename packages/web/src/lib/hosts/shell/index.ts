@@ -42,7 +42,7 @@ export function ShellSetup() {
         sentEngines = engines;
         shell.send({ type: 'engine-settings', ...JSON.parse(engines) });
       }
-      if (updateChannel.read() !== channel) {
+      if (!host.updates?.switchTo && updateChannel.read() !== channel) {
         channel = updateChannel.read();
         host.updates?.check(channel);
       }

@@ -175,7 +175,7 @@ export type ShellMessage =
   | {
       type: 'update-state';
       state: 'checking' | 'downloading' | 'ready' | 'current' | 'error' | 'off';
-      channel: 'stable' | 'nightly' | null;
+      channel: 'stable' | 'nightly' | 'fork' | null;
       version: string | null;
       error: string | null;
     }
