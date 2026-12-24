@@ -66,12 +66,11 @@ sleep 8; shot pc-9-page
 play 00000000000000000000000000000067
 sleep 8; shot pc-9-early
 # The Upscaler button, for another of the computer's.
-adb shell input keyevent KEYCODE_DPAD_DOWN KEYCODE_DPAD_DOWN; sleep 1; shot pc-9-controls
-adb shell input keyevent $(for n in $(seq 10); do echo KEYCODE_DPAD_RIGHT; done); sleep 1; shot pc-9-controls-right
-key DPAD_CENTER; shot pc-9-menu
+# In one go, as the controls go away by themselves.
+adb shell 'input keyevent KEYCODE_DPAD_DOWN; sleep 1; for n in 1 2 3 4 5 6 7 8 9 10; do input keyevent KEYCODE_DPAD_RIGHT; done; input keyevent KEYCODE_DPAD_CENTER'
+sleep 1; shot pc-9-menu
 key DPAD_DOWN DPAD_DOWN DPAD_CENTER; shot pc-9-picked
-for n in 1 2 3; do sleep 5; shot "pc-9-picked-$n"; done
-key BACK; sleep 1
+for n in 1 2 3 4; do sleep 5; shot "pc-9-picked-$n"; done
 # Without the computer the original goes on.
 pkill -f tv-pc.py; sleep 25; shot pc-10-gone
 # Again from the start, signing in from a phone that scans the code on the screen.
