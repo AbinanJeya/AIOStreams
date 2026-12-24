@@ -8,6 +8,8 @@ desktop-app changes, built on GitHub Actions.
 - **Name and logo.** The apps are called AIOAbzamer and have the logo in `branding/fork/`. The Windows
   package id, the settings folders and `aiostreams://` links stay upstream's, so it installs over the
   official app. A server that sends the official logo gets this one drawn in its place.
+- **Front page.** `.github/README.md` is what GitHub shows for this fork. The root `README.md` stays
+  upstream's, so its edits merge without conflicts.
 - **Custom libmpv (Windows x64).** `packages/desktop/fork.pin` names a VapourSynth-enabled
   libmpv-2.dll hosted on this fork's `libmpv-custom` release, which
   `packages/desktop/scripts/fork-swap-libmpv.ps1` swaps in after the stock libs are fetched.
