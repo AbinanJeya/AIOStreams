@@ -110,23 +110,10 @@
       <div class="splash-logo">
         <div class="splash-breath">
           <svg viewBox="0 0 1080 1080">
+            <!-- Flat colours: a gradient here crashed the Android emulator's graphics. -->
             <g transform="translate(240 240) scale(0.75)">
-              <defs>
-                <radialGradient
-                  id="disc"
-                  gradientUnits="userSpaceOnUse"
-                  cx="400"
-                  cy="400"
-                  r="400"
-                >
-                  <stop offset="0" stop-color="#1743A0" />
-                  <stop offset="0.75" stop-color="#0F3789" />
-                  <stop offset="0.95" stop-color="#0A2869" />
-                  <stop offset="0.96" stop-color="#071C4C" />
-                  <stop offset="1" stop-color="#05143A" />
-                </radialGradient>
-              </defs>
-              <circle cx="400" cy="400" r="400" fill="url(#disc)" />
+              <circle cx="400" cy="400" r="400" fill="#06173F" />
+              <circle cx="400" cy="400" r="384" fill="#103A90" />
               <circle
                 cx="400"
                 cy="400"
@@ -136,12 +123,15 @@
                 stroke-width="20"
               />
               <path
-                d="M372,140 L515,140 L544,664 L443,664 L440,572 L344,572 L321,664 L229,664 Z M429,277 L440,490 L367,490 Z"
-                fill="#fff"
-                fill-rule="evenodd"
+                fill="none"
                 stroke="#0B2A73"
                 stroke-width="24"
-                paint-order="stroke"
+                d="M372,140 L515,140 L544,664 L443,664 L440,572 L344,572 L321,664 L229,664 Z M429,277 L440,490 L367,490 Z"
+              />
+              <path
+                fill="#fff"
+                fill-rule="evenodd"
+                d="M372,140 L515,140 L544,664 L443,664 L440,572 L344,572 L321,664 L229,664 Z M429,277 L440,490 L367,490 Z"
               />
             </g>
           </svg>
