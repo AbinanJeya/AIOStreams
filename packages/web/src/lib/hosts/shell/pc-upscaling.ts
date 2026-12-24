@@ -1,6 +1,11 @@
 // Fork only: a computer's desktop app upscales anime for the TV app on the same network.
+// Its few texts are plain English: upstream's message catalogs don't have them.
+/* eslint-disable lingui/no-unlocalized-strings */
 import React from 'react';
-import { appBridge, bridgeStore } from './bridge';
+import { playingAnime, pcUpscalerSetting } from '@/lib/playback/upscaling';
+import { useSetting } from '@/lib/settings';
+import { appBridge, ask, bridgeStore } from './bridge';
+import type { Upscalers } from './upscalers';
 
 let pc: ReturnType<typeof bridgeStore<'pc-upscaling'>> | undefined;
 let tv: ReturnType<typeof bridgeStore<'tv-upscaling'>> | undefined;
@@ -22,6 +27,15 @@ export const tellPcNext = (
   url: string,
   headers?: Record<string, string>
 ) => askPc({ action: 'next', key, url, headers });
+
+/** What may be about to play, which the computer makes the start of. */
+export const tellPcEarly = (video: {
+  key: string;
+  url: string;
+  headers?: Record<string, string>;
+  positionMs: number;
+  upscaler: string;
+}) => askPc({ action: 'early', ...video });
 export const forgetPc = () => askPc({ action: 'forget' });
 
 /** On a TV: the computer it is paired with. Null anywhere else. */
@@ -33,6 +47,66 @@ export function usePcUpscaling() {
   }, [on]);
   const state = store.use();
   return on ? state : null;
+}
+
+const RESULT_EVERY_MS = 1500;
+/** An AI engine for a new picture size takes minutes. */
+const RESULT_WITHIN_MS = 10 * 60_000;
+
+/**
+ * The paired computer's upscalers for what plays, null without one. A pick stays for all anime, or for
+ * everything else, and `notice` tells what came of it.
+ */
+export function usePcUpscalers(
+  enabled: boolean,
+  notice: (text: string) => void
+): Upscalers | null {
+  const state = usePcUpscaling();
+  const forAnime = playingAnime();
+  const [value, setValue] = useSetting(pcUpscalerSetting(forAnime));
+  const watching = React.useRef(0);
+  React.useEffect(() => () => void window.clearTimeout(watching.current), []);
+  if (!enabled || !state?.name || !state.upscalers?.length) return null;
+
+  const watch = (until: number, before = '') => {
+    window.clearTimeout(watching.current);
+    watching.current = window.setTimeout(async () => {
+      const answer = await ask({ type: 'player-stats' }, 'player-stats', {
+        timeoutMs: 5000,
+      }).catch(() => null);
+      const now = String(answer?.stats.pcUpscaling ?? '');
+      if (/^on\b/.test(now)) return notice('Upscaler on');
+      if (now.startsWith('off,')) return notice(`Upscaler ${now}`);
+      // Said once, as it can take minutes.
+      const word = now.split('.')[0];
+      if (word === 'preparing' && before !== word)
+        notice('Preparing this upscaler. The first time takes minutes.');
+      if (Date.now() < until) watch(until, word);
+    }, RESULT_EVERY_MS);
+  };
+  return {
+    options: [
+      {
+        id: 'auto',
+        label: 'Automatic',
+        detail: forAnime
+          ? `${state.name}'s choice for anime`
+          : 'Only anime is upscaled',
+      },
+      ...state.upscalers,
+      { id: 'off', label: 'Off' },
+    ],
+    value,
+    select: (id) => {
+      const pick = id || 'auto';
+      setValue(pick);
+      window.clearTimeout(watching.current);
+      if (pick === 'off' || (pick === 'auto' && !forAnime))
+        return notice('Upscaler off');
+      notice('Upscaler starting…');
+      watch(Date.now() + RESULT_WITHIN_MS);
+    },
+  };
 }
 
 const askTv = (fields: Record<string, unknown> = {}) =>

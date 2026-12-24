@@ -28,21 +28,24 @@ use windows_sys::Win32::Storage::FileSystem::{
 use windows_sys::Win32::System::DataExchange::COPYDATASTRUCT;
 use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleW, LoadLibraryW};
 use windows_sys::Win32::System::Power::{
-    ES_CONTINUOUS, ES_SYSTEM_REQUIRED, SetThreadExecutionState,
+    CallNtPowerInformation, ES_CONTINUOUS, ES_DISPLAY_REQUIRED, ES_SYSTEM_REQUIRED,
+    SetThreadExecutionState, SystemExecutionState,
 };
 use windows_sys::Win32::System::Registry::{
     HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, REG_SZ, RRF_RT_REG_DWORD, RRF_RT_REG_SZ,
     RegDeleteKeyValueW, RegDeleteTreeW, RegGetValueW, RegSetKeyValueW,
 };
 use windows_sys::Win32::System::SystemInformation::{
-    GetLocalTime, GlobalMemoryStatusEx, MEMORYSTATUSEX,
+    GetLocalTime, GetTickCount, GlobalMemoryStatusEx, MEMORYSTATUSEX,
 };
-use windows_sys::Win32::System::Threading::CreateMutexW;
+use windows_sys::Win32::System::Threading::{CREATE_NO_WINDOW, CreateMutexW};
 use windows_sys::Win32::System::WindowsProgramming::DRIVE_FIXED;
 use windows_sys::Win32::UI::Controls::Dialogs::{
     GetOpenFileNameW, OFN_FILEMUSTEXIST, OFN_NOCHANGEDIR, OFN_PATHMUSTEXIST, OPENFILENAMEW,
 };
-use windows_sys::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture};
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+    GetLastInputInfo, LASTINPUTINFO, ReleaseCapture, SetCapture,
+};
 use windows_sys::Win32::UI::Shell::{
     DefSubclassProc, RemoveWindowSubclass, SetCurrentProcessExplicitAppUserModelID,
     SetWindowSubclass, ShellExecuteW,
@@ -293,6 +296,48 @@ pub fn keep_running(on: bool) {
         ES_CONTINUOUS
     };
     unsafe { SetThreadExecutionState(state) };
+}
+
+/// Fork: nobody has touched the computer for a while, no video keeps its screen on, and its graphics
+/// card has nothing to do, which isn't asked of one already `working` for this app.
+pub fn unused(working: bool) -> bool {
+    use std::os::windows::process::CommandExt;
+    const AWAY_MS: u32 = 10 * 60 * 1000;
+    const QUIET_PERCENT: u32 = 10;
+    let mut input = LASTINPUTINFO {
+        cbSize: size_of::<LASTINPUTINFO>() as u32,
+        dwTime: 0,
+    };
+    let mut kept_on = 0u32;
+    // SAFETY: each writes only the value it is given, whose size it is told.
+    let (away, asked) = unsafe {
+        (
+            GetLastInputInfo(&mut input) != 0
+                && GetTickCount().wrapping_sub(input.dwTime) > AWAY_MS,
+            CallNtPowerInformation(
+                SystemExecutionState,
+                std::ptr::null(),
+                0,
+                (&raw mut kept_on).cast(),
+                size_of::<u32>() as u32,
+            ) == 0,
+        )
+    };
+    if !away || !asked || kept_on & ES_DISPLAY_REQUIRED != 0 {
+        return false;
+    }
+    working
+        || std::process::Command::new("nvidia-smi")
+            .args([
+                "--query-gpu=utilization.gpu",
+                "--format=csv,noheader,nounits",
+            ])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output()
+            .ok()
+            .and_then(|o| String::from_utf8(o.stdout).ok())
+            .and_then(|text| text.lines().next()?.trim().parse::<u32>().ok())
+            .is_some_and(|busy| busy < QUIET_PERCENT)
 }
 
 /// Fork: the computer's own drives by their roots, with the bytes free on each.

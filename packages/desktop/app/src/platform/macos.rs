@@ -1176,6 +1176,10 @@ pub fn run_at_login(_argument: Option<&str>) {}
 
 pub fn keep_running(_on: bool) {}
 
+pub fn unused(_working: bool) -> bool {
+    false
+}
+
 /// Fork: only Windows upscales for TVs.
 pub fn drives() -> Vec<(PathBuf, u64)> {
     Vec::new()

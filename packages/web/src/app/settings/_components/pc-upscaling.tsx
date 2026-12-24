@@ -36,7 +36,7 @@ export function PcUpscalingCard() {
       <SettingsCard name="pc-upscaling" title="Upscaling by a computer">
         <SettingsRow
           label={`Paired with ${name}`}
-          help="Anime up to 1080p starts as it is, and changes to the computer's larger picture once that is ready. The next episode is made ahead, so it can start with it. The computer has to be on. Without it, everything plays as it is."
+          help="Video up to 1080p starts as it is, and changes to the computer's larger picture once that is ready, with no break in the sound. It starts on a title when you open its page, and on the next episode while you watch. Only anime is upscaled, unless you pick an upscaler for something else with the Upscaler button in the player. The computer has to be on. Without it, everything plays as it is."
         >
           <Button intent="gray-outline" onClick={forgetPc}>
             Unpair
@@ -101,7 +101,7 @@ export function TvUpscalingCard() {
       <Switch
         side="right"
         label="Upscale for my TV"
-        help="AIOAbzamer on a TV on the same network can have this computer upscale anime for it. It works in the background and starts with Windows, so AIOStreams can stay closed. It uses the Anime upscaler above where that is an AI one."
+        help="AIOAbzamer on a TV on the same network can have this computer upscale anime for it. It works in the background and starts with Windows, so AIOStreams can stay closed. It uses the Anime upscaler above where that is an AI one, and the TV can pick others. While nobody uses this computer, it gets its upscalers ready for the usual picture sizes."
         value={enabled}
         onValueChange={upscaleForTvs}
       />

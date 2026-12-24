@@ -18,8 +18,15 @@ import `is`.xyz.mpv.AudioDecoder
  * Media3's FFmpeg extension (Apache 2.0).
  */
 @OptIn(UnstableApi::class)
-internal class FfmpegAudioRenderer(handler: Handler?, listener: AudioRendererEventListener?, sink: AudioSink) :
-    DecoderAudioRenderer<FfmpegAudioDecoder>(handler, listener, sink) {
+internal class FfmpegAudioRenderer(
+    handler: Handler?,
+    listener: AudioRendererEventListener?,
+    sink: AudioSink,
+    /** Fork: the sound waits for a computer's picture. */
+    private val waits: () -> Boolean,
+) : DecoderAudioRenderer<FfmpegAudioDecoder>(handler, listener, sink) {
+    override fun isReady() = !waits() && super.isReady()
+
     override fun getName() = "FfmpegAudioRenderer"
 
     override fun supportsFormatInternal(format: Format): Int {

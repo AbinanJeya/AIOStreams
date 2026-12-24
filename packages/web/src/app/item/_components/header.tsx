@@ -42,6 +42,7 @@ import {
   usePreloadVersions,
   useVersionPicker,
 } from '@/features/versions/version-picker';
+import { usePcEarly } from '@/features/versions/pc-early';
 import { useEpisodeChoice } from '@/features/downloads/choose-episodes';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
 import { useHold } from '@/hooks/use-hold';
@@ -187,6 +188,7 @@ export function Header({
         ? item
         : undefined;
   usePreloadVersions(target);
+  usePcEarly(target ?? (item.Type === 'Episode' ? item : undefined));
   const resumeMs = ticksToMs(target?.UserData?.PlaybackPositionTicks);
   const code =
     target?.Type === 'Episode'

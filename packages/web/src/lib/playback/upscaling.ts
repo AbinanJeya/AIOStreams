@@ -33,6 +33,16 @@ export const playingAnime = () => anime;
 export const upscalingOn = () =>
   picked ?? (anime && settings.video.upscaling.read());
 
+/** Fork: where a TV keeps its pick of a paired computer's upscaler for this kind of video. */
+export const pcUpscalerSetting = (forAnime = anime) =>
+  forAnime ? settings.video.pcAnimeUpscaler : settings.video.pcLiveUpscaler;
+
+/** Fork: what a paired computer does for this kind of video: anime only, unless picked otherwise. */
+export function pcUpscaler(forAnime = anime): string {
+  const pick = pcUpscalerSetting(forAnime).read();
+  return pick === 'auto' && !forAnime ? 'off' : pick;
+}
+
 /** Fork: whether the web player upscales what it shows. */
 export const webUpscaling = createLive(false);
 
@@ -41,14 +51,18 @@ export function pickUpscaling(on: boolean): void {
   changed();
 }
 
+export function useIsAnime(item: BaseItemDto | undefined): boolean {
+  const season = useItem(item?.SeasonId ?? '');
+  const show = useItem(item?.SeriesId ?? '');
+  return isAnime(item) || isAnime(season.data) || isAnime(show.data);
+}
+
 /**
  * Before the file loads, so the app's player starts with the right picture. An episode also goes by
  * its season, which carries anime ids from the server's anime database when its show has none.
  */
 export function usePlayingAnime(item: BaseItemDto): void {
-  const season = useItem(item.SeasonId ?? '');
-  const show = useItem(item.SeriesId ?? '');
-  const value = isAnime(item) || isAnime(season.data) || isAnime(show.data);
+  const value = useIsAnime(item);
   React.useLayoutEffect(() => {
     picked = null;
     changed();

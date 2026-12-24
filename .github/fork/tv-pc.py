@@ -12,6 +12,8 @@ from pathlib import Path
 
 # The address the TV sends only leads there from inside the emulator.
 VIDEO = "http://127.0.0.1:8080/anime.mkv"
+# A second one has its picture in grey, to tell the pick apart.
+UPSCALERS = [{"name": "upscaler-anime-4k", "label": "Anime: inverted"}, {"name": "upscaler-grey", "label": "Live action: grey"}]
 FRAMES, FPS = 48, 24000 / 1001
 PIECE = FRAMES / FPS
 videos = {}
@@ -31,7 +33,7 @@ def work(video, position_ms=0):
     video["firsts"].append(piece)
     video["worker"] = subprocess.Popen([
         "ffmpeg", "-loglevel", "error", "-copyts", "-ss", f"{start:.6f}", "-i", VIDEO, "-an", "-sn",
-        "-vf", "fps=24000/1001,negate", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "30", "-pix_fmt", "yuv420p",
+        "-vf", "fps=24000/1001," + ("hue=s=0" if video["upscaler"] == "upscaler-grey" else "negate"), "-c:v", "libx264", "-preset", "ultrafast", "-crf", "30", "-pix_fmt", "yuv420p",
         "-g", str(FRAMES), "-keyint_min", str(FRAMES), "-sc_threshold", "0", "-bf", "0", "-muxdelay", "0",
         "-muxpreload", "0", "-f", "hls", "-hls_time", f"{PIECE - 0.1:.3f}", "-hls_list_size", "0", "-hls_flags",
         "temp_file", "-start_number", str(piece), "-hls_segment_filename", f"{folder}/%d.ts", f"{folder}/{piece}.m3u8"])
@@ -48,8 +50,8 @@ def made(video):
     return found
 
 
-def video_for(key):
-    return videos.setdefault(key, {"key": key, "worker": None, "dir": tempfile.mkdtemp(), "firsts": [], "duration": None})
+def video_for(key, upscaler="auto"):
+    return videos.setdefault((key, upscaler), {"key": key, "upscaler": upscaler, "worker": None, "dir": tempfile.mkdtemp(), "firsts": [], "duration": None})
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -63,7 +65,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def play(self, video):
         now["video"] = video
-        self.answer({"session": "test", "pieceMs": PIECE * 1000, "durationMs": video["duration"]})
+        self.answer({"session": "test", "pieceMs": PIECE * 1000, "durationMs": video["duration"], "upscalers": UPSCALERS})
 
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or "{}")
@@ -71,22 +73,28 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/pair":
                 right = body["code"] == "424242"
                 return self.answer({"token": "made-up", "name": "Test PC"} if right else {}, 200 if right else 403)
+            if self.path == "/early":
+                print(self.path, json.dumps(body), flush=True)
+                video = video_for(body["key"], body["upscaler"])
+                video["duration"] = 240000
+                work(video, body["positionMs"])
+                return self.answer({})
             if self.path in ("/start", "/resume"):
                 if self.headers.get("Authorization") != "Bearer made-up":
                     return self.answer({}, 403)
                 print(self.path, json.dumps(body), flush=True)
                 if self.path == "/resume":
-                    video = videos.get(body["key"])
+                    video = videos.get((body["key"], body["upscaler"]))
                     if not video or not video["duration"] or sum(to - first for first, to in made(video)) < 4:
                         return self.answer({"error": "not ready"})
                     return self.play(video)
-                video = video_for(body["key"])
+                video = video_for(body["key"], body["upscaler"])
                 video["duration"] = body["durationMs"]
                 work(video, body["positionMs"])
                 return self.play(video)
             if self.path == "/s/test/next":
                 print(self.path, json.dumps(body), flush=True)
-                video = video_for(body["key"])
+                video = video_for(body["key"], now["video"]["upscaler"])
                 video["duration"] = now["video"]["duration"]
                 # As while a hard drive wakes, which the TV has to put up with.
                 time.sleep(7)
@@ -96,6 +104,8 @@ class Handler(BaseHTTPRequestHandler):
             self.answer({})
 
     def do_GET(self):
+        if self.path == "/paired":
+            return self.answer({"name": "Test PC", "upscalers": UPSCALERS})
         if self.path == "/s/test/state":
             with lock:
                 ready = [[first * PIECE * 1000, to * PIECE * 1000] for first, to in made(now["video"]) if to > first]

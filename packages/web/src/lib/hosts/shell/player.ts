@@ -15,7 +15,11 @@ import {
   subtitleScale,
 } from '@/lib/subtitles/style';
 import { parseChapters } from '@/lib/playback/chapters';
-import { playingAnime, upscalingOn } from '@/lib/playback/upscaling';
+import {
+  pcUpscaler,
+  playingAnime,
+  upscalingOn,
+} from '@/lib/playback/upscaling';
 import type { Span } from '@/lib/subtitles/align';
 import {
   ownTrackLabel,
@@ -570,6 +574,7 @@ export function playerSettings() {
     cacheMb: Number(settings.player.cacheSize.read()) || 0,
     upscaling: upscalingOn(),
     anime: playingAnime(),
+    pcUpscaler: pcUpscaler(),
     animeUpscaler: video.animeUpscaler.read(),
     liveUpscaler: video.liveUpscaler.read(),
     frameRate: video.frameRate.read(),

@@ -19,7 +19,7 @@ EPISODES = [{"Id": "%032x" % (100 + n), "Name": f"Episode number {n}", "Type": "
              "IndexNumber": n, "PremiereDate": f"2020-01-0{n}T00:00:00Z", "UserData": UNSEEN, "ImageTags": {}}
             for n in range(1, 7)]
 # Anime, which a computer upscales.
-for episode in EPISODES[:2]:
+for episode in EPISODES[:3]:
     episode["ProviderIds"] = {"AniList": "1"}
     episode["RunTimeTicks"] = 2400000000
 SOURCE = {"Id": "%032x" % 900, "Name": "anime", "Type": "Default", "Protocol": "Http", "Container": "mkv",

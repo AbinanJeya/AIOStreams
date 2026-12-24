@@ -25,7 +25,7 @@ internal class BufferControl(private val cache: StreamCache) : LoadControl {
     private val heapBytes = (Runtime.getRuntime().maxMemory() / 5).coerceIn(MIN_HEAP_BYTES, MAX_HEAP_BYTES).toInt()
     private val largeHeapBytes = (Runtime.getRuntime().maxMemory() / 3).coerceIn(MIN_HEAP_BYTES, MAX_PC_BYTES).toInt()
 
-    /** Fork: a computer's upscaled picture plays, larger than the file and not in the cache. */
+    /** Fork: a computer's picture shows, for which the file's own is held from its last keyframe on. */
     @Volatile
     var pcPicture = false
     private var stalls = 0

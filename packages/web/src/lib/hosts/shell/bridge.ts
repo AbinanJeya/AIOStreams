@@ -195,6 +195,8 @@ export type ShellMessage =
       busy: boolean;
       error: 'none' | 'code' | 'unreachable' | null;
       found: { name: string; address: string }[];
+      /** What it can upscale with; an app from before says nothing of them. */
+      upscalers?: { id: string; label: string }[];
     }
   /** Fork: whether this computer upscales for TVs, and what a TV needs to pair with it. */
   | {

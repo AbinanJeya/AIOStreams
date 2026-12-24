@@ -845,6 +845,15 @@ export const settings = {
       'auto'
     ),
     liveUpscaler: device<string>('aiostreams-web-video-live-upscaler', 'auto'),
+    /** Fork: on a TV, `auto`, `off` or one of the paired computer's upscalers, for each as well. */
+    pcAnimeUpscaler: device<string>(
+      'aiostreams-web-video-pc-anime-upscaler',
+      'auto'
+    ),
+    pcLiveUpscaler: device<string>(
+      'aiostreams-web-video-pc-live-upscaler',
+      'auto'
+    ),
     hdrOutput: device<boolean>('aiostreams-web-video-hdr-output', false),
   },
   audio: {

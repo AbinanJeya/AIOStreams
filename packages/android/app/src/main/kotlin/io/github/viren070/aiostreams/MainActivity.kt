@@ -334,7 +334,9 @@ class MainActivity : ComponentActivity() {
                 message["tunneling"]?.jsonPrimitive?.booleanOrNull?.let { playback.tunneling = it }
                 message["dolbyVision"]?.jsonPrimitive?.booleanOrNull?.let { playback.dolbyVision = it }
                 message["upscaling"]?.jsonPrimitive?.booleanOrNull?.let { playback.upscaling = it }
-                message["anime"]?.jsonPrimitive?.booleanOrNull?.let { on -> runOnUiThread { playback.anime = on } }
+                message["pcUpscaler"]?.jsonPrimitive?.contentOrNull?.let { picked ->
+                    runOnUiThread { playback.pcUpscaler = picked.takeUnless { it == "off" } }
+                }
                 playback.sound = Sound(
                     dialogueBoost = message["dialogueBoost"]?.jsonPrimitive?.intOrNull ?: 0,
                     nightMode = message["nightMode"]?.jsonPrimitive?.booleanOrNull == true,

@@ -74,6 +74,11 @@ fn serve(config_dir: &Path, data_dir: &Path) {
             "0.0.0.0"
         },
         awake: platform::keep_running,
+        idle: if std::env::var_os("AIOSTREAMS_TV_DIR").is_some() {
+            |_| std::env::var_os("AIOSTREAMS_TV_IDLE").is_some()
+        } else {
+            platform::unused
+        },
     };
     if let Err(e) = tv_upscaling::serve(setup) {
         log::warn!("not serving: {e}");

@@ -30,6 +30,8 @@ internal class DeviceAudioRenderer(
     eventListener: AudioRendererEventListener,
     audioSink: AudioSink,
     private val audio: AudioOutput,
+    /** Fork: the sound waits for a computer's picture. */
+    private val waits: () -> Boolean,
 ) : MediaCodecAudioRenderer(context, codecAdapterFactory, codecSelector, enableDecoderFallback, eventHandler, eventListener, audioSink) {
     override fun supportsFormat(mediaCodecSelector: MediaCodecSelector, format: Format) =
         if (audio.decodesForSpeed(format)) {
@@ -40,6 +42,8 @@ internal class DeviceAudioRenderer(
 
     override fun shouldSkipDecoderInputBuffer(buffer: DecoderInputBuffer) =
         codecInfo?.mimeType in SETTLING && buffer.timeUs < lastResetPositionUs - SETTLE_US
+
+    override fun isReady() = !waits() && super.isReady()
 
     private companion object {
         val SETTLING = setOf(MimeTypes.AUDIO_OPUS, MimeTypes.AUDIO_VORBIS)
