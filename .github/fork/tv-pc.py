@@ -38,7 +38,7 @@ def work(video, position_ms=0):
     video["worker"] = subprocess.Popen([
         # The TV is on the same few processors.
         "nice", "-n", "19", "ffmpeg", "-threads", "1", "-loglevel", "error", "-copyts", "-ss", f"{start:.6f}", "-i", VIDEO, "-an", "-sn",
-        "-vf", "fps=24000/1001," + ("hue=s=0" if video["upscaler"] in ("upscaler-grey", "auto-live") else "negate"), "-c:v", "libx264", "-preset", "ultrafast", "-crf", "30", "-pix_fmt", "yuv420p",
+        "-vf", "fps=24000/1001," + ("hue=s=0" if video["upscaler"] in ("upscaler-grey", "auto-live") else "negate"), "-c:v", "libx264", "-threads", "1", "-preset", "ultrafast", "-crf", "30", "-pix_fmt", "yuv420p",
         "-g", str(FRAMES), "-keyint_min", str(FRAMES), "-sc_threshold", "0", "-bf", "0", "-muxdelay", "0",
         "-muxpreload", "0", "-f", "hls", "-hls_time", f"{PIECE - 0.1:.3f}", "-hls_list_size", "0", "-hls_flags",
         "temp_file", "-start_number", str(piece), "-hls_segment_filename", f"{folder}/%d.ts", f"{folder}/{piece}.m3u8"])

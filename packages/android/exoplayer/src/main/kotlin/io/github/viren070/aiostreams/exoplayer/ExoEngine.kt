@@ -102,7 +102,7 @@ class ExoEngine(private val context: Context, private val pc: PcLink? = null) : 
     private val data = DefaultDataSource.Factory(context, cache.factory)
     private val frames = VideoFrames()
     private val subtitles = Subtitles(context, frames, cache, DefaultDataSource.Factory(context, http))
-    private val audio = AudioOutput { pc?.name != null }
+    private val audio = AudioOutput()
     private val tracks = ExoTracks()
     private val events = Events()
     private val selector = object : DefaultTrackSelector(context) {
