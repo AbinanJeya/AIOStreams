@@ -92,10 +92,11 @@ cp videos.log pc.log tv/ 2>/dev/null
 # A computer that is only slow to answer keeps its picture: it went away just once.
 [ "$(grep -c "stopped answering" tv/logcat.txt)" = 1 ] || { echo "::error::The app gave up on a slow computer"; exit 1; }
 # The next episode, ready before it opened, has to have kept the computer's picture for a while.
-sed -n "/computer's picture from 0 ms/,\$p" tv/logcat.txt | grep -m1 "back to the original" | grep -q "stopped answering" ||
+sed -n "/computer's picture from 0 ms/,\$p" tv/logcat.txt | grep -v "turned off" | grep -m1 "back to the original" | grep -q "stopped answering" ||
   { echo "::error::The next episode didn't keep the computer's picture"; exit 1; }
 grep -m1 "computer's picture from" tv/change.txt || { echo "::error::The computer's picture never showed"; exit 1; }
 ! grep "playback waits" tv/change.txt || { echo "::error::The sound stopped for the computer's picture"; exit 1; }
+# Leaves the computer going away out, which is followed by the test's end.
 sed -n '/original: turned off/,/stopped answering/p' tv/logcat.txt >tv/picked.txt
 [ -s tv/picked.txt ] && ! grep "playback waits" tv/picked.txt || { echo "::error::The sound stopped for another upscaler"; exit 1; }
 ! grep -E "FATAL EXCEPTION|Fatal signal" tv/logcat.txt || exit 1

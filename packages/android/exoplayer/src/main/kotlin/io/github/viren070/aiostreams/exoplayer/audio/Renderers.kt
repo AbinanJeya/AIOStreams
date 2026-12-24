@@ -47,6 +47,10 @@ internal class Renderers(
         out += FfmpegAudioRenderer(eventHandler, eventListener, audioSink) { clock.waiting }
     }
 
+    init {
+        setAllowedVideoJoiningTimeMs(JOINING_MS)
+    }
+
     override fun buildMiscellaneousRenderers(
         context: Context,
         eventHandler: Handler,
@@ -57,6 +61,12 @@ internal class Renderers(
     }
 
     private companion object {
+        /**
+         * Fork: how long the sound plays on for the file's picture to come back from under a computer's, which
+         * is decoded from a keyframe that can be ten seconds back.
+         */
+        const val JOINING_MS = 15_000L
+
         /** The DTS types FFmpeg decodes. */
         val DTS = setOf(MimeTypes.AUDIO_DTS, MimeTypes.AUDIO_DTS_EXPRESS, MimeTypes.AUDIO_DTS_HD)
     }
