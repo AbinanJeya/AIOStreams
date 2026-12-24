@@ -33,8 +33,12 @@ class PcLink(context: Context) {
     /** A stretch the computer has ready. */
     internal class Ready(val fromMs: Double, val toMs: Double)
 
-    /** One of the upscalers it has, by the name it knows it by. */
-    class Upscaler(val id: String, val label: String)
+    /** One of the upscalers it has, by the name it knows it by, and the frames it makes in a second by the video's size. */
+    class Upscaler(val id: String, val label: String, private val speeds: Map<String, Double>) {
+        internal fun tooSlow(video: Playing) = speeds["${video.width}x${video.height}"]?.let { it < video.frameRate } ?: false
+    }
+
+    internal class Playing(val width: Int, val height: Int, val frameRate: Double)
 
     internal class Report(val ready: List<Ready>, val building: Boolean, val failed: String?)
     internal class Session(val url: String, val pieceMs: Double, val durationMs: Long)
@@ -44,6 +48,10 @@ class PcLink(context: Context) {
 
     /** The videos it was told of, and so may have ready before they play, by their keys. */
     internal val known: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    /** What plays on this TV now. */
+    @Volatile
+    internal var playing: Playing? = null
 
     private val saved = context.getSharedPreferences("pc-upscaling", Context.MODE_PRIVATE)
 
@@ -60,6 +68,9 @@ class PcLink(context: Context) {
     val upscalers: List<Upscaler>
         get() = saved.getString("upscalers", null)?.let { runCatching { upscalersIn(Json.parseToJsonElement(it)) }.getOrNull() }.orEmpty()
 
+    /** The computer is known not to keep up with what plays now with it. */
+    fun tooSlow(upscaler: Upscaler) = playing?.let(upscaler::tooSlow) ?: false
+
     /** Asks it for its upscalers again; quietly nothing where it is off. */
     fun refresh() {
         val base = base ?: return
@@ -74,7 +85,8 @@ class PcLink(context: Context) {
 
     private fun upscalersIn(list: JsonElement) = list.jsonArray.mapNotNull {
         val id = it.jsonObject.text("name") ?: return@mapNotNull null
-        Upscaler(id, it.jsonObject.text("label") ?: id)
+        val speeds = (it.jsonObject["speeds"] as? JsonObject)?.mapNotNull { (size, fps) -> fps.jsonPrimitive.doubleOrNull?.let { size to it } }
+        Upscaler(id, it.jsonObject.text("label") ?: id, speeds.orEmpty().toMap())
     }
 
     /** The computers that answer within a moment. */

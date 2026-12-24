@@ -27,6 +27,8 @@ export interface Upscalers {
   options: Track[];
   value: string;
   select(id: string | null): void;
+  /** Asks for the options again, as they can change with what plays. */
+  refresh?(): void;
 }
 
 /** Null until the app answers, and where mpv.conf has no upscaler profiles. */

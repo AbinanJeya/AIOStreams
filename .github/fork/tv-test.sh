@@ -105,6 +105,7 @@ sed -n "/computer's picture from 0 ms/,\$p" tv/logcat.txt | grep -v "turned off"
 grep -m1 "computer's picture from" tv/change.txt || { echo "::error::The computer's picture never showed"; exit 1; }
 ! waits_at "computer's picture from [1-9]" tv/logcat.txt || { echo "::error::The sound stopped for the computer's picture"; exit 1; }
 grep -q "original: turned off" tv/logcat.txt || { echo "::error::No other upscaler was picked"; exit 1; }
+! grep -q "upscaler-slow" pc.log || { echo "::error::An upscaler that is too slow could be picked"; exit 1; }
 ! waits_at "original: turned off" tv/logcat.txt || { echo "::error::The sound stopped for another upscaler"; exit 1; }
 ! grep -E "FATAL EXCEPTION|Fatal signal" tv/logcat.txt || exit 1
 # Each step has to have got as far as asking for what it shows.

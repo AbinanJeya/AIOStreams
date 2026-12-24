@@ -247,6 +247,7 @@ class ExoEngine(private val context: Context, private val pc: PcLink? = null) : 
         val playing = url != null
         url = null
         pcPicture?.end()
+        pc?.playing = null
         // A live link still being told apart would start once that answers.
         opens++
         selector.tracksKnown = false
@@ -526,6 +527,7 @@ class ExoEngine(private val context: Context, private val pc: PcLink? = null) : 
         if (url != null) listener?.onEnded("stop", null, null)
         main.removeCallbacks(pickUpscaler)
         pcPicture?.end()
+        pc?.playing = null
         this.request = request
         http.setDefaultRequestProperties(request.headers)
         link.setDefaultRequestProperties(request.headers)
@@ -851,6 +853,10 @@ class ExoEngine(private val context: Context, private val pc: PcLink? = null) : 
         override fun onTracksChanged(tracks: Tracks) {
             this@ExoEngine.tracks.update(tracks)
             if (!tracks.isEmpty) selector.tracksKnown = true
+            // Fork: a film's rate where the file doesn't say.
+            this@ExoEngine.tracks.video()?.let { video ->
+                pc?.playing = PcLink.Playing(video.width, video.height, video.frameRate.takeIf { it > 0 }?.toDouble() ?: FILM_FPS)
+            }
             if (!chosen && !this@ExoEngine.tracks.isEmpty()) {
                 chosen = true
                 Failures.undecodable(tracks)?.let { error ->
@@ -965,6 +971,7 @@ class ExoEngine(private val context: Context, private val pc: PcLink? = null) : 
     }
 
     private companion object {
+        const val FILM_FPS = 24000 / 1001.0
         const val TAG = "exo"
 
         /** Fork: from a pick of an upscaler until it is asked for. */

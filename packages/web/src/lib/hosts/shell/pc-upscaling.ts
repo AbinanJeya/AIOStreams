@@ -93,10 +93,16 @@ export function usePcUpscalers(
           ? `${state.name}'s choice for anime`
           : 'Only anime is upscaled',
       },
-      ...state.upscalers,
+      ...state.upscalers.map(({ id, label, tooSlow }) => ({
+        id,
+        label,
+        detail: tooSlow ? 'Too slow for this video' : undefined,
+        disabled: tooSlow,
+      })),
       { id: 'off', label: 'Off' },
     ],
     value,
+    refresh: () => askPc({ action: 'status' }),
     select: (id) => {
       const pick = id || 'auto';
       setValue(pick);

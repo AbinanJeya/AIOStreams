@@ -13,7 +13,10 @@ from pathlib import Path
 # The address the TV sends only leads there from inside the emulator.
 VIDEO = "http://127.0.0.1:8080/anime.mkv"
 # A second one has its picture in grey, to tell the pick apart.
-UPSCALERS = [{"name": "upscaler-anime-4k", "label": "Anime: inverted"}, {"name": "upscaler-grey", "label": "Live action: grey"}]
+# The one in between is too slow for the test video, so the menu has to step over it.
+UPSCALERS = [{"name": "upscaler-anime-4k", "label": "Anime: inverted", "speeds": {"1280x720": 80.0}},
+             {"name": "upscaler-slow", "label": "Live action: slow", "speeds": {"1280x720": 14.0}},
+             {"name": "upscaler-grey", "label": "Live action: grey"}]
 FRAMES, FPS = 48, 24000 / 1001
 PIECE = FRAMES / FPS
 videos = {}

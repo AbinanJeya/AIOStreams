@@ -58,6 +58,12 @@ const QUIET: Duration = Duration::from_secs(45);
 const BUILD_LIMIT: Duration = Duration::from_secs(600);
 /// How long a worker is timed before it can be told to be too slow, in seconds.
 const SPEED_AFTER: f64 = 10.0;
+/// How long, in seconds, a speed is believed that was seen while the computer may have been busy
+/// with other things, and how long until one from when it wasn't is measured again.
+const BUSY_SPEED_FOR: u64 = 6 * 3600;
+const SPEED_FOR: u64 = 7 * 24 * 3600;
+/// Measured this many times as fast as a video needs, an engine isn't what holds it up.
+const PLENTY: f64 = 1.2;
 /// How much is made of a video that may be about to play, and how long that stays worth it.
 const EARLY_PIECES: u64 = 60;
 const EARLY_FOR: Duration = Duration::from_secs(600);
@@ -70,6 +76,8 @@ const SIZES: [(u32, u32); 6] = [
     (1920, 800),
     (1920, 804),
 ];
+/// The frame rate they are timed with.
+const WARM_FPS: f64 = 24.0;
 /// How often to see whether nobody uses the computer.
 const IDLE_EVERY: Duration = Duration::from_secs(20);
 const MAX_CONNECTIONS: usize = 32;
@@ -279,6 +287,35 @@ fn choose<'a>(
 
 fn engine_for(width: u64, height: u64, vf: &str) -> String {
     format!("{width}x{height} {vf}")
+}
+
+/// How fast an engine is.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+struct Speed {
+    /// Frames it makes in a second.
+    fps: f64,
+    /// Measured while nothing else used the computer.
+    quiet: bool,
+    at: u64,
+}
+
+impl Speed {
+    fn believed(&self) -> bool {
+        self.quiet || now() < self.at + BUSY_SPEED_FOR
+    }
+
+    fn settled(&self) -> bool {
+        self.quiet && now() < self.at + SPEED_FOR
+    }
+}
+
+type Speeds = HashMap<String, Speed>;
+
+/// Whether the engine is known not to keep up with a video like that.
+fn known_slow(speeds: &Speeds, engine: &str, rate: Rate) -> bool {
+    speeds
+        .get(engine)
+        .is_some_and(|s| s.believed() && s.fps < rate.fps())
 }
 
 /// Where frame `n` of a video at `num/den` frames a second falls, and how they group into pieces.
@@ -594,6 +631,20 @@ impl Worker {
         (took > SPEED_AFTER).then(|| made as f64 * piece / took)
     }
 
+    /// Takes in the pieces that are there since the last time, with their sizes.
+    fn reach(&mut self) -> Vec<(u64, u64)> {
+        let mut new = Vec::new();
+        while self.at < self.end
+            && let Ok(piece) = std::fs::metadata(self.dir.join(format!("{}.ts", self.at)))
+        {
+            new.push((self.at, piece.len()));
+            self.at += 1;
+            let now = Instant::now();
+            self.going.get_or_insert((now, now)).1 = now;
+        }
+        new
+    }
+
     fn failure(&self) -> Option<String> {
         self.failed.lock().ok().and_then(|f| f.clone())
     }
@@ -844,7 +895,7 @@ struct State {
     videos: Vec<Video>,
     next: Option<String>,
     early: Option<Ahead>,
-    /// Builds an engine while nobody uses the computer.
+    /// Builds an engine and times it while nobody uses the computer.
     warm: Option<(Worker, String)>,
     /// Engines that could not be built, which aren't tried again.
     unbuilt: HashSet<String>,
@@ -854,6 +905,8 @@ struct State {
     worker: Option<Worker>,
     /// Engines that have worked before, so their workers can be ended at any time.
     built: HashSet<String>,
+    /// How fast engines are, as far as known.
+    speeds: Speeds,
     old: Vec<Old>,
     room_at: Option<Instant>,
 }
@@ -1071,10 +1124,15 @@ pub fn serve(setup: Setup) -> Result<(), String> {
         .store
         .read::<HashSet<String>>("engines.json")
         .unwrap_or_default();
+    let speeds = setup
+        .store
+        .read::<Speeds>("speeds.json")
+        .unwrap_or_default();
     let server = Arc::new(Server {
         setup,
         state: Mutex::new(State {
             built,
+            speeds,
             ..State::default()
         }),
         tries: AtomicUsize::new(0),
@@ -1202,10 +1260,21 @@ impl Reply {
     }
 }
 
-fn list(presets: &[Preset]) -> Value {
+/// The upscalers for a TV to offer, each with the frames it makes in a second by the video's size,
+/// where that is known.
+fn list(presets: &[Preset], speeds: &Speeds) -> Value {
     presets
         .iter()
-        .map(|p| json!({ "name": p.name, "label": p.label }))
+        .map(|p| {
+            let speeds: serde_json::Map<_, _> = speeds
+                .iter()
+                .filter(|(_, speed)| speed.believed())
+                .filter_map(|(engine, speed)| Some((engine.split_once(' ')?, speed.fps)))
+                .filter(|((_, vf), _)| *vf == p.vf)
+                .map(|((size, _), fps)| (size.to_owned(), json!(fps)))
+                .collect();
+            json!({ "name": p.name, "label": p.label, "speeds": speeds })
+        })
         .collect()
 }
 
@@ -1267,7 +1336,7 @@ impl Server {
             ("POST", ["pair"]) => self.pair(&body()),
             ("GET", ["paired"]) if self.paired(request) => {
                 let mut hello = self.hello();
-                hello["upscalers"] = list(&self.presets());
+                hello["upscalers"] = list(&self.presets(), &self.lock().speeds);
                 Reply::json(hello)
             }
             ("POST", ["early"]) if self.paired(request) => {
@@ -1447,6 +1516,12 @@ impl Server {
         let key = start.key.clone().unwrap_or_else(|| start.url.clone());
         let mut state = self.lock();
         let engine = engine_for(start.width, start.height, &vf);
+        if known_slow(&state.speeds, &engine, rate) {
+            return Reply::json(json!({
+                "error": self.too_slow(),
+                "upscalers": list(&presets, &state.speeds),
+            }));
+        }
         let video = Video::id(&key, rate, &vf);
         if state.video(&video).is_none() {
             state.session = None;
@@ -1477,6 +1552,10 @@ impl Server {
             video.save();
         }
         self.play(&mut state, video, start.position_ms)
+    }
+
+    fn too_slow(&self) -> String {
+        format!("{} is too slow for it with this video", self.setup.name)
     }
 
     fn presets(&self) -> Vec<Preset> {
@@ -1570,9 +1649,11 @@ impl Server {
             return Reply::json(json!({ "error": "not known" }));
         };
         // Enough to play until the rest is there.
-        let ready = state
-            .video(&video)
-            .is_some_and(|v| v.missing(at).is_none_or(|n| n >= at + NEAR));
+        let ready = state.videos.iter().any(|v| {
+            v.id == video
+                && v.missing(at).is_none_or(|n| n >= at + NEAR)
+                && !known_slow(&state.speeds, &v.engine, v.rate)
+        });
         if !ready {
             return Reply::json(json!({ "error": "not ready" }));
         }
@@ -1605,7 +1686,7 @@ impl Server {
             "session": id,
             "pieceMs": piece * 1000.0,
             "durationMs": seconds * 1000.0,
-            "upscalers": list(&self.presets()),
+            "upscalers": list(&self.presets(), &state.speeds),
         }))
     }
 
@@ -1673,7 +1754,7 @@ impl Server {
         };
         if let Some((_, engine)) = &state.warm {
             // The one it needs is on its way already.
-            if *engine == video.engine {
+            if *engine == video.engine && !state.built.contains(engine) {
                 return;
             }
             if let Some((worker, _)) = state.warm.take() {
@@ -1708,6 +1789,7 @@ impl Server {
             worker: slot,
             videos,
             built,
+            speeds,
             ..
         } = state;
         let Some(worker) = slot.as_mut() else {
@@ -1722,14 +1804,7 @@ impl Server {
         // Before looking for pieces, as the last is there once this says so.
         let done = worker.done.load(Ordering::SeqCst);
         let failure = worker.failure();
-        while worker.at < worker.end
-            && let Ok(piece) = std::fs::metadata(video.dir.join(format!("{}.ts", worker.at)))
-        {
-            video.have.insert(worker.at, piece.len());
-            worker.at += 1;
-            let now = Instant::now();
-            worker.going.get_or_insert((now, now)).1 = now;
-        }
+        video.have.extend(worker.reach());
         let made = worker.at > worker.first;
         let source = worker.source.lock().ok().and_then(|s| *s);
         if video.engine.is_empty()
@@ -1753,16 +1828,31 @@ impl Server {
             && too_slow(speed, playing.wanted, worker.at, worker.end)
         {
             log::info!("too slow: {speed:.2} seconds of video in one");
-            playing.failed = Some(format!(
-                "{} is too slow for it with this video",
-                self.setup.name
-            ));
+            playing.failed = Some(self.too_slow());
+            // Where it is known to be faster than that, a game or the link held it up.
+            let plenty = speeds
+                .get(&video.engine)
+                .is_some_and(|s| s.settled() && s.fps > PLENTY * video.rate.fps());
+            if !video.engine.is_empty() && !plenty {
+                let seen = Speed {
+                    fps: speed * video.rate.fps(),
+                    quiet: false,
+                    at: now(),
+                };
+                speeds.insert(video.engine.clone(), seen);
+                if let Err(e) = self.setup.store.write("speeds.json", speeds) {
+                    log::warn!("speeds: {e}");
+                }
+            }
             if let Some(worker) = slot.take() {
                 worker.end();
             }
             return;
         }
-        let mut wrong = None;
+        let plays = session.as_ref().is_some_and(|s| s.video == id);
+        // Nothing would come of the start of it.
+        let mut wrong = (!plays && known_slow(speeds, &video.engine, video.rate))
+            .then(|| "too slow for what may play next".to_owned());
         let mut other_rate = None;
         // The next episode was only taken to be like the one before.
         if video.info.seconds.is_none()
@@ -1830,25 +1920,40 @@ impl Server {
         state.failed(&id, why);
     }
 
-    /// Builds the engine for a usual picture size nothing has needed yet, while nobody uses the
-    /// computer. True while it does.
+    /// Builds the engine for a usual picture size nothing has needed yet, and sees how fast it is,
+    /// while nobody uses the computer. True while it does.
     fn warm(&self, state: &mut State) -> bool {
         let check = state.idle_at.is_none_or(|at| at.elapsed() > IDLE_EVERY);
         if check {
             state.idle_at = Some(Instant::now());
         }
-        if let Some((worker, engine)) = &state.warm {
-            let made = worker.dir.join("0.ts").exists();
-            let failed = worker.failure().is_some() || worker.started.elapsed() > BUILD_LIMIT;
+        if let Some((worker, engine)) = &mut state.warm {
+            worker.reach();
+            if worker.at > worker.first && state.built.insert(engine.clone()) {
+                log::info!("built {engine}");
+                let _ = self.setup.store.write("engines.json", &state.built);
+            }
+            let speed = worker.speed(PIECE_SECONDS);
+            let failed = worker.failure().is_some()
+                || worker.done.load(Ordering::SeqCst)
+                || worker.started.elapsed() > BUILD_LIMIT;
             // The graphics card is busy with this, so only who uses the computer counts.
-            if !made && !failed && !(check && !(self.setup.idle)(true)) {
+            let over = speed.is_some() || failed;
+            let quiet = !(check || over) || (self.setup.idle)(true);
+            if quiet && !over {
                 return true;
             }
-            log::info!("{} {engine}", if made { "built" } else { "did not build" });
-            if made {
-                state.built.insert(engine.clone());
-                let _ = self.setup.store.write("engines.json", &state.built);
+            if let Some(speed) = speed.filter(|_| quiet) {
+                log::info!("{speed:.2} seconds of video in one with {engine}");
+                let measured = Speed {
+                    fps: speed * WARM_FPS,
+                    quiet: true,
+                    at: now(),
+                };
+                state.speeds.insert(engine.clone(), measured);
+                let _ = self.setup.store.write("speeds.json", &state.speeds);
             } else if failed {
+                log::info!("did not get to time {engine}");
                 state.unbuilt.insert(engine.clone());
             }
             if let Some((worker, _)) = state.warm.take() {
@@ -1866,14 +1971,24 @@ impl Server {
         let Some(first) = self.pick(&presets, None) else {
             return false;
         };
-        // All sizes for the one anime goes by, then for the others.
+        // All sizes for the one anime goes by, then for the others, then what else has played.
         let rest = presets.iter().filter(|p| *p != first);
-        let wanted = std::iter::once(first)
+        let usual = std::iter::once(first)
             .chain(rest)
-            .flat_map(|p| SIZES.map(|size| (size, p.vf.clone())))
-            .map(|((w, h), vf)| (engine_for(w.into(), h.into(), &vf), (w, h), vf))
-            .find(|(engine, ..)| !state.built.contains(engine) && !state.unbuilt.contains(engine));
-        let (Some((engine, (width, height), vf)), Some(rate)) = (wanted, Rate::new(24.0)) else {
+            .flat_map(|p| SIZES.map(|(w, h)| engine_for(w.into(), h.into(), &p.vf)));
+        let played = state.built.iter().chain(state.speeds.keys()).cloned();
+        let wanted = usual.chain(played).find(|engine| {
+            !state.unbuilt.contains(engine)
+                && !(state.built.contains(engine)
+                    && state.speeds.get(engine).is_some_and(Speed::settled))
+                && engine
+                    .split_once(' ')
+                    .is_some_and(|(_, vf)| presets.iter().any(|p| p.vf == vf))
+        });
+        let (Some(engine), Some(rate)) = (wanted, Rate::new(WARM_FPS)) else {
+            return false;
+        };
+        let Some((size, vf)) = engine.split_once(' ') else {
             return false;
         };
         let dir = self.setup.cache.join("building");
@@ -1882,11 +1997,11 @@ impl Server {
             log::warn!("folder: {e}");
             return false;
         }
-        let url = format!("av://lavfi:testsrc2=size={width}x{height}:rate=24:duration=6");
+        let url = format!("av://lavfi:testsrc2=size={size}:rate={WARM_FPS}:duration=600");
         let mut job = Job {
             library: self.setup.library.clone(),
             url: url.clone(),
-            options: options(&HashMap::new(), rate, &vf, 0, &dir),
+            options: options(&HashMap::new(), rate, vf, 0, &dir),
             control: 0,
         };
         let video = Video {
@@ -1896,7 +2011,7 @@ impl Server {
             url,
             headers: HashMap::new(),
             rate,
-            vf,
+            vf: vf.to_owned(),
             engine: engine.clone(),
             info: Info::default(),
             have: BTreeMap::new(),
@@ -2343,6 +2458,41 @@ mod tests {
         assert!(!too_slow(1.0, 0, 1, 100));
         // Near the end little is left to wait for.
         assert!(!too_slow(0.8, 90, 92, 100));
+    }
+
+    #[test]
+    fn remembers_what_is_too_slow() {
+        let preset = |name: &str| Preset {
+            name: name.into(),
+            label: name.into(),
+            vf: format!("vapoursynth={name}"),
+        };
+        let presets = [preset("a"), preset("b")];
+        let engine = |p: usize, h| engine_for(1280, h, &presets[p].vf);
+        let speed = |fps, quiet, ago| Speed {
+            fps,
+            quiet,
+            at: now() - ago,
+        };
+        let speeds = Speeds::from([
+            (engine(0, 720), speed(20.0, true, 2 * SPEED_FOR)),
+            (engine(0, 544), speed(26.0, true, 0)),
+            (engine(1, 720), speed(20.0, false, 60)),
+            (engine(1, 544), speed(20.0, false, 2 * BUSY_SPEED_FOR)),
+        ]);
+        let slow = |p, h, fps| known_slow(&speeds, &engine(p, h), Rate::new(fps).unwrap());
+        assert!(slow(0, 720, 24.0) && slow(1, 720, 24.0));
+        // The computer may only have been busy then, and another size wasn't tried.
+        assert!(!slow(1, 544, 24.0) && !slow(0, 480, 24.0));
+        // By the video's own frame rate.
+        assert!(!slow(0, 544, 24.0) && slow(0, 544, 30.0));
+        assert_eq!(
+            list(&presets, &speeds),
+            json!([
+                { "name": "a", "label": "a", "speeds": { "1280x720": 20.0, "1280x544": 26.0 } },
+                { "name": "b", "label": "b", "speeds": { "1280x720": 20.0 } },
+            ])
+        );
     }
 
     #[test]

@@ -185,6 +185,7 @@ function Menu({
       ref={isGroup(row) ? mergeRefs([ref, keep(row.id)]) : ref}
       data-ui="player-menu-item"
       data-selected={chosen(row) || undefined}
+      disabled={!isGroup(row) && row.disabled}
       onSelect={(e) => {
         if (!isGroup(row)) return onSelect(row.id === '' ? null : row.id);
         e.preventDefault();
@@ -917,7 +918,11 @@ export function OptionButtons({
           options={upscalers.options}
           value={upscalers.value}
           onSelect={upscalers.select}
-          {...menuState('upscaler')}
+          open={openMenu === 'upscaler'}
+          onOpenChange={(open) => {
+            if (open) upscalers.refresh?.();
+            menuState('upscaler').onOpenChange(open);
+          }}
         />
       )}
       {player.stats &&

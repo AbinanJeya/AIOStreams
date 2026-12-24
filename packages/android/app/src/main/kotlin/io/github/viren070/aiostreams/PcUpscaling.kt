@@ -82,6 +82,7 @@ class PcUpscaling(
             for (upscaler in link.upscalers) addJsonObject {
                 put("id", upscaler.id)
                 put("label", upscaler.label)
+                put("tooSlow", link.tooSlow(upscaler))
             }
         }
         putJsonArray("found") {
