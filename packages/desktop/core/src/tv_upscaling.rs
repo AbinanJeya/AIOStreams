@@ -549,13 +549,13 @@ fn options(
 }
 
 #[derive(Serialize, Deserialize)]
-struct Job {
-    library: PathBuf,
-    url: String,
-    options: Vec<(String, String)>,
+pub(crate) struct Job {
+    pub library: PathBuf,
+    pub url: String,
+    pub options: Vec<(String, String)>,
     /// Where the server says `pause` and `resume`. A read left waiting on stdin would hang the
     /// Python that VapourSynth starts, which looks at stdin too.
-    control: u16,
+    pub control: u16,
 }
 
 /// The worker process: one job from stdin, then what comes over `control`, ending with it.
@@ -2320,7 +2320,7 @@ impl Server {
     }
 }
 
-fn accept(listener: &TcpListener) -> Result<TcpStream, String> {
+pub(crate) fn accept(listener: &TcpListener) -> Result<TcpStream, String> {
     listener.set_nonblocking(true).map_err(|e| e.to_string())?;
     let deadline = Instant::now() + Duration::from_secs(10);
     loop {

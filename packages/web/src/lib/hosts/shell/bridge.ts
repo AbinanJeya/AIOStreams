@@ -116,6 +116,8 @@ export type ShellMessage =
       running?: boolean;
       /** Those that proved too slow for what plays. */
       slowOnes?: string[];
+      /** The AI ones, where what plays is above 1080p. */
+      tooLarge?: string[];
       /** The app answers `player-compare`. */
       compares?: boolean;
     }
@@ -124,7 +126,7 @@ export type ShellMessage =
       type: 'player-comparison';
       profile: string | null;
       src: string | null;
-      problem: 'failed' | 'unchanged' | null;
+      problem: 'failed' | 'unchanged' | 'large' | null;
     }
   | { type: 'fullscreen'; value: boolean }
   | { type: 'pip'; value: boolean }

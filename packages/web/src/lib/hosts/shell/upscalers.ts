@@ -40,7 +40,16 @@ export function useUpscalers(enabled: boolean): Upscalers | null {
   return {
     options: [
       { id: AUTO, label: 'Automatic', detail: "mpv.conf's own rules" },
-      ...state.profiles.map((p) => ({ id: p.name, label: p.label })),
+      ...state.profiles.map((p) => {
+        // The player would stop for minutes to make one ready for a size it can't keep up with.
+        const large = !!state.tooLarge?.includes(p.name);
+        return {
+          id: p.name,
+          label: p.label,
+          detail: large ? 'Too heavy for 4K' : undefined,
+          disabled: large,
+        };
+      }),
     ],
     value: state.active ?? AUTO,
     select: (id) => pick(id || AUTO),
@@ -50,7 +59,7 @@ export function useUpscalers(enabled: boolean): Upscalers | null {
 
 interface Compared {
   src: string | null;
-  problem: 'failed' | 'unchanged' | null;
+  problem: 'failed' | 'unchanged' | 'large' | null;
 }
 
 /** Pauses on the frame and shows it with each upscaler asked for, until `end`. */
@@ -58,14 +67,15 @@ export function useComparison() {
   const state = store().use();
   const [answers, setAnswers] = React.useState<Record<string, Compared>>({});
   const [original, setOriginal] = React.useState<string | null>(null);
-  // What is on now comes first, else the first that upscales.
-  const [shown, setShown] = React.useState(() => {
+  // What is on now, else the first that this video can have.
+  const [first] = React.useState(() => {
     const now = store().get();
-    if (now?.active && now.active !== OFF) return now.active;
-    if (now?.running) return AUTO;
-    return now?.profiles.find((p) => p.name !== OFF)?.name ?? AUTO;
+    if (now?.active !== OFF) return now?.active ?? AUTO;
+    const { profiles, slowOnes = [], tooLarge = [] } = now;
+    const not = [OFF, ...slowOnes, ...tooLarge];
+    return profiles.find((p) => !not.includes(p.name))?.name ?? AUTO;
   });
-  const [first] = React.useState(shown);
+  const [shown, setShown] = React.useState(first);
   const ended = React.useRef(false);
   React.useEffect(() => {
     const app = appBridge();
@@ -87,13 +97,17 @@ export function useComparison() {
   }, [first]);
   return {
     choices: [
-      { id: AUTO, label: 'Automatic', slow: false },
+      // Only what is on can show what the rules pick.
+      ...(first === AUTO
+        ? [{ id: AUTO, label: 'Automatic', slow: false, large: false }]
+        : []),
       ...(state?.profiles ?? [])
         .filter((p) => p.name !== OFF)
         .map((p) => ({
           id: p.name,
           label: p.label,
           slow: !!state?.slowOnes?.includes(p.name),
+          large: !!state?.tooLarge?.includes(p.name),
         })),
     ],
     shown,

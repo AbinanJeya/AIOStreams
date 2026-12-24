@@ -9,7 +9,7 @@ use aiostreams_container::{RangeReader, subtitle_timelines};
 use serde_json::Value;
 
 use crate::bridge::Outbound;
-use crate::compare::{self, Compare};
+use crate::compare::{self, Ask, Compare};
 use crate::logs::MpvLog;
 use crate::mpv::{Event, Kind, Mpv};
 use crate::playback::{
@@ -777,10 +777,17 @@ fn serve(mpv: &Mpv, emit: &Emit, inbox: &mpsc::Receiver<Request>, mut upscalers:
     let mut look_at = Instant::now();
     loop {
         if compare.waiting() && look_at <= Instant::now() {
-            if compare.look(mpv, emit) {
-                upscalers.show(compare.choice());
-                refresh(&mut upscalers);
-                compare.applied();
+            let large = upscalers.large();
+            match compare.look(mpv, emit, |name| upscalers.filters(name), large) {
+                Ask::Nothing => {}
+                Ask::Off => {
+                    upscalers.show(None);
+                    refresh(&mut upscalers);
+                }
+                Ask::On(choice) => {
+                    upscalers.show(Some(choice));
+                    refresh(&mut upscalers);
+                }
             }
             look_at = Instant::now() + compare::LOOK_EVERY;
         }
@@ -820,8 +827,16 @@ fn serve(mpv: &Mpv, emit: &Emit, inbox: &mpsc::Receiver<Request>, mut upscalers:
                 if let Err(e) = mpv.set_property("pause", "yes") {
                     log::warn!("mpv pause: {e}");
                 }
-                match compare::begin(&mut compare, &mut upscalers, choice) {
-                    Ok(()) => refresh(&mut upscalers),
+                match upscalers.check(&choice) {
+                    Ok(()) => {
+                        if !compare.running() {
+                            upscalers.hold();
+                        }
+                        if compare.start(choice, upscalers.on()) == Ask::Off {
+                            upscalers.show(None);
+                            refresh(&mut upscalers);
+                        }
+                    }
                     Err(e) => fail(format!("mpv upscaler: {e}")),
                 }
                 look_at = Instant::now() + compare::LOOK_EVERY;

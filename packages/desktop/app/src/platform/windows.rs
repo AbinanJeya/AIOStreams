@@ -14,8 +14,8 @@ use tao::window::{Icon, Window};
 
 use windows_sys::Win32::Foundation::SYSTEMTIME;
 use windows_sys::Win32::Foundation::{
-    CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, HANDLE, HWND, LPARAM, LRESULT, POINT, RECT,
-    WPARAM,
+    CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, HANDLE, HWND, INVALID_HANDLE_VALUE, LPARAM,
+    LRESULT, POINT, RECT, WPARAM,
 };
 use windows_sys::Win32::Globalization::{GetLocaleInfoEx, LOCALE_SSHORTTIME};
 use windows_sys::Win32::Graphics::Gdi::{
@@ -26,6 +26,9 @@ use windows_sys::Win32::Storage::FileSystem::{
     GetDiskFreeSpaceExW, GetDriveTypeW, GetLogicalDrives,
 };
 use windows_sys::Win32::System::DataExchange::COPYDATASTRUCT;
+use windows_sys::Win32::System::Diagnostics::ToolHelp::{
+    CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
+};
 use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleW, LoadLibraryW};
 use windows_sys::Win32::System::Power::{
     CallNtPowerInformation, ES_CONTINUOUS, ES_DISPLAY_REQUIRED, ES_SYSTEM_REQUIRED,
@@ -38,7 +41,10 @@ use windows_sys::Win32::System::Registry::{
 use windows_sys::Win32::System::SystemInformation::{
     GetLocalTime, GetTickCount, GlobalMemoryStatusEx, MEMORYSTATUSEX,
 };
-use windows_sys::Win32::System::Threading::{CREATE_NO_WINDOW, CreateMutexW};
+use windows_sys::Win32::System::Threading::{
+    CREATE_NO_WINDOW, CreateMutexW, GetCurrentProcess, OpenProcess, PROCESS_TERMINATE,
+    TerminateProcess,
+};
 use windows_sys::Win32::System::WindowsProgramming::DRIVE_FIXED;
 use windows_sys::Win32::UI::Controls::Dialogs::{
     GetOpenFileNameW, OFN_FILEMUSTEXIST, OFN_NOCHANGEDIR, OFN_PATHMUSTEXIST, OPENFILENAMEW,
@@ -853,6 +859,44 @@ pub fn choose_folder(window: &Window, title: &str) -> Option<PathBuf> {
         let path = name.to_string().ok();
         CoTaskMemFree(Some(name.0 as _));
         path.map(PathBuf::from)
+    }
+}
+
+/// Fork: ends this process if it is still there after `wait`, with the model an AI script is making
+/// ready, which would go on for minutes without it.
+pub fn end_within(wait: std::time::Duration) {
+    std::thread::spawn(move || {
+        std::thread::sleep(wait);
+        log::warn!("the player did not end, so ending without it");
+        stop_model_builds();
+        // Not `exit`, which waits for what the player holds.
+        unsafe { TerminateProcess(GetCurrentProcess(), 0) };
+    });
+}
+
+fn stop_model_builds() {
+    const BUILDER: &str = "trtexec.exe";
+    let me = std::process::id();
+    unsafe {
+        let all = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if all == INVALID_HANDLE_VALUE {
+            return;
+        }
+        let mut entry: PROCESSENTRY32W = std::mem::zeroed();
+        entry.dwSize = size_of::<PROCESSENTRY32W>() as u32;
+        let mut found = Process32FirstW(all, &mut entry);
+        while found != 0 {
+            let name = entry.szExeFile.split(|c| *c == 0).next().unwrap_or(&[]);
+            if entry.th32ParentProcessID == me && String::from_utf16_lossy(name) == BUILDER {
+                let process = OpenProcess(PROCESS_TERMINATE, 0, entry.th32ProcessID);
+                if !process.is_null() {
+                    TerminateProcess(process, 1);
+                    CloseHandle(process);
+                }
+            }
+            found = Process32NextW(all, &mut entry);
+        }
+        CloseHandle(all);
     }
 }
 

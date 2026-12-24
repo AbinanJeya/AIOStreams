@@ -388,6 +388,9 @@ pub struct DownloadStatus {
 pub struct UpscalerProfile {
     pub name: String,
     pub label: String,
+    /// Its `vf`.
+    #[serde(skip)]
+    pub filters: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -528,11 +531,14 @@ pub enum Outbound {
         /// Those that proved too slow for this file.
         #[serde(rename = "slowOnes")]
         slow_ones: Vec<String>,
+        /// The AI ones, where this file is above 1080p.
+        #[serde(rename = "tooLarge")]
+        too_large: Vec<String>,
         /// The app answers `player-compare`.
         compares: bool,
     },
     /// Fork: the paused frame, without an upscaler where `profile` is `None`. Without `src`, the
-    /// `problem` is `failed` or `unchanged`.
+    /// `problem` is `failed`, `unchanged`, or `large`.
     PlayerComparison {
         profile: Option<String>,
         src: Option<String>,

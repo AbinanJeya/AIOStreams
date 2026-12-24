@@ -20,6 +20,7 @@ const between = (low: number, value: number, high: number) =>
 const PROBLEMS = {
   failed: "This one doesn't work with this video.",
   unchanged: 'This one leaves this video as it is.',
+  large: 'This one is too heavy for 4K.',
 };
 
 const picture = 'pointer-events-none absolute inset-0 size-full object-contain';
@@ -180,18 +181,19 @@ export function CompareUpscalers({ onClose }: { onClose(): void }) {
               key={c.id}
               type="button"
               aria-pressed={c.id === shown}
+              disabled={c.large}
               onClick={() => c.id !== shown && show(c.id)}
               className={cn(
-                'rounded-full px-4 py-1.5 text-sm font-semibold',
+                'rounded-full px-4 py-1.5 text-sm font-semibold disabled:opacity-60',
                 c.id === shown
                   ? 'bg-white text-black'
                   : 'bg-black/70 text-white hover:bg-black/90'
               )}
             >
               {c.label}
-              {c.slow && (
+              {(c.large || c.slow) && (
                 <span className="ms-2 font-normal text-red-400">
-                  too slow for this video
+                  {c.large ? 'too heavy for 4K' : 'too slow for this video'}
                 </span>
               )}
             </button>

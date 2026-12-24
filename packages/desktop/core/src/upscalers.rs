@@ -19,7 +19,7 @@ const SETTLE: Duration = Duration::from_millis(250);
 const SKIP: &str = "@aiostreams-skip";
 /// Set while the video is sped up, for an upscaling script that then passes frames on as they are.
 /// Such a script names it, or the helper that reads it.
-const SPED_UP: &str = "AIOSTREAMS_SPED_UP";
+pub const SPED_UP: &str = "AIOSTREAMS_SPED_UP";
 const SPED_UP_HELPER: &str = "aiostreams_speed";
 /// Past every fourth frame the lag is something else.
 const MAX_SKIP: u32 = 4;
@@ -68,6 +68,13 @@ pub enum Choice {
 }
 
 impl Choice {
+    pub fn name(&self) -> &str {
+        match self {
+            Choice::Auto => "auto",
+            Choice::Preset(name) => name,
+        }
+    }
+
     pub fn parse(value: &str) -> Result<Self, String> {
         if value == "auto" {
             return Ok(Choice::Auto);
@@ -150,9 +157,14 @@ pub fn presets(mpv: &Mpv) -> Vec<UpscalerProfile> {
                 .as_str()
                 .filter(|d| !d.is_empty())
                 .map_or_else(|| rest.replace('-', " "), String::from);
+            let filters = (profile["options"].as_array().into_iter().flatten())
+                .rfind(|option| option["key"] == "vf")
+                .and_then(|option| option["value"].as_str())
+                .unwrap_or_default();
             Some(UpscalerProfile {
                 name: name.into(),
                 label,
+                filters: filters.into(),
             })
         })
         .collect();
@@ -176,6 +188,7 @@ impl Upscalers {
             presets.push(UpscalerProfile {
                 name: OFF.into(),
                 label: "Off".into(),
+                filters: String::new(),
             });
         }
         Self {
@@ -213,6 +226,10 @@ impl Upscalers {
             slow: self.blocked,
             running: self.running,
             slow_ones: self.slow_ones.clone(),
+            too_large: (self.presets.iter())
+                .filter(|p| self.file.large && p.filters.contains("vapoursynth"))
+                .map(|p| p.name.clone())
+                .collect(),
             compares: true,
         }
     }
@@ -224,6 +241,21 @@ impl Upscalers {
             }
             _ => Ok(()),
         }
+    }
+
+    pub fn filters(&self, name: &str) -> String {
+        let preset = self.presets.iter().find(|p| p.name == name);
+        preset.map(|p| p.filters.clone()).unwrap_or_default()
+    }
+
+    /// Above 1080p, which is more than an AI script can keep up with.
+    pub fn large(&self) -> bool {
+        self.file.large
+    }
+
+    /// What is on: a preset, or mpv.conf's own rules.
+    pub fn on(&self) -> Choice {
+        self.applied.clone().map_or(Choice::Auto, Choice::Preset)
     }
 
     /// Before a comparison.
@@ -578,6 +610,7 @@ mod tests {
         let profile = |name: &str| UpscalerProfile {
             name: name.into(),
             label: name.into(),
+            filters: "vapoursynth=file=a.vpy".into(),
         };
         let mut u = Upscalers::new(vec![profile("upscaler-a"), profile("upscaler-l")]);
         u.defaults.anime = preset("upscaler-a");
