@@ -20,7 +20,7 @@ import { touchScreen, tvLayout } from '@/lib/device';
 import { clock, clockTime, itemSubtitle, itemTitle } from '@/lib/format';
 import { currentHost } from '@/lib/hosts';
 import type { PlayerController } from '@/lib/playback/controller';
-import { useSlowUpscalerNotice } from '@/lib/hosts/shell/upscalers';
+import { useUpscalerNotice } from '@/lib/hosts/shell/upscalers';
 import { settings, useSetting } from '@/lib/settings';
 import { delayNotice, syncNotice } from '@/lib/subtitles/delay';
 import { useLatest } from '@/hooks/use-latest';
@@ -59,6 +59,7 @@ import {
 } from './hooks';
 import { usePlayerKeys } from './keys';
 import { UpscalerTag } from './upscaler-tag';
+import { CompareUpscalers } from './compare';
 import { ScreenLock } from './lock';
 import { PauseScreen } from './pause-screen';
 import { fitLabel, OptionButtons, type Quality } from './options';
@@ -157,6 +158,10 @@ export function PlayerControls({
     resume: boolean;
   } | null>(null);
   const [byEar, setByEar] = React.useState(false);
+  // Fork: the upscalers side by side, and whether it plays on after.
+  const [comparing, setComparing] = React.useState<{ resume: boolean } | null>(
+    null
+  );
   const [episodes, setEpisodes] = React.useState(false);
   const [chapters, setChapters] = React.useState(false);
   const [listing, setListing] = React.useState(false);
@@ -181,6 +186,7 @@ export function PlayerControls({
     menus > 0 ||
     picking !== null ||
     byEar ||
+    comparing !== null ||
     episodes ||
     chapters ||
     listing ||
@@ -221,7 +227,7 @@ export function PlayerControls({
   const [flash, showFlash] = useToggleFlash();
   const [seekFlash, showSeekFlash] = useSeekFlash();
   const [notice, showNotice] = useNotice();
-  useSlowUpscalerNotice(showNotice);
+  useUpscalerNotice(showNotice);
   const numbers = useNumberEntry(channel?.toNumber, showNotice);
   const syncOutcome = player.autoSync?.outcome;
   React.useEffect(() => {
@@ -312,6 +318,16 @@ export function PlayerControls({
     if (picking?.resume && latest.current.state.paused)
       latest.current.togglePlay();
     setPicking(null);
+  };
+  const compare = () => {
+    const resume = !latest.current.state.paused;
+    if (resume) latest.current.togglePlay();
+    setComparing({ resume });
+  };
+  const closeCompare = () => {
+    if (comparing?.resume && latest.current.state.paused)
+      latest.current.togglePlay();
+    setComparing(null);
   };
   const closeByEar = React.useCallback(() => setByEar(false), []);
   const closeChapters = React.useCallback(() => setChapters(false), []);
@@ -657,6 +673,7 @@ export function PlayerControls({
           onClose={closePicker}
         />
       )}
+      {comparing && <CompareUpscalers onClose={closeCompare} />}
       {byEar && player.setSubtitleDelay && state.subtitle && (
         <SyncByEar
           delayMs={state.subtitleDelayMs}
@@ -758,6 +775,7 @@ export function PlayerControls({
             onAddFile={() => fileInput.current?.click()}
             onSyncByEar={() => setByEar(true)}
             onSyncToLine={pickLine}
+            onCompare={compare}
             onParty={onParty}
             quality={quality}
             release={release}

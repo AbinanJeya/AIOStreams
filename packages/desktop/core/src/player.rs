@@ -8,7 +8,9 @@ use std::time::{Duration, Instant};
 use aiostreams_container::{RangeReader, subtitle_timelines};
 use serde_json::Value;
 
+use crate::aside::{self, Outcome, Preparing};
 use crate::bridge::Outbound;
+use crate::compare::{self, Ask, Compare};
 use crate::logs::MpvLog;
 use crate::mpv::{Event, Kind, Mpv};
 use crate::playback::{
@@ -65,6 +67,12 @@ enum Request {
     UpscalerSlow,
     /// The speed or the filters changed.
     UpscalerPace,
+    /// mpv gave up on a filter.
+    UpscalerFailed,
+    /// An AI script has no model for this picture size yet.
+    UpscalerNotReady,
+    Compare(Choice),
+    CompareEnd(Option<Choice>),
     /// Fork: ends the worker, as the event thread sends requests too.
     Quit,
 }
@@ -262,6 +270,11 @@ impl Player {
         display: Option<DisplayProbe>,
         emit: Emit,
     ) -> Result<Self, String> {
+        // SAFETY: Windows guards its environment; elsewhere no such script exists.
+        #[cfg(windows)]
+        unsafe {
+            std::env::set_var(aside::PLAYER, std::process::id().to_string());
+        }
         let mpv = Arc::new(Mpv::new(library, defaults)?);
         for (name, value) in required {
             if let Err(e) = mpv.set_property(name, value) {
@@ -703,6 +716,17 @@ impl Player {
         Ok(())
     }
 
+    pub fn compare(&self, profile: &str) -> Result<(), String> {
+        self.send(Request::Compare(Choice::parse(profile)?));
+        Ok(())
+    }
+
+    pub fn compare_end(&self, profile: Option<&str>) -> Result<(), String> {
+        let kept = profile.map(Choice::parse).transpose()?;
+        self.send(Request::CompareEnd(kept));
+        Ok(())
+    }
+
     pub fn stop(&self) {
         self.send(Request::Command(vec!["stop".into()]));
         self.send(Request::UpscalerForget);
@@ -757,14 +781,50 @@ fn serve(mpv: &Mpv, emit: &Emit, inbox: &mpsc::Receiver<Request>, mut upscalers:
     };
     let mut refresh_at: Option<Instant> = None;
     let mut hwdec: Option<String> = None;
+    let mut compare = Compare::default();
+    let mut look_at = Instant::now();
+    let mut preparing = Preparing::default();
+    let mut prepared_at = Instant::now();
     loop {
-        let request = match refresh_at {
+        if preparing.running() && prepared_at <= Instant::now() {
+            if let Some(outcome) = preparing.look(mpv) {
+                match outcome {
+                    Outcome::On => upscalers.set_unready(None),
+                    Outcome::Failed => upscalers.set_unready(Some(false)),
+                    Outcome::Unused => {}
+                }
+                upscalers.look(mpv);
+                emit(upscalers.report());
+            }
+            prepared_at = Instant::now() + aside::LOOK_EVERY;
+        }
+        if compare.waiting() && look_at <= Instant::now() {
+            let large = upscalers.large();
+            match compare.look(mpv, emit, |name| upscalers.filters(name), large) {
+                Ask::Nothing => {}
+                Ask::Off => {
+                    upscalers.show(None);
+                    refresh(&mut upscalers);
+                }
+                Ask::On(choice) => {
+                    upscalers.show(Some(choice));
+                    refresh(&mut upscalers);
+                }
+            }
+            look_at = Instant::now() + compare::LOOK_EVERY;
+        }
+        let look = compare.waiting().then_some(look_at);
+        let prepared = preparing.running().then_some(prepared_at);
+        let next = refresh_at.into_iter().chain(look).chain(prepared).min();
+        let request = match next {
             None => inbox.recv().ok(),
             Some(at) => match inbox.recv_timeout(at.saturating_duration_since(Instant::now())) {
                 Ok(request) => Some(request),
                 Err(mpsc::RecvTimeoutError::Timeout) => {
-                    refresh_at = None;
-                    refresh(&mut upscalers);
+                    if refresh_at.is_some_and(|at| at <= Instant::now()) {
+                        refresh_at = None;
+                        refresh(&mut upscalers);
+                    }
                     continue;
                 }
                 Err(mpsc::RecvTimeoutError::Disconnected) => None,
@@ -787,23 +847,66 @@ fn serve(mpv: &Mpv, emit: &Emit, inbox: &mpsc::Receiver<Request>, mut upscalers:
                     }
                 }
             }
+            Request::Compare(choice) => {
+                if let Err(e) = mpv.set_property("pause", "yes") {
+                    log::warn!("mpv pause: {e}");
+                }
+                match upscalers.check(&choice) {
+                    Ok(()) => {
+                        if !compare.running() {
+                            upscalers.hold();
+                        }
+                        if compare.start(choice, upscalers.on()) == Ask::Off {
+                            upscalers.show(None);
+                            refresh(&mut upscalers);
+                        }
+                    }
+                    Err(e) => fail(format!("mpv upscaler: {e}")),
+                }
+                look_at = Instant::now() + compare::LOOK_EVERY;
+            }
+            Request::CompareEnd(kept) => {
+                if compare.running() {
+                    compare.end();
+                    upscalers.put_back();
+                    if kept.is_some()
+                        && let Err(e) = upscalers.pick(kept)
+                    {
+                        fail(format!("mpv upscaler: {e}"));
+                    }
+                    refresh(&mut upscalers);
+                }
+            }
+            Request::UpscalerFailed => compare.filter_failed(emit),
             Request::UpscalerForget => {
+                compare.end();
                 refresh_at = None;
                 upscalers.forget_file();
                 refresh(&mut upscalers);
             }
             Request::UpscalerFileOpened(hook) => {
+                compare.end();
+                upscalers.put_back();
                 refresh_at = None;
                 upscalers.file_opened(mpv);
                 refresh(&mut upscalers);
                 mpv.hook_continue(hook);
             }
+            Request::UpscalerNotReady => {
+                upscalers.set_unready(Some(preparing.start(mpv)));
+                upscalers.look(mpv);
+                emit(upscalers.report());
+            }
+            // Making a model ready takes the graphics card's time from the video.
+            Request::UpscalerSlow if compare.running() || preparing.running() => {}
             Request::UpscalerSlow => match upscalers.too_slow_sped_up(mpv) {
                 Ok(true) => {}
                 Ok(false) => {
                     if upscalers.too_slow() {
                         log::info!("no upscaling for this file: too slow");
                         refresh(&mut upscalers);
+                    } else {
+                        emit(upscalers.report());
                     }
                 }
                 Err(e) => log::warn!("mpv upscaler: {e}"),
@@ -1058,6 +1161,16 @@ fn pump(
                 } => {
                     if cause.is_none() {
                         cause = reader_error(&prefix, &level, &text);
+                    }
+                    if text.contains(aside::NOT_READY)
+                        && let Some((_, requests)) = &watch
+                    {
+                        let _ = requests.send(Request::UpscalerNotReady);
+                    }
+                    if (text.contains("Disabling filter") || text.contains("Creating filter"))
+                        && let Some((_, requests)) = &watch
+                    {
+                        let _ = requests.send(Request::UpscalerFailed);
                     }
                     if filters.refused(&prefix, &text) {
                         filters.apply(mpv, sound);

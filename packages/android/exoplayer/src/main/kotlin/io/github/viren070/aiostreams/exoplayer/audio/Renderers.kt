@@ -10,9 +10,15 @@ import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.audio.AudioRendererEventListener
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import io.github.viren070.aiostreams.exoplayer.pc.FollowedClock
 
 @OptIn(UnstableApi::class)
-internal class Renderers(context: Context, private val audio: AudioOutput) : DefaultRenderersFactory(context) {
+internal class Renderers(
+    context: Context,
+    private val audio: AudioOutput,
+    /** Fork: what a computer's picture goes by. */
+    private val clock: FollowedClock,
+) : DefaultRenderersFactory(context) {
     init {
         setEnableDecoderFallback(true)
     }
@@ -37,11 +43,30 @@ internal class Renderers(context: Context, private val audio: AudioOutput) : Def
         val decoders = MediaCodecSelector { mime, secure, tunneling ->
             if (mime in DTS) emptyList() else mediaCodecSelector.getDecoderInfos(mime, secure, tunneling)
         }
-        out += DeviceAudioRenderer(context, codecAdapterFactory, decoders, enableDecoderFallback, eventHandler, eventListener, audioSink, audio)
-        out += FfmpegAudioRenderer(eventHandler, eventListener, audioSink)
+        out += DeviceAudioRenderer(context, codecAdapterFactory, decoders, enableDecoderFallback, eventHandler, eventListener, audioSink, audio) { clock.waiting }
+        out += FfmpegAudioRenderer(eventHandler, eventListener, audioSink) { clock.waiting }
+    }
+
+    init {
+        setAllowedVideoJoiningTimeMs(JOINING_MS)
+    }
+
+    override fun buildMiscellaneousRenderers(
+        context: Context,
+        eventHandler: Handler,
+        extensionRendererMode: Int,
+        out: ArrayList<Renderer>,
+    ) {
+        out += clock.leader()
     }
 
     private companion object {
+        /**
+         * Fork: how long the sound plays on for the file's picture to come back from under a computer's, which
+         * is decoded from a keyframe that can be ten seconds back.
+         */
+        const val JOINING_MS = 15_000L
+
         /** The DTS types FFmpeg decodes. */
         val DTS = setOf(MimeTypes.AUDIO_DTS, MimeTypes.AUDIO_DTS_EXPRESS, MimeTypes.AUDIO_DTS_HD)
     }

@@ -19,7 +19,7 @@ const SETTLE: Duration = Duration::from_millis(250);
 const SKIP: &str = "@aiostreams-skip";
 /// Set while the video is sped up, for an upscaling script that then passes frames on as they are.
 /// Such a script names it, or the helper that reads it.
-const SPED_UP: &str = "AIOSTREAMS_SPED_UP";
+pub const SPED_UP: &str = "AIOSTREAMS_SPED_UP";
 const SPED_UP_HELPER: &str = "aiostreams_speed";
 /// Past every fourth frame the lag is something else.
 const MAX_SKIP: u32 = 4;
@@ -39,7 +39,7 @@ fn script(filters: &str) -> Option<&str> {
 
 /// Whether `filters` upscale: an AI script, or the graphics card's own scaling. Shaders count only
 /// from a preset, as mpv.conf's own may do anything.
-fn upscales(filters: &str, preset_shaders: &str) -> bool {
+pub fn upscales(filters: &str, preset_shaders: &str) -> bool {
     let vpp = |f: &str| f.contains("vpp") && f.contains("scal");
     filters.contains("vapoursynth") || filters.split(',').any(vpp) || !preset_shaders.is_empty()
 }
@@ -68,6 +68,13 @@ pub enum Choice {
 }
 
 impl Choice {
+    pub fn name(&self) -> &str {
+        match self {
+            Choice::Auto => "auto",
+            Choice::Preset(name) => name,
+        }
+    }
+
     pub fn parse(value: &str) -> Result<Self, String> {
         if value == "auto" {
             return Ok(Choice::Auto);
@@ -132,6 +139,14 @@ pub struct Upscalers {
     told: bool,
     /// What the page was last told.
     running: bool,
+    /// Whether an AI script is on.
+    ai: bool,
+    slow_ones: Vec<String>,
+    /// An AI script that is on but does nothing, as its model is not ready: true while it is made
+    /// so, and false where it can't be.
+    unready: Option<bool>,
+    /// What was picked, blocked and insisted on before a comparison, which puts it back.
+    held: Option<(Option<Choice>, bool, bool)>,
 }
 
 pub fn presets(mpv: &Mpv) -> Vec<UpscalerProfile> {
@@ -147,9 +162,14 @@ pub fn presets(mpv: &Mpv) -> Vec<UpscalerProfile> {
                 .as_str()
                 .filter(|d| !d.is_empty())
                 .map_or_else(|| rest.replace('-', " "), String::from);
+            let filters = (profile["options"].as_array().into_iter().flatten())
+                .rfind(|option| option["key"] == "vf")
+                .and_then(|option| option["value"].as_str())
+                .unwrap_or_default();
             Some(UpscalerProfile {
                 name: name.into(),
                 label,
+                filters: filters.into(),
             })
         })
         .collect();
@@ -173,6 +193,7 @@ impl Upscalers {
             presets.push(UpscalerProfile {
                 name: OFF.into(),
                 label: "Off".into(),
+                filters: String::new(),
             });
         }
         Self {
@@ -194,6 +215,10 @@ impl Upscalers {
             extra: 0,
             told: false,
             running: false,
+            ai: false,
+            slow_ones: Vec::new(),
+            unready: None,
+            held: None,
         }
     }
 
@@ -207,6 +232,61 @@ impl Upscalers {
             }),
             slow: self.blocked,
             running: self.running,
+            slow_ones: self.slow_ones.clone(),
+            too_large: (self.presets.iter())
+                .filter(|p| self.file.large && p.filters.contains("vapoursynth"))
+                .map(|p| p.name.clone())
+                .collect(),
+            preparing: self.unready == Some(true) && self.ai,
+            compares: true,
+        }
+    }
+
+    pub fn check(&self, choice: &Choice) -> Result<(), String> {
+        match choice {
+            Choice::Preset(name) if !self.has(name) => {
+                Err(format!("mpv.conf has no profile {name}"))
+            }
+            _ => Ok(()),
+        }
+    }
+
+    pub fn filters(&self, name: &str) -> String {
+        let preset = self.presets.iter().find(|p| p.name == name);
+        preset.map(|p| p.filters.clone()).unwrap_or_default()
+    }
+
+    /// Above 1080p, which is more than an AI script can keep up with.
+    pub fn large(&self) -> bool {
+        self.file.large
+    }
+
+    /// What is on: a preset, or mpv.conf's own rules.
+    pub fn on(&self) -> Choice {
+        self.applied.clone().map_or(Choice::Auto, Choice::Preset)
+    }
+
+    pub fn set_unready(&mut self, unready: Option<bool>) {
+        self.unready = unready;
+    }
+
+    /// Before a comparison.
+    pub fn hold(&mut self) {
+        self.held = Some((self.picked.clone(), self.blocked, self.insisted));
+    }
+
+    /// For a comparison; `None` is without an upscaler. `refresh` applies it.
+    pub fn show(&mut self, choice: Option<Choice>) {
+        self.blocked = false;
+        self.picked = Some(choice.unwrap_or_else(|| Choice::Preset(OFF.into())));
+    }
+
+    /// After a comparison. `refresh` applies it.
+    pub fn put_back(&mut self) {
+        if let Some((picked, blocked, insisted)) = self.held.take() {
+            self.picked = picked;
+            self.blocked = blocked;
+            self.insisted = insisted;
         }
     }
 
@@ -220,8 +300,13 @@ impl Upscalers {
             Some(name) if name != OFF => text("glsl-shaders"),
             _ => String::new(),
         };
-        let running = !self.told && upscales(&text("vf"), &shaders);
-        std::mem::replace(&mut self.running, running) != running
+        let filters = text("vf");
+        let ai = filters.contains("vapoursynth");
+        let idle = self.told || (ai && self.unready.is_some());
+        let running = !idle && upscales(&filters, &shaders);
+        let changed = (running, ai) != (self.running, self.ai);
+        (self.running, self.ai) = (running, ai);
+        changed
     }
 
     /// Whether anything changed; `refresh` applies it.
@@ -236,10 +321,8 @@ impl Upscalers {
 
     /// `None` goes back to the settings' choice.
     pub fn pick(&mut self, choice: Option<Choice>) -> Result<(), String> {
-        if let Some(Choice::Preset(name)) = &choice
-            && !self.has(name)
-        {
-            return Err(format!("mpv.conf has no profile {name}"));
+        if let Some(choice) = &choice {
+            self.check(choice)?;
         }
         self.insisted |= self.blocked;
         self.blocked = false;
@@ -253,6 +336,9 @@ impl Upscalers {
         self.picked = None;
         self.blocked = false;
         self.insisted = false;
+        self.slow_ones.clear();
+        self.unready = None;
+        self.held = None;
     }
 
     /// Also for the next of a queue, which keeps what was picked.
@@ -260,10 +346,18 @@ impl Upscalers {
         self.file = File::read(&json(mpv, "track-list"));
         self.blocked = false;
         self.insisted = false;
+        self.slow_ones.clear();
+        self.unready = None;
     }
 
     /// Whether this takes the upscaler off.
     pub fn too_slow(&mut self) -> bool {
+        if let Choice::Preset(name) = self.wanted()
+            && name != OFF
+            && !self.slow_ones.contains(&name)
+        {
+            self.slow_ones.push(name);
+        }
         let block = !self.insisted && !self.blocked && self.wanted() != Choice::Preset(OFF.into());
         self.blocked |= block;
         block
@@ -275,6 +369,8 @@ impl Upscalers {
     pub fn pace(&mut self, mpv: &Mpv) -> Result<(), String> {
         let speed = mpv.get_property("speed", Kind::Double);
         let speed = speed.and_then(|v| v.as_f64()).unwrap_or(1.0);
+        // A comparison's one frame is upscaled whatever the speed.
+        let speed = if self.held.is_some() { 1.0 } else { speed };
         if speed != self.speed {
             self.speed = speed;
             self.extra = 0;
@@ -375,6 +471,8 @@ impl Upscalers {
         if preset == self.applied && flag == self.flag {
             return Ok(());
         }
+        // What comes on next says so itself.
+        self.unready = None;
         // Else a profile could keep it as part of what it later puts back.
         if self.keeping > 1 {
             mpv.command(&["vf", "remove", SKIP])?;
@@ -533,6 +631,7 @@ mod tests {
         let profile = |name: &str| UpscalerProfile {
             name: name.into(),
             label: name.into(),
+            filters: "vapoursynth=file=a.vpy".into(),
         };
         let mut u = Upscalers::new(vec![profile("upscaler-a"), profile("upscaler-l")]);
         u.defaults.anime = preset("upscaler-a");
@@ -567,8 +666,27 @@ mod tests {
         u.pick(Some(preset("upscaler-a"))).unwrap();
         assert!(!u.too_slow());
         assert_eq!(u.wanted(), preset("upscaler-a"));
+        assert_eq!(u.slow_ones, ["upscaler-a"]);
         u.forget_file();
         assert_eq!(u.wanted(), preset("upscaler-l"));
+        assert!(u.slow_ones.is_empty());
+    }
+
+    #[test]
+    fn a_comparison_puts_back_what_was_on() {
+        let mut u = upscalers();
+        assert!(u.too_slow());
+        u.hold();
+        u.show(None);
+        assert_eq!(u.wanted(), preset(OFF));
+        u.show(Some(preset("upscaler-a")));
+        assert_eq!(u.wanted(), preset("upscaler-a"));
+        u.put_back();
+        assert!(u.blocked && u.picked.is_none());
+        assert_eq!(u.wanted(), preset(OFF));
+        // Kept instead, by picking it once all is put back.
+        u.pick(Some(preset("upscaler-a"))).unwrap();
+        assert_eq!(u.wanted(), preset("upscaler-a"));
     }
 
     #[test]

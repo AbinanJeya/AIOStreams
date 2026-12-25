@@ -8,8 +8,10 @@ import java.net.InetAddress
 import java.net.NetworkInterface
 import java.net.SocketTimeoutException
 import java.net.URL
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -30,17 +32,73 @@ class PcLink(context: Context) {
 
     /** A stretch the computer has ready. */
     internal class Ready(val fromMs: Double, val toMs: Double)
-    internal class Report(val ready: List<Ready>, val building: Boolean, val failed: String?)
+
+    /** One of the upscalers it has, by the name it knows it by, and the frames it makes in a second by the video's size. */
+    class Upscaler(val id: String, val label: String, private val speeds: Map<String, Double>) {
+        internal fun tooSlow(video: Playing) = speeds["${video.width}x${video.height}"]?.let { it < video.frameRate } ?: false
+    }
+
+    internal class Playing(val width: Int, val height: Int, val frameRate: Double)
+
+    internal class Report(val ready: List<Ready>, val building: Boolean, val failed: String?, val slow: Boolean)
     internal class Session(val url: String, val pieceMs: Double, val durationMs: Long)
 
     /** The computer said no, for the reason in the message. */
     internal class Refused(message: String) : Exception(message)
+
+    /** The videos it was told of, and so may have ready before they play, by their keys. */
+    internal val known: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    /** What plays on this TV now. */
+    @Volatile
+    internal var playing: Playing? = null
 
     private val saved = context.getSharedPreferences("pc-upscaling", Context.MODE_PRIVATE)
 
     val name: String? get() = saved.getString("name", null)
     private val base get() = saved.getString("address", null)?.let { "http://$it" }
     private val token get() = saved.getString("token", null)
+
+    /** This TV can't play its picture beside the file's own, even for a moment. */
+    internal var onePicture: Boolean
+        get() = saved.getBoolean("one-picture", false)
+        set(value) = saved.edit().putBoolean("one-picture", value).apply()
+
+    /** The upscalers it said it has when last asked. */
+    val upscalers: List<Upscaler>
+        get() = saved.getString("upscalers", null)?.let { runCatching { upscalersIn(Json.parseToJsonElement(it)) }.getOrNull() }.orEmpty()
+
+    /** What the computer uses for the picture it was last asked for, by its label. */
+    @Volatile
+    private var used: String? = null
+
+    /** What the picture that plays is upscaled with. */
+    val using: String? get() = used.takeIf { showing }
+
+    /** Its picture is the one that shows. */
+    @Volatile
+    internal var showing = false
+
+    /** The computer is known not to keep up with what plays now with it. */
+    fun tooSlow(upscaler: Upscaler) = playing?.let(upscaler::tooSlow) ?: false
+
+    /** Asks it for its upscalers again; quietly nothing where it is off. */
+    fun refresh() {
+        val base = base ?: return
+        val answer = runCatching { call("GET", "$base/paired", token = token, timeoutMs = SOON_MS).second }.getOrNull()
+        keepUpscalers(answer)
+    }
+
+    private fun keepUpscalers(answer: JsonObject?) {
+        val list = answer?.get("upscalers") as? JsonArray ?: return
+        saved.edit().putString("upscalers", list.toString()).apply()
+    }
+
+    private fun upscalersIn(list: JsonElement) = list.jsonArray.mapNotNull {
+        val id = it.jsonObject.text("name") ?: return@mapNotNull null
+        val speeds = (it.jsonObject["speeds"] as? JsonObject)?.mapNotNull { (size, fps) -> fps.jsonPrimitive.doubleOrNull?.let { size to it } }
+        Upscaler(id, it.jsonObject.text("label") ?: id, speeds.orEmpty().toMap())
+    }
 
     /** The computers that answer within a moment. */
     fun find(): List<Found> = DatagramSocket().use { socket ->
@@ -87,40 +145,47 @@ class PcLink(context: Context) {
 
     fun forget() = saved.edit().clear().apply()
 
-    internal fun start(
-        key: String?,
-        url: String,
-        headers: Map<String, String>,
-        positionMs: Long,
-        durationMs: Long,
-        frameRate: Float,
-        width: Int,
-        height: Int,
-    ): Session {
+    internal fun start(video: PcPicture.Video, positionMs: Long): Session {
         val base = base ?: throw Refused("no computer paired")
         val (status, answer) = call("POST", "$base/start", buildJsonObject {
-            put("key", key)
-            put("url", url)
-            put("headers", JsonObject(headers.mapValues { JsonPrimitive(it.value) }))
+            put("key", video.key)
+            put("url", video.url)
+            put("headers", JsonObject(video.headers.mapValues { JsonPrimitive(it.value) }))
             put("positionMs", positionMs)
-            put("durationMs", durationMs)
-            put("frameRate", frameRate)
-            put("width", width)
-            put("height", height)
+            put("durationMs", video.durationMs)
+            put("frameRate", video.frameRate)
+            put("width", video.width)
+            put("height", video.height)
+            put("upscaler", video.upscaler)
         }, token, START_MS)
+        keepUpscalers(answer)
         if (status == 403) throw Refused("pair this TV with the computer again")
         answer?.text("error")?.let { throw Refused(it) }
         return session(base, answer) ?: throw Refused("the computer answered $status")
     }
 
     /** A session for a video the computer has ready from there on already, or null; soon either way. */
-    internal fun resume(key: String, positionMs: Long): Session? {
+    internal fun resume(key: String, positionMs: Long, upscaler: String): Session? {
         val base = base ?: return null
         val (_, answer) = call("POST", "$base/resume", buildJsonObject {
             put("key", key)
             put("positionMs", positionMs)
+            put("upscaler", upscaler)
         }, token, SOON_MS)
         return session(base, answer)?.takeIf { it.durationMs > 0 }
+    }
+
+    /** A video that may be about to play, for the computer to make the start of. */
+    fun early(key: String, url: String, headers: Map<String, String>, positionMs: Double, upscaler: String) {
+        val base = base ?: return
+        val (status, _) = call("POST", "$base/early", buildJsonObject {
+            put("key", key)
+            put("url", url)
+            put("headers", JsonObject(headers.mapValues { JsonPrimitive(it.value) }))
+            put("positionMs", positionMs)
+            put("upscaler", upscaler)
+        }, token, START_MS)
+        if (status == 200) known.add(key)
     }
 
     /** What plays next, for the computer to make once it is done with this. */
@@ -135,6 +200,7 @@ class PcLink(context: Context) {
     private fun session(base: String, answer: JsonObject?): Session? {
         val id = answer?.text("session") ?: return null
         val piece = answer["pieceMs"]?.jsonPrimitive?.doubleOrNull ?: return null
+        used = answer.text("upscaler")
         return Session("$base/s/$id", piece, answer["durationMs"]?.jsonPrimitive?.doubleOrNull?.toLong() ?: 0)
     }
 
@@ -150,6 +216,7 @@ class PcLink(context: Context) {
             },
             building = answer.text("building") == "true",
             failed = answer.text("failed"),
+            slow = answer.text("slow") == "true",
         )
     }
 

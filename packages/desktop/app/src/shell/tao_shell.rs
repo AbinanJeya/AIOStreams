@@ -32,7 +32,7 @@ use crate::{
 };
 use aiostreams_desktop_core::downloads::Command as DownloadCommand;
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 const CLOSE_WAIT: std::time::Duration = std::time::Duration::from_secs(3);
 
 pub fn webview_version() -> String {
@@ -443,6 +443,12 @@ pub fn run(app: App) {
                 }
                 #[cfg(not(target_os = "macos"))]
                 {
+                    // Fork: mpv answers nothing while an AI script makes its model ready.
+                    #[cfg(windows)]
+                    {
+                        platform::end_within(CLOSE_WAIT);
+                        window.set_visible(false);
+                    }
                     drop(player);
                     external.close();
                     *flow = ControlFlow::Exit;

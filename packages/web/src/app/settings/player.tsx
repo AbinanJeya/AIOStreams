@@ -497,7 +497,7 @@ function VideoCard() {
       {/* eslint-disable lingui/no-unlocalized-strings -- fork only */}
       {upscalers && (
         <UpscalerRow
-          label="Anime upscaler"
+          label="Anime Upscaler"
           help="For titles marked as anime or with Japanese audio. Automatic follows the rules in mpv.conf. Applies to videos up to 1080p, and turns itself off for a video this PC can't keep up with. U in the player turns it off and on for what's playing."
           options={upscalers}
           setting={settings.video.animeUpscaler}
@@ -505,7 +505,7 @@ function VideoCard() {
       )}
       {upscalers && (
         <UpscalerRow
-          label="Live action upscaler"
+          label="Live Action Upscaler"
           help="The same for everything else. The Upscaler button in the player picks another for one video."
           options={upscalers}
           setting={settings.video.liveUpscaler}

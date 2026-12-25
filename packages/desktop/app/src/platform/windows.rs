@@ -14,8 +14,8 @@ use tao::window::{Icon, Window};
 
 use windows_sys::Win32::Foundation::SYSTEMTIME;
 use windows_sys::Win32::Foundation::{
-    CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, HANDLE, HWND, LPARAM, LRESULT, POINT, RECT,
-    WPARAM,
+    CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, HANDLE, HWND, INVALID_HANDLE_VALUE, LPARAM,
+    LRESULT, POINT, RECT, WPARAM,
 };
 use windows_sys::Win32::Globalization::{GetLocaleInfoEx, LOCALE_SSHORTTIME};
 use windows_sys::Win32::Graphics::Gdi::{
@@ -26,23 +26,32 @@ use windows_sys::Win32::Storage::FileSystem::{
     GetDiskFreeSpaceExW, GetDriveTypeW, GetLogicalDrives,
 };
 use windows_sys::Win32::System::DataExchange::COPYDATASTRUCT;
+use windows_sys::Win32::System::Diagnostics::ToolHelp::{
+    CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
+};
 use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleW, LoadLibraryW};
 use windows_sys::Win32::System::Power::{
-    ES_CONTINUOUS, ES_SYSTEM_REQUIRED, SetThreadExecutionState,
+    CallNtPowerInformation, ES_CONTINUOUS, ES_DISPLAY_REQUIRED, ES_SYSTEM_REQUIRED,
+    SetThreadExecutionState, SystemExecutionState,
 };
 use windows_sys::Win32::System::Registry::{
     HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, REG_SZ, RRF_RT_REG_DWORD, RRF_RT_REG_SZ,
     RegDeleteKeyValueW, RegDeleteTreeW, RegGetValueW, RegSetKeyValueW,
 };
 use windows_sys::Win32::System::SystemInformation::{
-    GetLocalTime, GlobalMemoryStatusEx, MEMORYSTATUSEX,
+    GetLocalTime, GetTickCount, GlobalMemoryStatusEx, MEMORYSTATUSEX,
 };
-use windows_sys::Win32::System::Threading::CreateMutexW;
+use windows_sys::Win32::System::Threading::{
+    CREATE_NO_WINDOW, CreateMutexW, GetCurrentProcess, OpenProcess, PROCESS_TERMINATE,
+    TerminateProcess,
+};
 use windows_sys::Win32::System::WindowsProgramming::DRIVE_FIXED;
 use windows_sys::Win32::UI::Controls::Dialogs::{
     GetOpenFileNameW, OFN_FILEMUSTEXIST, OFN_NOCHANGEDIR, OFN_PATHMUSTEXIST, OPENFILENAMEW,
 };
-use windows_sys::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture};
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+    GetLastInputInfo, LASTINPUTINFO, ReleaseCapture, SetCapture,
+};
 use windows_sys::Win32::UI::Shell::{
     DefSubclassProc, RemoveWindowSubclass, SetCurrentProcessExplicitAppUserModelID,
     SetWindowSubclass, ShellExecuteW,
@@ -293,6 +302,48 @@ pub fn keep_running(on: bool) {
         ES_CONTINUOUS
     };
     unsafe { SetThreadExecutionState(state) };
+}
+
+/// Fork: nobody has touched the computer for a while, no video keeps its screen on, and its graphics
+/// card has nothing to do, which isn't asked of one already `working` for this app.
+pub fn unused(working: bool) -> bool {
+    use std::os::windows::process::CommandExt;
+    const AWAY_MS: u32 = 10 * 60 * 1000;
+    const QUIET_PERCENT: u32 = 10;
+    let mut input = LASTINPUTINFO {
+        cbSize: size_of::<LASTINPUTINFO>() as u32,
+        dwTime: 0,
+    };
+    let mut kept_on = 0u32;
+    // SAFETY: each writes only the value it is given, whose size it is told.
+    let (away, asked) = unsafe {
+        (
+            GetLastInputInfo(&mut input) != 0
+                && GetTickCount().wrapping_sub(input.dwTime) > AWAY_MS,
+            CallNtPowerInformation(
+                SystemExecutionState,
+                std::ptr::null(),
+                0,
+                (&raw mut kept_on).cast(),
+                size_of::<u32>() as u32,
+            ) == 0,
+        )
+    };
+    if !away || !asked || kept_on & ES_DISPLAY_REQUIRED != 0 {
+        return false;
+    }
+    working
+        || std::process::Command::new("nvidia-smi")
+            .args([
+                "--query-gpu=utilization.gpu",
+                "--format=csv,noheader,nounits",
+            ])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output()
+            .ok()
+            .and_then(|o| String::from_utf8(o.stdout).ok())
+            .and_then(|text| text.lines().next()?.trim().parse::<u32>().ok())
+            .is_some_and(|busy| busy < QUIET_PERCENT)
 }
 
 /// Fork: the computer's own drives by their roots, with the bytes free on each.
@@ -808,6 +859,44 @@ pub fn choose_folder(window: &Window, title: &str) -> Option<PathBuf> {
         let path = name.to_string().ok();
         CoTaskMemFree(Some(name.0 as _));
         path.map(PathBuf::from)
+    }
+}
+
+/// Fork: ends this process if it is still there after `wait`, with the model an AI script is making
+/// ready, which would go on for minutes without it.
+pub fn end_within(wait: std::time::Duration) {
+    std::thread::spawn(move || {
+        std::thread::sleep(wait);
+        log::warn!("the player did not end, so ending without it");
+        stop_model_builds();
+        // Not `exit`, which waits for what the player holds.
+        unsafe { TerminateProcess(GetCurrentProcess(), 0) };
+    });
+}
+
+fn stop_model_builds() {
+    const BUILDER: &str = "trtexec.exe";
+    let me = std::process::id();
+    unsafe {
+        let all = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if all == INVALID_HANDLE_VALUE {
+            return;
+        }
+        let mut entry: PROCESSENTRY32W = std::mem::zeroed();
+        entry.dwSize = size_of::<PROCESSENTRY32W>() as u32;
+        let mut found = Process32FirstW(all, &mut entry);
+        while found != 0 {
+            let name = entry.szExeFile.split(|c| *c == 0).next().unwrap_or(&[]);
+            if entry.th32ParentProcessID == me && String::from_utf16_lossy(name) == BUILDER {
+                let process = OpenProcess(PROCESS_TERMINATE, 0, entry.th32ProcessID);
+                if !process.is_null() {
+                    TerminateProcess(process, 1);
+                    CloseHandle(process);
+                }
+            }
+            found = Process32NextW(all, &mut entry);
+        }
+        CloseHandle(all);
     }
 }
 

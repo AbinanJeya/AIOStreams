@@ -10,6 +10,8 @@ desktop-app changes, built on GitHub Actions.
   official app. A server that sends the official logo gets this one drawn in its place.
 - **Front page.** `.github/README.md` is what GitHub shows for this fork. The root `README.md` stays
   upstream's, so its edits merge without conflicts.
+- **Issue forms.** `.github/ISSUE_TEMPLATE/` holds this fork's own form. Fork Sync keeps it when merging;
+  when merging by hand, keep this fork's too.
 - **Custom libmpv (Windows x64).** `packages/desktop/fork.pin` names a VapourSynth-enabled
   libmpv-2.dll hosted on this fork's `libmpv-custom` release, which
   `packages/desktop/scripts/fork-swap-libmpv.ps1` swaps in after the stock libs are fetched.
@@ -33,8 +35,13 @@ desktop-app changes, built on GitHub Actions.
   copies update from. The key it is signed with is made once with
   `packages/android/fork-signing-key.ps1` and kept in `~/.android/aiostreams-tv.keystore` and the
   `ANDROID_*` secrets. Losing it means installing the app anew. Without it, builds are only tested.
-- **Fork Sync** (`.github/workflows/fork-sync.yml`) merges upstream `main` every 4 hours and
+- **Fork Sync** (`.github/workflows/fork-sync.yml`) merges upstream `main` on a schedule (set to every 4 hours, though GitHub runs it about once a day) and
   dispatches Desktop Nightly when app code changed. On a merge conflict it opens an issue.
+- **Capitals.** English labels are written With Each Word Capitalised, where
+  upstream capitalises the first only. `packages/web/title-case.ts` does it as
+  the catalogs are built, so upstream's strings and `.po` files stay as they are
+  and new labels get it too. Sentences and messages are left alone; a label or
+  sentence it guesses wrong goes in the lists at the top of that file.
 - **Upscalers.** mpv.conf's `[upscaler-*]` profiles (labelled by `profile-desc`, each with
   `profile-restore=copy`) are presets. Settings pick one for anime and one for live action, for
   videos up to 1080p; the player's Upscaler button picks one for what plays, and U turns it off
@@ -43,6 +50,10 @@ desktop-app changes, built on GitHub Actions.
   (VapourSynth) preset is off with its model kept loaded: the app sets `AIOSTREAMS_SPED_UP` in its
   own environment, on which the scripts in `C:\mpv-ai` pass frames on (`aiostreams_speed.py`). A
   script that doesn't mention either gets every second frame or fewer instead.
+  Making an AI model ready for a new picture size takes minutes, for which mpv would answer
+  nothing. So the app sets `AIOSTREAMS_PLAYER` to its process id, on which the same helper stops
+  such a script with `AIOSTREAMS_NOT_READY`; the video plays on without it while a process beside
+  the player's makes the model (`core/src/aside.rs`), and then it comes on.
   While mpv.conf has presets they replace the app's own Anime upscaling and Super resolution. Code: `core/src/upscalers.rs` in
   `packages/desktop`, and `packages/web/src/lib/hosts/shell/upscalers.ts`.
 - **Anime flag.** The app sets `user-data/aiostreams/anime` in mpv to `yes` or `no` for anime
@@ -76,17 +87,21 @@ desktop-app changes, built on GitHub Actions.
   `res/raw/phone_setup.html`). The phone gives the TV the server's address and approves its Quick
   Connect code; the password goes from the phone to the server only. The page's side is
   `components/phone-code.tsx` and `lib/hosts/shell/phone.ts` in `packages/web/src`.
-- **Upscaling by a computer.** The TV app has a computer on the same network upscale anime of up to
-  1080p to 4K. On the computer, Settings > Player > "Upscale for my TV" runs a service in the
+- **Upscaling by a computer.** The TV app has a computer on the same network upscale video of up to
+  1080p. Automatic uses the best preset the computer keeps up with, apart for anime and the rest; the TV's Upscaler button picks another. "Best" is the order of the `[upscaler-*]` presets in `mpv.conf`, those with "anime" in their name or label being for anime. On the computer, Settings > Player > "Upscale for My TV" runs a service in the
   background (port 47610, `core/src/tv_upscaling.rs` and `app/src/tv_upscaling.rs`), which starts
   with Windows and only answers paired TVs. It upscales with an AI preset of `mpv.conf` and encodes
   the picture alone, in pieces of 48 frames. The TV (`exoplayer/pc/`) plays the file itself, changes
   to the computer's picture where enough of it is ready, and keeps the file's own sound and
-  subtitles. The computer makes the whole video, from where the TV is on, then the next episode,
+  subtitles. A second player shows that picture on a layer over the file's, by the first one's clock
+  (`PcScreen.kt`, `FollowedClock.kt`), so the sound never stops; it needs Android 10. Every AI preset
+  is offered, but not RTX VSR, which only works on a screen. An open page has the computer make its
+  first two minutes (`/early`), and an unused computer builds engines for common picture sizes and times them (`speeds.json`), so that the TV can grey out those too slow for what plays. The
+  computer makes the whole video, from where the TV is on, then the next episode,
   which can start with its picture. Pieces are kept in `AIOStreams upscaled` on the drive with the
   most room, or the one picked in Settings: up to 60 GB for a week, with 20 GB left free. The TV
   goes back to the file's picture after a skip to a part not made yet, when the computer falls
-  behind, and above 1.25x speed. The player's statistics say what the computer is doing. A new picture size
+  behind, when the upscaler is too slow for the video, and above 1.25x speed. The player's statistics say what the computer is doing. A new picture size
   first has an engine built for it, which takes a few minutes. Set `AIOSTREAMS_TV_DIR` to try the
   service with settings and pieces of its own, on this computer only, and `AIOSTREAMS_TV_PORT` to run
   it beside the installed one.

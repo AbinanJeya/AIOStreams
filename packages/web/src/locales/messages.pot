@@ -669,6 +669,10 @@ msgstr ""
 msgid "AIOAbzamer"
 msgstr ""
 
+#: src/app/settings/about.tsx
+msgid "AIOAbzamer on GitHub"
+msgstr ""
+
 #: src/lib/i18n.ts
 msgid "AIOStreams is a solo project built and maintained by me in my free time. If you find it useful, please consider supporting my work. Your donation helps me keep the project alive and improve it for everyone!"
 msgstr ""
@@ -2469,10 +2473,6 @@ msgstr ""
 
 #: src/app/settings/_components/version-settings.tsx
 msgid "How these work"
-msgstr ""
-
-#: src/app/settings/about.tsx
-msgid "How to use the app and what each setting does."
 msgstr ""
 
 #: src/lib/subtitles/style.ts
@@ -5722,6 +5722,10 @@ msgstr ""
 msgid "The artwork of the title you're on, blurred and darkened, behind these pages. The version list shows it with title pages."
 msgstr ""
 
+#: src/app/settings/about.tsx
+msgid "The code this fork is made from."
+msgstr ""
+
 #: src/features/community/browser.tsx
 msgid "The community site didn't answer. Try again in a moment."
 msgstr ""
@@ -5801,6 +5805,10 @@ msgstr ""
 
 #: src/app/settings/about.tsx
 msgid "The official app, which this one is a fork of."
+msgstr ""
+
+#: src/app/settings/about.tsx
+msgid "The official app's guide. What this fork adds is on its GitHub page."
 msgstr ""
 
 #: src/app/settings/player.tsx
@@ -6714,6 +6722,10 @@ msgstr ""
 msgid "What the people you watch with say shows for a few seconds. It always stays in the party's chat."
 msgstr ""
 
+#: src/app/settings/about.tsx
+msgid "What this fork adds, and its downloads for every device."
+msgstr ""
+
 #: src/app/settings/cache.tsx
 msgid "What to save"
 msgstr ""
@@ -6780,10 +6792,6 @@ msgstr ""
 
 #: src/app/settings/playback.tsx
 msgid "Where a file names its intro, credits, recap or preview chapters, skipping uses them instead of the server's times, since they fit that exact file. The rest still come from the server."
-msgstr ""
-
-#: src/app/settings/about.tsx
-msgid "Where the app is made, and where to report a problem."
 msgstr ""
 
 #: src/app/settings/interface.tsx

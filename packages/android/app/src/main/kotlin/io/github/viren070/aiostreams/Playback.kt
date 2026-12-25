@@ -50,11 +50,11 @@ class Playback(private val context: Context, private val pc: PcLink?, private va
             engine.setUpscaling(value)
         }
 
-    /** Fork: what plays is anime, whatever upscales it. */
-    var anime = false
+    /** Fork: the computer's upscaler for what plays, or null for none. */
+    var pcUpscaler: String? = null
         set(value) {
             field = value
-            (engine as? ExoEngine)?.anime = value
+            (engine as? ExoEngine)?.pcUpscaler = value
         }
 
     /** Fork: what plays after this, for a computer to upscale ahead. */
@@ -129,7 +129,7 @@ class Playback(private val context: Context, private val pc: PcLink?, private va
     private fun create(name: String): Engine = when (name) {
         EXOPLAYER -> ExoEngine(context, pc).also {
             it.setTunneling(tunneling)
-            it.anime = anime
+            it.pcUpscaler = pcUpscaler
         }
         else -> MpvEngine(context)
     }.also {

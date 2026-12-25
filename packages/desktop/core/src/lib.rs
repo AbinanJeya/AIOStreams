@@ -1,4 +1,6 @@
+pub mod aside;
 pub mod bridge;
+pub mod compare;
 pub mod discord;
 pub mod downloads;
 pub mod engine;

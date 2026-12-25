@@ -24,7 +24,7 @@ const PROBLEMS = {
     "That computer can't be reached. If Windows asked about AIOAbzamer on your network, choose Allow.",
 };
 
-/** On a TV: pairs it with a computer that upscales anime for it. */
+/** On a TV: pairs it with a computer that upscales for it. */
 export function PcUpscalingCard() {
   const state = usePcUpscaling();
   const [address, setAddress] = React.useState('');
@@ -33,10 +33,10 @@ export function PcUpscalingCard() {
   const { name, busy, error, found } = state;
   if (name)
     return (
-      <SettingsCard name="pc-upscaling" title="Upscaling by a computer">
+      <SettingsCard name="pc-upscaling" title="Upscaling by a Computer">
         <SettingsRow
           label={`Paired with ${name}`}
-          help="Anime up to 1080p starts as it is, and changes to the computer's larger picture once that is ready. The next episode is made ahead, so it can start with it. The computer has to be on. Without it, everything plays as it is."
+          help="Video up to 1080p starts as it is, and changes to the computer's larger picture once that is ready, with no break in the sound. It starts on a title when you open its page, and on the next episode while you watch. The computer uses the best upscaler it can keep up with. The Upscaler button in the player picks another, or none. The computer has to be on. Without it, everything plays as it is."
         >
           <Button intent="gray-outline" onClick={forgetPc}>
             Unpair
@@ -45,10 +45,10 @@ export function PcUpscalingCard() {
       </SettingsCard>
     );
   return (
-    <SettingsCard name="pc-upscaling" title="Upscaling by a computer">
+    <SettingsCard name="pc-upscaling" title="Upscaling by a Computer">
       <SettingsRow
-        label="Find a computer"
-        help="A computer on your network with AIOAbzamer can upscale anime to 4K for this TV. On the computer, open Settings, Player and turn on Upscale for my TV."
+        label="Find a Computer"
+        help="A computer on your network with AIOAbzamer can upscale video for this TV. On the computer, open Settings, Player and turn on Upscale for My TV."
       >
         <Button intent="gray-outline" loading={busy} onClick={findPcs}>
           Search
@@ -65,14 +65,14 @@ export function PcUpscalingCard() {
         </SettingsRow>
       ))}
       <TextInput
-        label="Computer's address"
+        label="Computer's Address"
         value={address}
         onValueChange={setAddress}
         placeholder="192.168.1.20"
         inputMode="decimal"
       />
       <TextInput
-        label="Code shown on the computer"
+        label="Code Shown on the Computer"
         value={code}
         onValueChange={setCode}
         inputMode="numeric"
@@ -100,22 +100,22 @@ export function TvUpscalingCard() {
     <SettingsCard name="tv-upscaling" title="Upscaling for a TV">
       <Switch
         side="right"
-        label="Upscale for my TV"
-        help="AIOAbzamer on a TV on the same network can have this computer upscale anime for it. It works in the background and starts with Windows, so AIOStreams can stay closed. It uses the Anime upscaler above where that is an AI one."
+        label="Upscale for My TV"
+        help="AIOAbzamer on a TV on the same network can have this computer upscale video for it. It works in the background and starts with Windows, so AIOStreams can stay closed. While nobody uses this computer, it gets its upscalers ready and times them, to use the best one it can keep up with. For anime that is the Anime upscaler above, where it is an AI one and fast enough."
         value={enabled}
         onValueChange={upscaleForTvs}
       />
       {enabled && code && (
         <SettingsRow
           label="Code for the TV"
-          help={`On the TV, open Settings, Player, Upscaling by a computer.${address ? ` If it doesn't find this computer, enter ${address} there.` : ''}`}
+          help={`On the TV, open Settings, Player, Upscaling by a Computer.${address ? ` If it doesn't find this computer, enter ${address} there.` : ''}`}
         >
           <span className="text-2xl font-semibold tracking-widest">{code}</span>
         </SettingsRow>
       )}
       {enabled && drive && (
         <Select
-          label="Keep upscaled video on"
+          label="Keep Upscaled Video On"
           help="Whole episodes are made ahead, so skipping stays upscaled. They take up to 60 GB. The oldest go first, and 20 GB always stays free. A hard drive is fast enough."
           options={drives.map(([path, free]) => ({
             value: path,
@@ -128,7 +128,7 @@ export function TvUpscalingCard() {
       {enabled && tvs.length > 0 && (
         <SettingsRow label="Paired TVs" help={tvs.join(', ')}>
           <Button intent="gray-outline" onClick={forgetTvs}>
-            Unpair all
+            Unpair All
           </Button>
         </SettingsRow>
       )}

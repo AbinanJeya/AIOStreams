@@ -64,6 +64,9 @@ internal class ExoTracks {
 
     fun format(type: String): Format? = entries.firstOrNull { it.type == type && it.selected }?.format
 
+    /** Fork: the file's picture, whether or not it is the one that shows. */
+    fun video(): Format? = (entries.firstOrNull { it.type == "video" && it.selected } ?: entries.firstOrNull { it.type == "video" })?.format
+
     fun format(type: String, id: Int): Format? = entries.find { it.type == type && it.id == id }?.format
 
     fun list(): List<PlayerTrack> = entries.filter { it.type != "video" }.map { entry ->

@@ -26,6 +26,7 @@ import {
   LuScanEye,
   LuRatio,
   LuSignalHigh,
+  LuSquareSplitHorizontal,
   LuSlidersHorizontal,
   LuStretchHorizontal,
   LuTimer,
@@ -89,6 +90,8 @@ import { RATES, rateLabel } from './keys';
 import { useLatest } from '@/hooks/use-latest';
 import { qualityOptions } from '@/lib/playback/quality';
 import { useUpscalers } from '@/lib/hosts/shell/upscalers';
+import { usePcUpscalers } from '@/lib/hosts/shell/pc-upscaling';
+import { playsWithExoPlayer } from '@/lib/hosts/shell/player';
 
 /** Opens in the menu's place from a row under its list. */
 interface MenuPage {
@@ -183,6 +186,7 @@ function Menu({
       ref={isGroup(row) ? mergeRefs([ref, keep(row.id)]) : ref}
       data-ui="player-menu-item"
       data-selected={chosen(row) || undefined}
+      disabled={!isGroup(row) && row.disabled}
       onSelect={(e) => {
         if (!isGroup(row)) return onSelect(row.id === '' ? null : row.id);
         e.preventDefault();
@@ -679,6 +683,7 @@ export function OptionButtons({
   onAddFile,
   onSyncByEar,
   onSyncToLine,
+  onCompare,
   onParty,
   quality,
   release,
@@ -695,6 +700,8 @@ export function OptionButtons({
   onAddFile(): void;
   onSyncByEar(): void;
   onSyncToLine(): void;
+  /** Fork: opens the upscalers side by side. */
+  onCompare(): void;
   quality?: Quality;
   release?: PlayingRelease;
   notice(text: string): void;
@@ -712,8 +719,10 @@ export function OptionButtons({
     languageRow(group, state.subtitle);
   const tv = tvLayout();
   const unread = useParty()?.unread ?? 0;
-  // Fork: only the desktop app's own player answers.
-  const upscalers = useUpscalers(!!player.stats && !player.external);
+  // Fork: the desktop app's own player, or on a TV the computer it is paired with.
+  const own = useUpscalers(!!player.stats && !player.external);
+  const byPc = usePcUpscalers(playsWithExoPlayer() && !player.external, notice);
+  const upscalers = own ?? byPc;
   const hidden = subtitles.hidden.length;
   // One at a time: a menu opened over another leaves the first open.
   const [openMenu, setOpenMenu] = React.useState<string | null>(null);
@@ -913,7 +922,22 @@ export function OptionButtons({
           options={upscalers.options}
           value={upscalers.value}
           onSelect={upscalers.select}
-          {...menuState('upscaler')}
+          action={
+            upscalers.compares
+              ? {
+                  name: 'compare',
+                  // eslint-disable-next-line lingui/no-unlocalized-strings -- fork only
+                  label: 'Compare…',
+                  icon: <LuSquareSplitHorizontal className="flex-none" />,
+                  run: onCompare,
+                }
+              : undefined
+          }
+          open={openMenu === 'upscaler'}
+          onOpenChange={(open) => {
+            if (open) upscalers.refresh?.();
+            menuState('upscaler').onOpenChange(open);
+          }}
         />
       )}
       {player.stats &&

@@ -34,7 +34,7 @@ import {
   tellPcNext,
   usePcUpscaling,
 } from '@/lib/hosts/shell/pc-upscaling';
-import { playingAnime } from '@/lib/playback/upscaling';
+import { pcUpscaler } from '@/lib/playback/upscaling';
 import type { EngineStream } from '@/lib/streams';
 import { useFindDownloaded } from '@/lib/downloads';
 import {
@@ -475,7 +475,7 @@ export function useUpNextPrompt({
     let current = true;
     // Later, as looking for versions is a search, which a look into an episode isn't worth.
     const timer = setTimeout(async () => {
-      if (!playingAnime()) return;
+      if (pcUpscaler() === 'off') return;
       const info = await queryClient
         .fetchQuery(infoOptions(next.Id!, undefined, { full: true }))
         .catch(() => undefined);

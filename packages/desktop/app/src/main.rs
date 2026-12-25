@@ -21,7 +21,7 @@ use aiostreams_desktop_core::engine;
 use aiostreams_desktop_core::external::{self, External};
 use aiostreams_desktop_core::playback::{self, PlayerState};
 use aiostreams_desktop_core::player::Player;
-use aiostreams_desktop_core::{discord, licenses, now_playing, thumbnails};
+use aiostreams_desktop_core::{compare, discord, licenses, now_playing, thumbnails};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use updates::{Command, Updater};
@@ -173,7 +173,7 @@ pub struct Served {
 
 /// Serves the web app's files and thumbnails; a path without an extension is one of its routes.
 pub fn serve(root: Option<&Path>, path: &str) -> Served {
-    if let Some(body) = thumbnails::image(path) {
+    if let Some(body) = thumbnails::image(path).or_else(|| compare::image(path)) {
         return Served {
             status: 200,
             content_type: "image/jpeg",
@@ -468,7 +468,7 @@ pub fn start_player(
     #[cfg(windows)]
     platform::load_vulkan_loader(library);
     let awake = Mutex::new(Awake::default());
-    let emit = move |message: Outbound| {
+    let emit = move |mut message: Outbound| {
         if let Outbound::PlayerState { state, .. } = &message
             && let Ok(mut awake) = awake.lock()
         {
@@ -483,6 +483,12 @@ pub fn start_player(
                 *shown = aspect;
             }
             return;
+        }
+        // In full, as `--web` pages come from elsewhere.
+        if let Outbound::PlayerComparison { src: Some(src), .. } = &mut message
+            && let Some(app) = origin(platform::APP_URL)
+        {
+            src.insert_str(0, &app);
         }
         now_playing::observe(&message);
         emit(message)
@@ -742,6 +748,16 @@ pub fn handle(
         Inbound::PlayerUpscaler { profile } => {
             if let Some(Err(e)) = player.as_ref().map(|p| p.upscaler(profile.as_deref())) {
                 fail(format!("player-upscaler: {e}"));
+            }
+        }
+        Inbound::PlayerCompare { profile } => {
+            if let Some(Err(e)) = player.as_ref().map(|p| p.compare(&profile)) {
+                fail(format!("player-compare: {e}"));
+            }
+        }
+        Inbound::PlayerCompareEnd { profile } => {
+            if let Some(Err(e)) = player.as_ref().map(|p| p.compare_end(profile.as_deref())) {
+                fail(format!("player-compare-end: {e}"));
             }
         }
         Inbound::PlayerKey { key } => {

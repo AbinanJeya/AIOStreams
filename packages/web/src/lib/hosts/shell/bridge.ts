@@ -114,6 +114,21 @@ export type ShellMessage =
       slow: boolean;
       /** Whether one runs right now; an app from before this doesn't say. */
       running?: boolean;
+      /** Those that proved too slow for what plays. */
+      slowOnes?: string[];
+      /** The AI ones, where what plays is above 1080p. */
+      tooLarge?: string[];
+      /** One is on, but does nothing until it is ready for this picture size. */
+      preparing?: boolean;
+      /** The app answers `player-compare`. */
+      compares?: boolean;
+    }
+  /** Fork: the paused frame, without an upscaler where `profile` is null. */
+  | {
+      type: 'player-comparison';
+      profile: string | null;
+      src: string | null;
+      problem: 'failed' | 'unchanged' | 'large' | null;
     }
   | { type: 'fullscreen'; value: boolean }
   | { type: 'pip'; value: boolean }
@@ -195,6 +210,10 @@ export type ShellMessage =
       busy: boolean;
       error: 'none' | 'code' | 'unreachable' | null;
       found: { name: string; address: string }[];
+      /** What it can upscale with; an app from before says nothing of them. */
+      upscalers?: { id: string; label: string; tooSlow?: boolean }[];
+      /** The label of the one the picture that shows is made with. */
+      using?: string | null;
     }
   /** Fork: whether this computer upscales for TVs, and what a TV needs to pair with it. */
   | {

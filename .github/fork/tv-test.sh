@@ -10,6 +10,22 @@ link() { adb shell "am start -a android.intent.action.VIEW -d '$1' $app"; }
 # Play lists the versions, a single one too, with the remote on the first.
 play() { link "aiostreams://play/$1"; sleep 5; key DPAD_CENTER; }
 
+# Whether playback stopped within two seconds of a change; the emulator is slow enough to stop at other times.
+waits_at() {
+  awk -v change="$1" '{ split($2, t, ":"); now = t[1] * 3600 + t[2] * 60 + t[3] }
+    $0 ~ change { at = now; changed = 1 }
+    /playback waits/ && changed && now - at < 2 { print; found = 1 }
+    END { exit !found }' "$2"
+}
+
+# Whether the sound had a gap while one picture took over from the other.
+dry_at() {
+  awk -v change="$1" '{ split($2, t, ":"); now = t[1] * 3600 + t[2] * 60 + t[3] }
+    $0 ~ change { at = now; changed = 1 }
+    /the sound ran dry/ && changed && now - at < 12 { print; found = 1 }
+    END { exit !found }' "$2"
+}
+
 adb install -r apks/*x86_64*.apk || exit 1
 adb logcat -c
 adb shell monkey -p "$app" -c android.intent.category.LEANBACK_LAUNCHER 1
@@ -43,8 +59,10 @@ sleep 3; key DPAD_DOWN; sleep 2; key DPAD_RIGHT DPAD_DOWN; shot pc-0-settings; t
 key DPAD_DOWN; type 424242; shot pc-0-typed
 key DPAD_DOWN DPAD_CENTER; sleep 3; shot pc-0-paired
 play 00000000000000000000000000000065
+# The change to the computer's picture, which neither the picture nor the sound may stop for.
 sleep 6; shot pc-1-original
 for n in 2 3 4 5; do sleep 4; shot "pc-$n"; done
+adb logcat -d | grep -E " (pc|exo) +: " | sed -n "/opening the computer's picture/,\$p" | tee tv/change.txt
 key DPAD_CENTER; shot pc-6-paused; key DPAD_CENTER
 # Far past what is ready, where the original comes back first.
 key DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT; shot pc-7-skipped
@@ -56,6 +74,20 @@ for wait in $(seq 40); do grep -q /s/test/next pc.log && break; sleep 2; done
 sleep 8
 play 00000000000000000000000000000066
 for n in 1 2 3; do sleep 3; shot "pc-9-next-$n"; done
+# A page that is open for a while has the computer start on it, so that Play begins with its picture.
+key BACK BACK; sleep 2
+link "aiostreams://item/00000000000000000000000000000001"
+for wait in $(seq 15); do grep -q "/early" pc.log && break; sleep 2; done
+sleep 8; shot pc-9-page
+play 00000000000000000000000000000067
+sleep 8; shot pc-9-early
+# The Upscaler button, for another of the computer's.
+# In one go, as the controls go away by themselves.
+adb shell 'input keyevent KEYCODE_DPAD_DOWN; sleep 1; for n in 1 2 3 4 5 6 7 8 9 10; do input keyevent KEYCODE_DPAD_RIGHT; done; input keyevent KEYCODE_DPAD_CENTER'
+sleep 1; shot pc-9-menu
+# Without a screenshot during the change, which the emulator would have to make room for.
+key DPAD_DOWN DPAD_DOWN DPAD_CENTER; sleep 18; shot pc-9-picked
+for n in 1 2; do sleep 4; shot "pc-9-picked-$n"; done
 # Without the computer the original goes on.
 pkill -f tv-pc.py; sleep 25; shot pc-10-gone
 # Again from the start, signing in from a phone that scans the code on the screen.
@@ -77,12 +109,18 @@ cp videos.log pc.log tv/ 2>/dev/null
 # A computer that is only slow to answer keeps its picture: it went away just once.
 [ "$(grep -c "stopped answering" tv/logcat.txt)" = 1 ] || { echo "::error::The app gave up on a slow computer"; exit 1; }
 # The next episode, ready before it opened, has to have kept the computer's picture for a while.
-sed -n "/computer's picture from 0 ms/,\$p" tv/logcat.txt | grep -m1 "back to the original" | grep -q "stopped answering" ||
+sed -n "/computer's picture from 0 ms/,\$p" tv/logcat.txt | grep -v "turned off" | grep -m1 "back to the original" | grep -q "stopped answering" ||
   { echo "::error::The next episode didn't keep the computer's picture"; exit 1; }
+grep -m1 "computer's picture from" tv/change.txt || { echo "::error::The computer's picture never showed"; exit 1; }
+! waits_at "computer's picture from [1-9]" tv/logcat.txt || { echo "::error::The sound stopped for the computer's picture"; exit 1; }
+grep -q "original: turned off" tv/logcat.txt || { echo "::error::No other upscaler was picked"; exit 1; }
+! grep -q "upscaler-slow" pc.log || { echo "::error::An upscaler that is too slow could be picked"; exit 1; }
+! waits_at "original: turned off" tv/logcat.txt || { echo "::error::The sound stopped for another upscaler"; exit 1; }
+! dry_at "computer's picture from [1-9]|back to the original" tv/logcat.txt || { echo "::error::The sound had a gap at a change of picture"; exit 1; }
 ! grep -E "FATAL EXCEPTION|Fatal signal" tv/logcat.txt || exit 1
 # Each step has to have got as far as asking for what it shows.
 for step in "server.log AuthenticateByName" "server.log /Episodes" "server.log imdb-ratings" "videos.log 1080.mp4" \
-  "pc.log /pair" "pc.log /s/test/next" "pc.log /resume" "tv/logcat.txt computer's picture from 0 ms" "tv/logcat.txt showing the computer's picture" "tv/logcat.txt back to the original" \
+  "pc.log /pair" "pc.log /s/test/next" "pc.log /resume" "pc.log /early" "pc.log upscaler-grey" "tv/logcat.txt computer's picture from 0 ms" "tv/logcat.txt looks for a faster upscaler" "tv/logcat.txt showing the computer's picture" "tv/logcat.txt back to the original" \
   "server.log QuickConnect/Authorize" "server.log AuthenticateWithQuickConnect"; do
   read -r file text <<<"$step"
   grep -q "$text" "$file" || { echo "::error::The app never asked for $text"; exit 1; }

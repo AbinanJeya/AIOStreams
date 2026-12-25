@@ -6,7 +6,9 @@
 //!
 //! Each video's pieces are kept in a folder of its own on a roomy drive, so skipping and watching
 //! again need no work twice. What the TV is about to need comes first, then the rest of the video,
-//! then the episode after it. The oldest go once they take too much room.
+//! then the episode after it. The oldest go once they take too much room. Before anything plays, the
+//! start of a video whose page is open is made, and while nobody uses the computer, the AI engines
+//! for the usual picture sizes.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::{BufRead, BufReader, Read, Write};
@@ -54,6 +56,35 @@ const PIECE_WAIT: Duration = Duration::from_secs(20);
 const QUIET: Duration = Duration::from_secs(45);
 /// The AI engine for a new picture size takes minutes to build, once.
 const BUILD_LIMIT: Duration = Duration::from_secs(600);
+/// How long a worker is timed before it can be told to be too slow, in seconds.
+const SPEED_AFTER: f64 = 10.0;
+/// How long, in seconds, a speed is believed that was seen while the computer may have been busy
+/// with other things, and how long until one from when it wasn't is measured again.
+const BUSY_SPEED_FOR: u64 = 6 * 3600;
+const SPEED_FOR: u64 = 7 * 24 * 3600;
+/// Measured this many times as fast as a video needs, an engine isn't what holds it up.
+const PLENTY: f64 = 1.2;
+/// How much faster than a video needs an upscaler is best, for Automatic.
+const SPARE: f64 = 1.15;
+/// What a TV asks for to get the best this computer keeps up with, for anime and for the rest.
+const AUTO: &str = "auto";
+const AUTO_LIVE: &str = "auto-live";
+/// How much is made of a video that may be about to play, and how long that stays worth it.
+const EARLY_PIECES: u64 = 60;
+const EARLY_FOR: Duration = Duration::from_secs(600);
+/// The picture sizes engines are built for ahead, most common first.
+const SIZES: [(u32, u32); 6] = [
+    (1920, 1080),
+    (1280, 720),
+    (1440, 1080),
+    (720, 480),
+    (1920, 800),
+    (1920, 804),
+];
+/// The frame rate they are timed with.
+const WARM_FPS: f64 = 24.0;
+/// How often to see whether nobody uses the computer.
+const IDLE_EVERY: Duration = Duration::from_secs(20);
 const MAX_CONNECTIONS: usize = 32;
 const MAX_BODY: usize = 64 << 10;
 
@@ -208,25 +239,161 @@ pub fn running() -> bool {
     TcpStream::connect_timeout(&([127, 0, 0, 1], PORT).into(), Duration::from_millis(300)).is_ok()
 }
 
-/// The `vf` of the AI preset to use, by the app's choice for anime where that is one.
-fn filter(conf: &str, chosen: Option<&str>) -> Option<(String, String)> {
-    let mut presets: Vec<(String, String)> = Vec::new();
-    let mut section = None;
+/// One of mpv.conf's `[upscaler-*]` AI presets.
+#[derive(Debug, Clone, PartialEq)]
+struct Preset {
+    name: String,
+    label: String,
+    vf: String,
+}
+
+/// Those that can run without a screen: the graphics card's own scaling can't.
+fn presets(conf: &str) -> Vec<Preset> {
+    let mut found: Vec<Preset> = Vec::new();
+    let mut within = false;
     for line in conf.lines().map(str::trim) {
         if let Some(name) = line.strip_prefix('[').and_then(|l| l.strip_suffix(']')) {
-            section = name.starts_with("upscaler-").then(|| name.to_owned());
-        } else if let (Some(name), Some((key, value))) = (&section, line.split_once('='))
-            && key.trim() == "vf"
-            && value.contains("vapoursynth")
+            within = name.starts_with("upscaler-");
+            if within {
+                found.push(Preset {
+                    name: name.to_owned(),
+                    label: name.to_owned(),
+                    vf: String::new(),
+                });
+            }
+        } else if let (true, Some(preset), Some((key, value))) =
+            (within, found.last_mut(), line.split_once('='))
         {
-            presets.push((name.clone(), value.trim().to_owned()));
+            match key.trim() {
+                "vf" => preset.vf = value.trim().to_owned(),
+                "profile-desc" => preset.label = value.trim().trim_matches('"').to_owned(),
+                _ => {}
+            }
         }
     }
-    let by = |wanted: &dyn Fn(&str) -> bool| presets.iter().find(|(name, _)| wanted(name));
-    by(&|name| Some(name) == chosen)
-        .or_else(|| by(&|name| name.contains("anime") && name.contains("4k")))
-        .or_else(|| by(&|name| name.contains("anime")))
-        .cloned()
+    found.retain(|p| p.vf.contains("vapoursynth"));
+    found
+}
+
+impl Preset {
+    fn anime(&self) -> bool {
+        self.name.contains("anime") || self.label.to_lowercase().contains("anime")
+    }
+}
+
+/// A picture size and frame rate, by which an engine is fast enough or not.
+#[derive(Debug, Clone, Copy)]
+struct Shape {
+    width: u64,
+    height: u64,
+    rate: Rate,
+}
+
+impl Shape {
+    /// As most videos are.
+    fn usual() -> Option<Self> {
+        Some(Self {
+            width: 1920,
+            height: 1080,
+            rate: Rate::new(23.976)?,
+        })
+    }
+
+    /// Of a video with that engine, unless its size isn't known yet.
+    fn of(engine: &str, rate: Rate) -> Option<Self> {
+        let (width, height) = engine.split_once(' ')?.0.split_once('x')?;
+        Some(Self {
+            width: width.parse().ok()?,
+            height: height.parse().ok()?,
+            rate,
+        })
+    }
+
+    fn engine(self, vf: &str) -> String {
+        engine_for(self.width, self.height, vf)
+    }
+}
+
+#[derive(Debug, PartialEq)]
+enum No {
+    Missing,
+    Slow,
+}
+
+/// The preset the TV asks for by name. For Automatic it is the app's own choice for anime where that
+/// is one, then the first in mpv.conf of the right kind, so that the best go on top there. One that
+/// is known to have speed to spare goes before one never timed, and that before one that just does.
+fn choose<'a>(
+    presets: &'a [Preset],
+    speeds: &Speeds,
+    asked: Option<&str>,
+    own: Option<&str>,
+    shape: Shape,
+) -> Result<&'a Preset, No> {
+    let slow = |p: &Preset| known_slow(speeds, &shape.engine(&p.vf), shape.rate);
+    let asked = asked.unwrap_or(AUTO);
+    if asked != AUTO && asked != AUTO_LIVE {
+        let named = presets.iter().find(|p| p.name == asked);
+        return named
+            .ok_or(No::Missing)
+            .and_then(|p| if slow(p) { Err(No::Slow) } else { Ok(p) });
+    }
+    let anime = asked == AUTO;
+    let own = presets
+        .iter()
+        .find(|p| anime && Some(p.name.as_str()) == own);
+    let fit = || {
+        own.into_iter()
+            .chain(presets.iter().filter(|p| p.anime() == anime))
+    };
+    if fit().next().is_none() {
+        return Err(No::Missing);
+    }
+    if let Some(own) = own.filter(|p| !slow(p)) {
+        return Ok(own);
+    }
+    let speed = |p: &Preset| {
+        let speed = speeds.get(&shape.engine(&p.vf))?;
+        speed.believed().then_some(speed.fps / shape.rate.fps())
+    };
+    fit()
+        .find(|p| speed(p).is_some_and(|s| s >= SPARE))
+        .or_else(|| fit().find(|p| speed(p).is_none()))
+        .or_else(|| fit().find(|p| !slow(p)))
+        .ok_or(No::Slow)
+}
+
+fn engine_for(width: u64, height: u64, vf: &str) -> String {
+    format!("{width}x{height} {vf}")
+}
+
+/// How fast an engine is.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+struct Speed {
+    /// Frames it makes in a second.
+    fps: f64,
+    /// Measured while nothing else used the computer.
+    quiet: bool,
+    at: u64,
+}
+
+impl Speed {
+    fn believed(&self) -> bool {
+        self.quiet || now() < self.at + BUSY_SPEED_FOR
+    }
+
+    fn settled(&self) -> bool {
+        self.quiet && now() < self.at + SPEED_FOR
+    }
+}
+
+type Speeds = HashMap<String, Speed>;
+
+/// Whether the engine is known not to keep up with a video like that.
+fn known_slow(speeds: &Speeds, engine: &str, rate: Rate) -> bool {
+    speeds
+        .get(engine)
+        .is_some_and(|s| s.believed() && s.fps < rate.fps())
 }
 
 /// Where frame `n` of a video at `num/den` frames a second falls, and how they group into pieces.
@@ -280,6 +447,23 @@ pub struct Start {
     frame_rate: f64,
     width: u64,
     height: u64,
+    /// The preset picked on the TV, else the app's choice for anime.
+    #[serde(default)]
+    upscaler: Option<String>,
+}
+
+/// A video that may be about to play, of which the TV knows little yet.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Early {
+    key: String,
+    url: String,
+    #[serde(default)]
+    headers: HashMap<String, String>,
+    #[serde(default)]
+    position_ms: f64,
+    #[serde(default)]
+    upscaler: Option<String>,
 }
 
 /// The episode after the one that plays, taken to be like it.
@@ -365,13 +549,13 @@ fn options(
 }
 
 #[derive(Serialize, Deserialize)]
-struct Job {
-    library: PathBuf,
-    url: String,
-    options: Vec<(String, String)>,
+pub(crate) struct Job {
+    pub library: PathBuf,
+    pub url: String,
+    pub options: Vec<(String, String)>,
     /// Where the server says `pause` and `resume`. A read left waiting on stdin would hang the
     /// Python that VapourSynth starts, which looks at stdin too.
-    control: u16,
+    pub control: u16,
 }
 
 /// The worker process: one job from stdin, then what comes over `control`, ending with it.
@@ -439,10 +623,11 @@ pub fn work(prepare: impl Fn(&Path)) -> i32 {
                         .and_then(|v| v.as_f64())
                 };
                 println!(
-                    "source {} {} {}",
+                    "source {} {} {} {}",
                     read("duration").unwrap_or(0.0),
                     read("current-tracks/video/demux-fps").unwrap_or(0.0),
-                    read("current-tracks/video/demux-h").unwrap_or(0.0)
+                    read("current-tracks/video/demux-h").unwrap_or(0.0),
+                    read("current-tracks/video/demux-w").unwrap_or(0.0)
                 );
             }
             Some(Event::EndFile { reason: "eof", .. }) => break,
@@ -466,6 +651,7 @@ struct Source {
     seconds: f64,
     fps: f64,
     height: f64,
+    width: f64,
 }
 
 impl Source {
@@ -476,6 +662,7 @@ impl Source {
             seconds: next()?,
             fps: next()?,
             height: next()?,
+            width: next()?,
         })
     }
 }
@@ -493,6 +680,8 @@ struct Worker {
     /// The piece after its gap, which is there already.
     end: u64,
     started: Instant,
+    /// When its first piece was there, and its latest.
+    going: Option<(Instant, Instant)>,
     paused: bool,
     /// Every piece it will make is there.
     done: Arc<AtomicBool>,
@@ -510,6 +699,28 @@ impl Worker {
             self.paused = on;
             self.tell(if on { "pause" } else { "resume" });
         }
+    }
+
+    /// How many seconds of video it makes in one, once that can be told.
+    fn speed(&self, piece: f64) -> Option<f64> {
+        let made = (self.at - self.first).checked_sub(1)?;
+        let (first, latest) = self.going?;
+        let took = (latest - first).as_secs_f64();
+        (took > SPEED_AFTER).then(|| made as f64 * piece / took)
+    }
+
+    /// Takes in the pieces that are there since the last time, with their sizes.
+    fn reach(&mut self) -> Vec<(u64, u64)> {
+        let mut new = Vec::new();
+        while self.at < self.end
+            && let Ok(piece) = std::fs::metadata(self.dir.join(format!("{}.ts", self.at)))
+        {
+            new.push((self.at, piece.len()));
+            self.at += 1;
+            let now = Instant::now();
+            self.going.get_or_insert((now, now)).1 = now;
+        }
+        new
     }
 
     fn failure(&self) -> Option<String> {
@@ -543,17 +754,25 @@ struct Info {
 struct Video {
     /// Its folder's name.
     id: String,
+    key: String,
     dir: PathBuf,
     url: String,
     headers: HashMap<String, String>,
     rate: Rate,
     vf: String,
-    /// The picture size and filter an AI engine is built for.
+    /// The picture size and filter an AI engine is built for; empty until the size is known.
     engine: String,
     info: Info,
     /// The pieces there are, by their size.
     have: BTreeMap<u64, u64>,
     tries: u32,
+}
+
+/// Whether playback from `wanted` catches up with a worker at `at`, of the pieces up to `end`, that
+/// makes `speed` seconds of video in one.
+fn too_slow(speed: f64, wanted: u64, at: u64, end: u64) -> bool {
+    let ahead = at.saturating_sub(wanted) as f64;
+    speed < 1.0 && ahead < (1.0 - speed) * end.saturating_sub(wanted) as f64
 }
 
 /// The same for the same text on every start, unlike the standard library's.
@@ -594,6 +813,7 @@ impl Video {
         Ok(Self {
             have: pieces_in(&dir),
             id,
+            key: key.to_owned(),
             dir,
             url,
             headers,
@@ -727,6 +947,16 @@ struct Old {
     used: SystemTime,
 }
 
+/// A video whose page is open on the TV.
+struct Ahead {
+    video: String,
+    /// The upscaler the TV asked for.
+    asked: Option<String>,
+    /// Where it would play from.
+    from: u64,
+    since: Instant,
+}
+
 struct Session {
     id: String,
     /// What plays, by its folder's name.
@@ -735,6 +965,8 @@ struct Session {
     wanted: u64,
     seen: Instant,
     failed: Option<String>,
+    /// It failed only for the upscaler being too slow, so that Automatic may have another.
+    slow: bool,
 }
 
 #[derive(Default)]
@@ -744,11 +976,19 @@ struct State {
     /// What plays and what plays next.
     videos: Vec<Video>,
     next: Option<String>,
+    early: Option<Ahead>,
+    /// Builds an engine and times it while nobody uses the computer.
+    warm: Option<(Worker, String)>,
+    /// Engines that could not be built, which aren't tried again.
+    unbuilt: HashSet<String>,
+    idle_at: Option<Instant>,
     /// When the last session ended.
     ended: Option<Instant>,
     worker: Option<Worker>,
     /// Engines that have worked before, so their workers can be ended at any time.
     built: HashSet<String>,
+    /// How fast engines are, as far as known.
+    speeds: Speeds,
     old: Vec<Old>,
     room_at: Option<Instant>,
 }
@@ -808,6 +1048,24 @@ impl State {
                 }
             };
         }
+        // What may play soon, once nothing does.
+        if self.session.is_none()
+            && let Some(early) = &self.early
+            && let Some(video) = find(&early.video)
+            && let Some(piece) = video
+                .missing(early.from)
+                .filter(|n| *n < early.from + EARLY_PIECES)
+        {
+            let near = running(&video.id).is_some_and(|w| w.at <= piece && piece <= w.at + NEAR);
+            return if near {
+                Plan::Keep
+            } else {
+                Plan::Make {
+                    video: video.id.clone(),
+                    piece,
+                }
+            };
+        }
         Plan::Rest
     }
 
@@ -829,6 +1087,7 @@ impl State {
         if self.next.as_deref() == Some(id) {
             self.next = None;
         }
+        self.early.take_if(|e| e.video == id);
         if let Some(session) = self.session.as_mut().filter(|s| s.video == id) {
             session.failed = Some(why);
         }
@@ -838,9 +1097,10 @@ impl State {
     fn tidy(&mut self) {
         let playing = self.session.as_ref().map(|s| s.video.clone());
         let working = self.worker.as_ref().map(|w| w.video.clone());
+        let early = self.early.as_ref().map(|e| e.video.clone());
         let (keep, gone) = std::mem::take(&mut self.videos)
             .into_iter()
-            .partition(|v| [&playing, &self.next, &working].contains(&&Some(v.id.clone())));
+            .partition(|v| [&playing, &self.next, &early, &working].contains(&&Some(v.id.clone())));
         self.videos = keep;
         for video in gone {
             self.old.push(Old {
@@ -849,6 +1109,22 @@ impl State {
                 used: SystemTime::now(),
             });
         }
+    }
+
+    /// Finds what is kept from before.
+    fn look(&mut self) {
+        let known: Vec<PathBuf> = self.videos.iter().map(|v| v.dir.clone()).collect();
+        self.old = kept(&self.root)
+            .into_iter()
+            .filter(|(_, dir)| !known.contains(dir))
+            .map(|(_, dir)| Old {
+                bytes: pieces_in(&dir).values().sum(),
+                used: std::fs::metadata(dir.join("used"))
+                    .and_then(|m| m.modified())
+                    .unwrap_or(UNIX_EPOCH),
+                dir,
+            })
+            .collect();
     }
 
     /// Makes room on the drive; true where what plays may only be made a little ahead.
@@ -912,6 +1188,8 @@ pub struct Setup {
     pub bind: &'static str,
     /// Keeps the computer from sleeping; always called on one thread.
     pub awake: fn(bool),
+    /// Nobody uses the computer, nor its graphics card unless this is `working` on it.
+    pub idle: fn(working: bool) -> bool,
 }
 
 struct Server {
@@ -928,10 +1206,15 @@ pub fn serve(setup: Setup) -> Result<(), String> {
         .store
         .read::<HashSet<String>>("engines.json")
         .unwrap_or_default();
+    let speeds = setup
+        .store
+        .read::<Speeds>("speeds.json")
+        .unwrap_or_default();
     let server = Arc::new(Server {
         setup,
         state: Mutex::new(State {
             built,
+            speeds,
             ..State::default()
         }),
         tries: AtomicUsize::new(0),
@@ -970,6 +1253,9 @@ pub fn serve(setup: Setup) -> Result<(), String> {
     state.session = None;
     state.next = None;
     if let Some(worker) = state.worker.take() {
+        worker.end();
+    }
+    if let Some((worker, _)) = state.warm.take() {
         worker.end();
     }
     if !server.setup.store.config().enabled
@@ -1056,6 +1342,24 @@ impl Reply {
     }
 }
 
+/// The upscalers for a TV to offer, each with the frames it makes in a second by the video's size,
+/// where that is known.
+fn list(presets: &[Preset], speeds: &Speeds) -> Value {
+    presets
+        .iter()
+        .map(|p| {
+            let speeds: serde_json::Map<_, _> = speeds
+                .iter()
+                .filter(|(_, speed)| speed.believed())
+                .filter_map(|(engine, speed)| Some((engine.split_once(' ')?, speed.fps)))
+                .filter(|((_, vf), _)| *vf == p.vf)
+                .map(|((size, _), fps)| (size.to_owned(), json!(fps)))
+                .collect();
+            json!({ "name": p.name, "label": p.label, "speeds": speeds })
+        })
+        .collect()
+}
+
 const NOT_FOUND: &str = "404 Not Found";
 const FORBIDDEN: &str = "403 Forbidden";
 const BAD: &str = "400 Bad Request";
@@ -1112,7 +1416,17 @@ impl Server {
         match (request.method.as_str(), path.as_slice()) {
             ("GET", ["hello"]) => Reply::json(self.hello()),
             ("POST", ["pair"]) => self.pair(&body()),
-            ("GET", ["paired"]) if self.paired(request) => Reply::json(self.hello()),
+            ("GET", ["paired"]) if self.paired(request) => {
+                let mut hello = self.hello();
+                hello["upscalers"] = list(&self.presets(), &self.lock().speeds);
+                Reply::json(hello)
+            }
+            ("POST", ["early"]) if self.paired(request) => {
+                match serde_json::from_slice::<Early>(&request.body) {
+                    Ok(early) => self.early(early),
+                    Err(_) => Reply::error(BAD),
+                }
+            }
             ("POST", ["start"]) if self.paired(request) => {
                 match serde_json::from_slice::<Start>(&request.body) {
                     Ok(start) => self.start(start),
@@ -1122,11 +1436,13 @@ impl Server {
             ("POST", ["resume"]) if self.paired(request) => {
                 let body = body();
                 match (body["key"].as_str(), body["positionMs"].as_f64()) {
-                    (Some(key), Some(ms)) => self.resume(key, ms),
+                    (Some(key), Some(ms)) => self.resume(key, ms, body["upscaler"].as_str()),
                     _ => Reply::error(BAD),
                 }
             }
-            ("GET", ["paired"]) | ("POST", ["start" | "resume"]) => Reply::error(FORBIDDEN),
+            ("GET", ["paired"]) | ("POST", ["start" | "resume" | "early"]) => {
+                Reply::error(FORBIDDEN)
+            }
             // A session's id is as secret as the token, so the player needs no header.
             ("GET", ["s", id, "list.m3u8"]) => self.with(id, |_, video| Reply {
                 status: "200 OK",
@@ -1267,39 +1583,44 @@ impl Server {
         if start.height > 1080 || start.width > 1920 || start.height < 144 {
             return no("it is not smaller than 4K already");
         }
-        let conf = std::fs::read_to_string(&self.setup.mpv_conf).unwrap_or_default();
-        let chosen = self.setup.store.config().anime_upscaler;
-        let Some((preset, vf)) = filter(&conf, chosen.as_deref()) else {
-            return no("this computer has no AI upscaler set up");
+        let presets = self.presets();
+        let shape = Shape {
+            width: start.width,
+            height: start.height,
+            rate,
         };
+        let mut state = self.lock();
+        let preset = match self.pick(&presets, &state, start.upscaler.as_deref(), shape) {
+            Ok(preset) => preset,
+            Err(No::Missing) => return no("this computer has no upscaler for it"),
+            Err(No::Slow) => {
+                return Reply::json(json!({
+                    "error": self.too_slow(),
+                    "upscalers": list(&presets, &state.speeds),
+                }));
+            }
+        };
+        let vf = preset.vf.clone();
         log::info!(
-            "start {}x{} at {:.3} fps with {preset}",
+            "start {}x{} at {:.3} fps with {}",
             start.width,
             start.height,
-            rate.fps()
+            rate.fps(),
+            preset.name
         );
         let key = start.key.clone().unwrap_or_else(|| start.url.clone());
-        let mut state = self.lock();
-        let engine = format!("{}x{} {vf}", start.width, start.height);
+        let engine = shape.engine(&vf);
         let video = Video::id(&key, rate, &vf);
         if state.video(&video).is_none() {
             state.session = None;
             state.next = None;
-            let root = self.root();
-            if root != state.root {
-                // The folder before is gone.
-                if let Some(worker) = state.worker.take() {
-                    worker.end();
-                }
-                state.videos.clear();
-                state.root = root;
-            }
+            self.settle(&mut state);
             let opened = Video::open(
                 &state.root,
                 &key,
                 (start.url.clone(), start.headers.clone()),
                 rate,
-                (vf, engine),
+                (vf.clone(), engine),
             );
             match opened {
                 Ok(opened) => state.videos.push(opened),
@@ -1308,40 +1629,133 @@ impl Server {
                     return no("its drive can't be written to");
                 }
             }
-            let known: Vec<PathBuf> = state.videos.iter().map(|v| v.dir.clone()).collect();
-            state.old = kept(&state.root)
-                .into_iter()
-                .filter(|(_, dir)| !known.contains(dir))
-                .map(|(_, dir)| Old {
-                    bytes: pieces_in(&dir).values().sum(),
-                    used: std::fs::metadata(dir.join("used"))
-                        .and_then(|m| m.modified())
-                        .unwrap_or(UNIX_EPOCH),
-                    dir,
-                })
-                .collect();
+            state.look();
         }
         if let Some(video) = state.video(&video) {
             video.url = start.url;
             video.headers = start.headers;
             video.tries = 0;
+            video.engine = shape.engine(&vf);
             video.info.seconds = Some(start.duration_ms / 1000.0);
             video.save();
         }
         self.play(&mut state, video, start.position_ms)
     }
 
+    fn too_slow(&self) -> String {
+        format!("{} is too slow for it with this video", self.setup.name)
+    }
+
+    fn presets(&self) -> Vec<Preset> {
+        presets(&std::fs::read_to_string(&self.setup.mpv_conf).unwrap_or_default())
+    }
+
+    fn pick<'a>(
+        &self,
+        presets: &'a [Preset],
+        state: &State,
+        asked: Option<&str>,
+        shape: Shape,
+    ) -> Result<&'a Preset, No> {
+        let own = self.setup.store.config().anime_upscaler;
+        choose(presets, &state.speeds, asked, own.as_deref(), shape)
+    }
+
+    /// Uses the folder that is to be used now.
+    fn settle(&self, state: &mut State) {
+        let root = self.root();
+        if root != state.root {
+            // The folder before is gone.
+            if let Some(worker) = state.worker.take() {
+                worker.end();
+            }
+            state.videos.clear();
+            state.early = None;
+            state.root = root;
+        }
+    }
+
+    /// Makes the start of a video whose page is open on the TV, unless something plays.
+    fn early(&self, early: Early) -> Reply {
+        let web = early.url.starts_with("http://") || early.url.starts_with("https://");
+        let Some(usual) = Shape::usual().filter(|_| web) else {
+            return Reply::error(BAD);
+        };
+        let presets = self.presets();
+        let mut state = self.lock();
+        if state.session.is_some() {
+            return Reply::json(json!({}));
+        }
+        let asked = early.upscaler.as_deref();
+        // Its size may be known from the last time; else what the worker finds puts it right.
+        let known = state.videos.iter().find_map(|v| {
+            let shape = Shape::of(&v.engine, v.rate)?;
+            let vf = &self.pick(&presets, &state, asked, shape).ok()?.vf;
+            (v.vf == *vf && v.id == Video::id(&early.key, v.rate, vf))
+                .then(|| (v.rate, vf.clone(), v.engine.clone()))
+        });
+        if let Some((rate, vf, engine)) = known {
+            self.open_early(&mut state, early, rate, (vf, engine));
+            self.advance(&mut state);
+            state.tidy();
+            return Reply::json(json!({}));
+        }
+        // Being too slow for the usual size says nothing of a smaller one.
+        let named = presets.iter().find(|p| Some(p.name.as_str()) == asked);
+        let vf = match (self.pick(&presets, &state, asked, usual), named) {
+            (Ok(preset), _) | (Err(No::Slow), Some(preset)) => preset.vf.clone(),
+            (Err(No::Slow), None) => {
+                let anime = asked != Some(AUTO_LIVE);
+                match presets.iter().find(|p| p.anime() == anime) {
+                    Some(preset) => preset.vf.clone(),
+                    None => return Reply::error(BAD),
+                }
+            }
+            (Err(No::Missing), _) => return Reply::error(BAD),
+        };
+        self.open_early(&mut state, early, usual.rate, (vf, String::new()));
+        self.advance(&mut state);
+        state.tidy();
+        Reply::json(json!({}))
+    }
+
+    fn open_early(&self, state: &mut State, early: Early, rate: Rate, made_with: (String, String)) {
+        self.settle(state);
+        let id = Video::id(&early.key, rate, &made_with.0);
+        if state.video(&id).is_none() {
+            let source = (early.url, early.headers);
+            match Video::open(&state.root, &early.key, source, rate, made_with) {
+                Ok(opened) => state.videos.push(opened),
+                Err(e) => return log::warn!("early: {e}"),
+            }
+            state.look();
+        }
+        state.early = Some(Ahead {
+            video: id,
+            asked: early.upscaler,
+            from: rate.piece_at(early.position_ms),
+            since: Instant::now(),
+        });
+    }
+
     /// Goes on with a video that is known here already, without the TV having opened it.
-    fn resume(&self, key: &str, position_ms: f64) -> Reply {
+    fn resume(&self, key: &str, position_ms: f64, upscaler: Option<&str>) -> Reply {
+        let presets = self.presets();
         let mut state = self.lock();
         let found = state
             .videos
             .iter()
             .find(|v| {
-                v.info.seconds.is_some() && v.tries < TRIES && v.id == Video::id(key, v.rate, &v.vf)
+                v.info.seconds.is_some()
+                    && v.tries < TRIES
+                    && v.id == Video::id(key, v.rate, &v.vf)
+                    && Shape::of(&v.engine, v.rate).is_some_and(|shape| {
+                        self.pick(&presets, &state, upscaler, shape)
+                            .is_ok_and(|p| p.vf == v.vf)
+                    })
             })
-            .map(|v| (v.id.clone(), v.rate.piece_at(position_ms), v.missing(0)));
-        let Some((video, at, _)) = found else {
+            .map(|v| (v.id.clone(), v.rate.piece_at(position_ms)));
+        let Some((video, at)) = found else {
             return Reply::json(json!({ "error": "not known" }));
         };
         // Enough to play until the rest is there.
@@ -1361,9 +1775,11 @@ impl Server {
         if state.next.as_ref() == Some(&video) {
             state.next = None;
         }
+        state.early = None;
         let Some(played) = state.video(&video) else {
             return Reply::error(NOT_FOUND);
         };
+        let vf = played.vf.clone();
         let (piece, seconds) = (played.rate.piece(), played.info.seconds.unwrap_or(0.0));
         let wanted = played.rate.piece_at(position_ms);
         state.session = Some(Session {
@@ -1372,13 +1788,17 @@ impl Server {
             wanted,
             seen: Instant::now(),
             failed: None,
+            slow: false,
         });
         self.advance(state);
         state.tidy();
+        let presets = self.presets();
         Reply::json(json!({
             "session": id,
+            "upscaler": presets.iter().find(|p| p.vf == vf).map(|p| &p.label),
             "pieceMs": piece * 1000.0,
             "durationMs": seconds * 1000.0,
+            "upscalers": list(&presets, &state.speeds),
         }))
     }
 
@@ -1444,6 +1864,15 @@ impl Server {
         let Some(video) = state.videos.iter().find(|v| v.id == id) else {
             return;
         };
+        if let Some((_, engine)) = &state.warm {
+            // The one it needs is on its way already.
+            if *engine == video.engine && !state.built.contains(engine) {
+                return;
+            }
+            if let Some((worker, _)) = state.warm.take() {
+                worker.end();
+            }
+        }
         let mut job = Job {
             library: self.setup.library.clone(),
             url: video.url.clone(),
@@ -1456,7 +1885,7 @@ impl Server {
             if playing {
                 "what plays"
             } else {
-                "what plays next"
+                "what may play next"
             },
             piece as f64 * video.rate.piece()
         );
@@ -1468,9 +1897,12 @@ impl Server {
 
     fn collect(&self, state: &mut State) {
         let State {
+            session,
             worker: slot,
             videos,
             built,
+            speeds,
+            early,
             ..
         } = state;
         let Some(worker) = slot.as_mut() else {
@@ -1485,26 +1917,60 @@ impl Server {
         // Before looking for pieces, as the last is there once this says so.
         let done = worker.done.load(Ordering::SeqCst);
         let failure = worker.failure();
-        while worker.at < worker.end
-            && let Ok(piece) = std::fs::metadata(video.dir.join(format!("{}.ts", worker.at)))
-        {
-            video.have.insert(worker.at, piece.len());
-            worker.at += 1;
-        }
+        video.have.extend(worker.reach());
         let made = worker.at > worker.first;
-        if made && !built.contains(&video.engine) {
+        let source = worker.source.lock().ok().and_then(|s| *s);
+        let new_size = video.engine.is_empty() && source.is_some();
+        if new_size && let Some(source) = source {
+            video.engine = engine_for(source.width as u64, source.height as u64, &video.vf);
+        }
+        if made && !video.engine.is_empty() && !built.contains(&video.engine) {
             built.insert(video.engine.clone());
             if let Err(e) = self.setup.store.write("engines.json", built) {
                 log::warn!("engines: {e}");
             }
         }
         let id = video.id.clone();
-        let mut wrong = None;
+        let playing = session
+            .as_mut()
+            .filter(|s| s.video == id && s.failed.is_none());
+        if let Some(playing) = playing
+            && !worker.paused
+            && let Some(speed) = worker.speed(video.rate.piece())
+            && too_slow(speed, playing.wanted, worker.at, worker.end)
+        {
+            log::info!("too slow: {speed:.2} seconds of video in one");
+            playing.failed = Some(self.too_slow());
+            playing.slow = true;
+            // Where it is known to be faster than that, a game or the link held it up.
+            let plenty = speeds
+                .get(&video.engine)
+                .is_some_and(|s| s.settled() && s.fps > PLENTY * video.rate.fps());
+            if !video.engine.is_empty() && !plenty {
+                let seen = Speed {
+                    fps: speed * video.rate.fps(),
+                    quiet: false,
+                    at: now(),
+                };
+                speeds.insert(video.engine.clone(), seen);
+                if let Err(e) = self.setup.store.write("speeds.json", speeds) {
+                    log::warn!("speeds: {e}");
+                }
+            }
+            if let Some(worker) = slot.take() {
+                worker.end();
+            }
+            return;
+        }
+        let plays = session.as_ref().is_some_and(|s| s.video == id);
+        // Nothing would come of the start of it.
+        let mut wrong = (!plays && known_slow(speeds, &video.engine, video.rate))
+            .then(|| "too slow for what may play next".to_owned());
         // The next episode was only taken to be like the one before.
         if video.info.seconds.is_none()
-            && let Some(source) = worker.source.lock().ok().and_then(|s| *s)
+            && let Some(source) = source
         {
-            log::info!("what plays next: {source:?}");
+            log::info!("what may play next: {source:?}");
             // Not every file says its rate up front; the TV asks again with what it finds.
             let other = source.fps > 0.0 && Rate::new(source.fps) != Some(video.rate);
             if source.height > 1080.0 || other || source.seconds <= 0.0 {
@@ -1513,6 +1979,20 @@ impl Server {
                 video.info.seconds = Some(source.seconds);
                 worker.end = worker.end.min(video.end());
                 video.save();
+            }
+        }
+        // Automatic goes by the size, which was only a guess until now.
+        if new_size
+            && wrong.is_none()
+            && let Some(early) = early.as_ref().filter(|e| e.video == id)
+            && let Some(shape) = Shape::of(&video.engine, video.rate)
+        {
+            let own = self.setup.store.config().anime_upscaler;
+            let asked = early.asked.as_deref();
+            if choose(&self.presets(), speeds, asked, own.as_deref(), shape)
+                .is_ok_and(|p| p.vf != video.vf)
+            {
+                wrong = Some("another upscaler suits it better".to_owned());
             }
         }
         let over = worker.at >= worker.end;
@@ -1541,9 +2021,143 @@ impl Server {
         if let Some(worker) = slot.take() {
             worker.end();
         }
-        if let Some(why) = wrong {
-            state.failed(&id, why);
+        let Some(why) = wrong else {
+            return;
+        };
+        // What was opened early had only a guess for its frame rate and size.
+        let early = state.early.take_if(|e| e.video == id);
+        if let (Some(early), Some(source)) = (early, source)
+            && source.height <= 1080.0
+            && let Some(old) = state.videos.iter().find(|v| v.id == id)
+        {
+            let rate = Rate::new(source.fps).unwrap_or(old.rate);
+            let presets = self.presets();
+            let better = Shape::of(&old.engine, rate)
+                .and_then(|shape| {
+                    let asked = early.asked.as_deref();
+                    let preset = self.pick(&presets, state, asked, shape).ok()?;
+                    Some((preset.vf.clone(), shape.engine(&preset.vf)))
+                })
+                .filter(|(vf, _)| rate != old.rate || *vf != old.vf);
+            if let Some(made_with) = better {
+                let again = Early {
+                    key: old.key.clone(),
+                    url: old.url.clone(),
+                    headers: old.headers.clone(),
+                    position_ms: early.from as f64 * old.rate.piece() * 1000.0,
+                    upscaler: early.asked,
+                };
+                let _ = std::fs::remove_dir_all(&old.dir);
+                state.videos.retain(|v| v.id != id);
+                return self.open_early(state, again, rate, made_with);
+            }
         }
+        state.failed(&id, why);
+    }
+
+    /// Builds the engine for a usual picture size nothing has needed yet, and sees how fast it is,
+    /// while nobody uses the computer. True while it does.
+    fn warm(&self, state: &mut State) -> bool {
+        let check = state.idle_at.is_none_or(|at| at.elapsed() > IDLE_EVERY);
+        if check {
+            state.idle_at = Some(Instant::now());
+        }
+        if let Some((worker, engine)) = &mut state.warm {
+            worker.reach();
+            if worker.at > worker.first && state.built.insert(engine.clone()) {
+                log::info!("built {engine}");
+                let _ = self.setup.store.write("engines.json", &state.built);
+            }
+            let speed = worker.speed(PIECE_SECONDS);
+            let failed = worker.failure().is_some()
+                || worker.done.load(Ordering::SeqCst)
+                || worker.started.elapsed() > BUILD_LIMIT;
+            // The graphics card is busy with this, so only who uses the computer counts.
+            let over = speed.is_some() || failed;
+            let quiet = !(check || over) || (self.setup.idle)(true);
+            if quiet && !over {
+                return true;
+            }
+            if let Some(speed) = speed.filter(|_| quiet) {
+                log::info!("{speed:.2} seconds of video in one with {engine}");
+                let measured = Speed {
+                    fps: speed * WARM_FPS,
+                    quiet: true,
+                    at: now(),
+                };
+                state.speeds.insert(engine.clone(), measured);
+                let _ = self.setup.store.write("speeds.json", &state.speeds);
+            } else if failed {
+                log::info!("did not get to time {engine}");
+                state.unbuilt.insert(engine.clone());
+            }
+            if let Some((worker, _)) = state.warm.take() {
+                let dir = worker.dir.clone();
+                worker.end();
+                let _ = std::fs::remove_dir_all(dir);
+            }
+            return false;
+        }
+        if !check || state.worker.is_some() || state.session.is_some() || !(self.setup.idle)(false)
+        {
+            return false;
+        }
+        let presets = self.presets();
+        // Each size with all of them, for Automatic to pick from, then what else has played.
+        let usual = SIZES.into_iter().flat_map(|(w, h)| {
+            let engine = move |p: &Preset| engine_for(w.into(), h.into(), &p.vf);
+            presets.iter().map(engine)
+        });
+        let played = state.built.iter().chain(state.speeds.keys()).cloned();
+        let wanted = usual.chain(played).find(|engine| {
+            !state.unbuilt.contains(engine)
+                && !(state.built.contains(engine)
+                    && state.speeds.get(engine).is_some_and(Speed::settled))
+                && engine
+                    .split_once(' ')
+                    .is_some_and(|(_, vf)| presets.iter().any(|p| p.vf == vf))
+        });
+        let (Some(engine), Some(rate)) = (wanted, Rate::new(WARM_FPS)) else {
+            return false;
+        };
+        let Some((size, vf)) = engine.split_once(' ') else {
+            return false;
+        };
+        let dir = self.setup.cache.join("building");
+        let _ = std::fs::remove_dir_all(&dir);
+        if let Err(e) = std::fs::create_dir_all(&dir) {
+            log::warn!("folder: {e}");
+            return false;
+        }
+        let url = format!("av://lavfi:testsrc2=size={size}:rate={WARM_FPS}:duration=600");
+        let mut job = Job {
+            library: self.setup.library.clone(),
+            url: url.clone(),
+            options: options(&HashMap::new(), rate, vf, 0, &dir),
+            control: 0,
+        };
+        let video = Video {
+            id: String::new(),
+            key: String::new(),
+            dir,
+            url,
+            headers: HashMap::new(),
+            rate,
+            vf: vf.to_owned(),
+            engine: engine.clone(),
+            info: Info::default(),
+            have: BTreeMap::new(),
+            tries: 0,
+        };
+        log::info!("nobody is using this computer, so building {engine}");
+        match run(&mut job, &video, 0) {
+            Ok(worker) => state.warm = Some((worker, engine)),
+            Err(e) => {
+                log::warn!("building: {e}");
+                state.unbuilt.insert(engine);
+            }
+        }
+        true
     }
 
     fn seek(&self, id: &str, ms: f64) -> Reply {
@@ -1567,7 +2181,7 @@ impl Server {
         let building = {
             let mut state = self.lock();
             self.advance(&mut state);
-            state.builds()
+            state.builds() || state.warm.is_some()
         };
         self.with(id, |session, video| {
             let piece = video.rate.piece() * 1000.0;
@@ -1576,6 +2190,7 @@ impl Server {
             let near = stretches.iter().find(|(_, to)| *to > session.wanted);
             Reply::json(json!({
                 "failed": session.failed,
+                "slow": session.slow,
                 "building": building,
                 "fromMs": near.map(|(from, _)| ms(*from)),
                 "toMs": near.map(|(_, to)| ms(*to)),
@@ -1667,7 +2282,15 @@ impl Server {
             state.session = None;
             state.ended = Some(Instant::now());
         }
+        if state
+            .early
+            .take_if(|e| e.since.elapsed() > EARLY_FOR)
+            .is_some()
+        {
+            state.tidy();
+        }
         self.advance(&mut state);
+        let warming = self.warm(&mut state);
         if state.session.is_none() && state.ended.is_some_and(|at| at.elapsed() > GRACE) {
             state.ended = None;
             state.next = None;
@@ -1693,11 +2316,11 @@ impl Server {
                 worker.pause(tight && far);
             }
         }
-        state.session.is_some() || state.worker.is_some()
+        state.session.is_some() || state.worker.is_some() || warming
     }
 }
 
-fn accept(listener: &TcpListener) -> Result<TcpStream, String> {
+pub(crate) fn accept(listener: &TcpListener) -> Result<TcpStream, String> {
     listener.set_nonblocking(true).map_err(|e| e.to_string())?;
     let deadline = Instant::now() + Duration::from_secs(10);
     loop {
@@ -1783,6 +2406,7 @@ fn run(job: &mut Job, video: &Video, first: u64) -> Result<Worker, String> {
         at: first,
         end: video.gap_end(first),
         started: Instant::now(),
+        going: None,
         paused: false,
         done,
         failed,
@@ -1801,6 +2425,7 @@ mod tests {
     fn video(id: &str, seconds: Option<f64>, have: &[u64]) -> Video {
         Video {
             id: id.into(),
+            key: id.into(),
             dir: PathBuf::new(),
             url: String::new(),
             headers: HashMap::new(),
@@ -1824,6 +2449,7 @@ mod tests {
                 wanted,
                 seen: Instant::now(),
                 failed: None,
+                slow: false,
             }),
             next: videos.get(1).map(|v| v.id.clone()),
             videos,
@@ -1852,13 +2478,36 @@ mod tests {
     }
 
     #[test]
-    fn presets() {
-        let conf = "vf=top\n[upscaler-rtx]\nvf=d3d11vpp\n[upscaler-anime-sd-hd]\nvf=@ai:vapoursynth=a\n[upscaler-anime-4k]\nvf=@ai:vapoursynth=b\n[other]\nvf=vapoursynth=c";
-        let pick = |chosen| filter(conf, chosen).unwrap().0;
-        assert_eq!(pick(None), "upscaler-anime-4k");
-        assert_eq!(pick(Some("upscaler-rtx")), "upscaler-anime-4k");
-        assert_eq!(pick(Some("upscaler-anime-sd-hd")), "upscaler-anime-sd-hd");
-        assert!(filter("[other]\nvf=vapoursynth=c", None).is_none());
+    fn offers_the_ai_presets() {
+        let conf = "vf=top\n[upscaler-rtx]\nvf=d3d11vpp\n[upscaler-anime-sd-hd]\nprofile-desc=Anime: SD\nvf=@ai:vapoursynth=a\n[upscaler-anime-4k]\nvf=@ai:vapoursynth=b\n[other]\nvf=vapoursynth=c\n[upscaler-live]\nvf=vapoursynth=d";
+        let all = presets(conf);
+        let names: Vec<_> = all.iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(
+            names,
+            ["upscaler-anime-sd-hd", "upscaler-anime-4k", "upscaler-live"]
+        );
+        assert_eq!(all[0].label, "Anime: SD");
+        assert_eq!(all[0].vf, "@ai:vapoursynth=a");
+        assert!(all[1].anime() && !all[2].anime());
+        assert!(presets("[other]\nvf=vapoursynth=c").is_empty());
+    }
+
+    #[test]
+    fn makes_the_start_of_what_may_play() {
+        let mut early = state(vec![video("a", Some(400.0), &[5, 6])], 0);
+        early.early = Some(Ahead {
+            video: "a".into(),
+            asked: None,
+            from: 5,
+            since: Instant::now(),
+        });
+        // Only once nothing plays.
+        assert_eq!(early.plan(), makes("a", 0));
+        early.session = None;
+        assert_eq!(early.plan(), makes("a", 7));
+        let all: Vec<u64> = (5..5 + EARLY_PIECES).collect();
+        early.videos = vec![video("a", Some(400.0), &all)];
+        assert_eq!(early.plan(), Plan::Rest);
     }
 
     #[test]
@@ -1922,6 +2571,98 @@ mod tests {
         assert_eq!(stopped.plan(), Plan::Rest);
         stopped.ended = Some(Instant::now());
         assert_eq!(stopped.plan(), makes("b", 1));
+    }
+
+    #[test]
+    fn knows_when_it_is_too_slow() {
+        // Half as fast as playback, with 100 pieces to go: enough only with the first half there.
+        assert!(too_slow(0.5, 0, 10, 100));
+        assert!(!too_slow(0.5, 0, 50, 100));
+        assert!(!too_slow(1.0, 0, 1, 100));
+        // Near the end little is left to wait for.
+        assert!(!too_slow(0.8, 90, 92, 100));
+    }
+
+    #[test]
+    fn picks_the_best_it_keeps_up_with() {
+        let all = ["anime-a", "anime-b", "live-a", "live-b", "live-c"].map(|name| Preset {
+            name: name.into(),
+            label: name.into(),
+            vf: format!("vapoursynth={name}"),
+        });
+        let shape = Shape::usual().unwrap();
+        let pick = |timed: &[(usize, f64)], asked, own| {
+            let speed = |&(p, times): &(usize, f64)| {
+                let speed = Speed {
+                    fps: times * shape.rate.fps(),
+                    quiet: true,
+                    at: now(),
+                };
+                (shape.engine(&all[p].vf), speed)
+            };
+            let speeds = timed.iter().map(speed).collect();
+            choose(&all, &speeds, asked, own, shape).map(|p| p.name.clone())
+        };
+        let is = |name: &str| Ok(name.to_owned());
+        let live = Some(AUTO_LIVE);
+        // The first of its kind, as an older TV asks for anime.
+        assert_eq!(pick(&[], None, None), is("anime-a"));
+        assert_eq!(pick(&[], Some(AUTO), Some("gone")), is("anime-a"));
+        assert_eq!(pick(&[], live, Some("anime-b")), is("live-a"));
+        // The app's own choice for anime, unless it is too slow.
+        assert_eq!(pick(&[(0, 2.0)], None, Some("anime-b")), is("anime-b"));
+        assert_eq!(pick(&[(1, 0.5)], None, Some("anime-b")), is("anime-a"));
+        // Speed to spare goes first, then what was never timed, then what just keeps up.
+        assert_eq!(
+            pick(&[(2, 0.5), (3, 1.1), (4, 1.3)], live, None),
+            is("live-c")
+        );
+        assert_eq!(pick(&[(2, 0.5), (3, 1.1)], live, None), is("live-c"));
+        assert_eq!(
+            pick(&[(2, 0.5), (3, 1.1), (4, 0.9)], live, None),
+            is("live-b")
+        );
+        let slow = [(2, 0.5), (3, 0.8), (4, 0.9)];
+        assert_eq!(pick(&slow, live, None), Err(No::Slow));
+        // By name it is that one or none.
+        assert_eq!(pick(&slow, Some("live-a"), None), Err(No::Slow));
+        assert_eq!(pick(&[], Some("live-b"), None), is("live-b"));
+        assert_eq!(pick(&[], Some("upscaler-rtx"), None), Err(No::Missing));
+    }
+
+    #[test]
+    fn remembers_what_is_too_slow() {
+        let preset = |name: &str| Preset {
+            name: name.into(),
+            label: name.into(),
+            vf: format!("vapoursynth={name}"),
+        };
+        let presets = [preset("a"), preset("b")];
+        let engine = |p: usize, h| engine_for(1280, h, &presets[p].vf);
+        let speed = |fps, quiet, ago| Speed {
+            fps,
+            quiet,
+            at: now() - ago,
+        };
+        let speeds = Speeds::from([
+            (engine(0, 720), speed(20.0, true, 2 * SPEED_FOR)),
+            (engine(0, 544), speed(26.0, true, 0)),
+            (engine(1, 720), speed(20.0, false, 60)),
+            (engine(1, 544), speed(20.0, false, 2 * BUSY_SPEED_FOR)),
+        ]);
+        let slow = |p, h, fps| known_slow(&speeds, &engine(p, h), Rate::new(fps).unwrap());
+        assert!(slow(0, 720, 24.0) && slow(1, 720, 24.0));
+        // The computer may only have been busy then, and another size wasn't tried.
+        assert!(!slow(1, 544, 24.0) && !slow(0, 480, 24.0));
+        // By the video's own frame rate.
+        assert!(!slow(0, 544, 24.0) && slow(0, 544, 30.0));
+        assert_eq!(
+            list(&presets, &speeds),
+            json!([
+                { "name": "a", "label": "a", "speeds": { "1280x720": 20.0, "1280x544": 26.0 } },
+                { "name": "b", "label": "b", "speeds": { "1280x720": 20.0 } },
+            ])
+        );
     }
 
     #[test]

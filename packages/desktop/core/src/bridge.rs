@@ -141,6 +141,15 @@ pub enum Inbound {
     PlayerUpscaler {
         profile: Option<String>,
     },
+    /// Fork: pauses, and answers with a `player-comparison` of the frame without an upscaler and
+    /// one with this, as `player-upscaler` names it.
+    PlayerCompare {
+        profile: String,
+    },
+    /// Fork: puts back what was on before, or keeps `profile`.
+    PlayerCompareEnd {
+        profile: Option<String>,
+    },
     /// A key the page left alone, in mpv's name for it, for the user's own key bindings.
     PlayerKey {
         key: String,
@@ -379,6 +388,9 @@ pub struct DownloadStatus {
 pub struct UpscalerProfile {
     pub name: String,
     pub label: String,
+    /// Its `vf`.
+    #[serde(skip)]
+    pub filters: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -516,6 +528,23 @@ pub enum Outbound {
         slow: bool,
         /// Whether one runs right now, by mpv.conf's own rules too.
         running: bool,
+        /// Those that proved too slow for this file.
+        #[serde(rename = "slowOnes")]
+        slow_ones: Vec<String>,
+        /// The AI ones, where this file is above 1080p.
+        #[serde(rename = "tooLarge")]
+        too_large: Vec<String>,
+        /// An AI one is on, but does nothing until its model is ready for this picture size.
+        preparing: bool,
+        /// The app answers `player-compare`.
+        compares: bool,
+    },
+    /// Fork: the paused frame, without an upscaler where `profile` is `None`. Without `src`, the
+    /// `problem` is `failed`, `unchanged`, or `large`.
+    PlayerComparison {
+        profile: Option<String>,
+        src: Option<String>,
+        problem: Option<&'static str>,
     },
     Diagnostics {
         text: String,

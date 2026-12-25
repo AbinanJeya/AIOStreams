@@ -3,6 +3,7 @@ package io.github.viren070.aiostreams.exoplayer
 import android.content.Context
 import android.media.MediaFormat
 import android.net.Uri
+import android.os.Build
 import android.os.Debug
 import android.os.Handler
 import android.os.Looper
@@ -35,10 +36,7 @@ import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.audio.AudioSink
-import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import androidx.media3.exoplayer.source.FilteringMediaSource
-import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.exoplayer.video.VideoFrameMetadataListener
 import androidx.media3.extractor.SeekMap
@@ -51,6 +49,8 @@ import io.github.viren070.aiostreams.exoplayer.cache.bufferedRanges
 import io.github.viren070.aiostreams.exoplayer.extractor.Attachments
 import io.github.viren070.aiostreams.exoplayer.extractor.ExtractorHost
 import io.github.viren070.aiostreams.exoplayer.extractor.Extractors
+import io.github.viren070.aiostreams.exoplayer.pc.FollowedClock
+import io.github.viren070.aiostreams.exoplayer.pc.KeyframeKeeper
 import io.github.viren070.aiostreams.exoplayer.pc.PcLink
 import io.github.viren070.aiostreams.exoplayer.pc.PcPicture
 import io.github.viren070.aiostreams.exoplayer.subtitles.ExternalSubtitle
@@ -93,7 +93,7 @@ import kotlinx.serialization.json.put
  * subtitle view draws pictures and captions.
  */
 @OptIn(UnstableApi::class)
-class ExoEngine(private val context: Context, pc: PcLink? = null) : Engine {
+class ExoEngine(private val context: Context, private val pc: PcLink? = null) : Engine {
     private val main = Handler(Looper.getMainLooper())
     private val loader = Executors.newSingleThreadExecutor { Thread(it, "exo-loader") }
     private val http = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true)
@@ -102,7 +102,7 @@ class ExoEngine(private val context: Context, pc: PcLink? = null) : Engine {
     private val data = DefaultDataSource.Factory(context, cache.factory)
     private val frames = VideoFrames()
     private val subtitles = Subtitles(context, frames, cache, DefaultDataSource.Factory(context, http))
-    private val audio = AudioOutput()
+    private val audio = AudioOutput { pc?.name != null }
     private val tracks = ExoTracks()
     private val events = Events()
     private val selector = object : DefaultTrackSelector(context) {
@@ -121,7 +121,10 @@ class ExoEngine(private val context: Context, pc: PcLink? = null) : Engine {
     private val loadErrors = LoadErrorPolicy()
     private val sources = DefaultMediaSourceFactory(data, Extractors(Reading())).setLoadErrorHandlingPolicy(loadErrors)
     private val buffers = BufferControl(cache)
-    private val player = ExoPlayer.Builder(context, Renderers(context, audio), sources)
+
+    /** Fork: what a computer's picture goes by. */
+    private val followed = FollowedClock()
+    private val player = ExoPlayer.Builder(context, Renderers(context, audio, followed), sources)
         .setTrackSelector(selector)
         // The app keeps audio focus and pauses for noise itself.
         .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), false)
@@ -130,14 +133,31 @@ class ExoEngine(private val context: Context, pc: PcLink? = null) : Engine {
         .build()
 
     /** Fork: a computer that upscales the picture. */
-    private val pcPicture = pc?.let { PcPicture(it, player, main, ::showFrom) }
+    private val pcPicture = if (pc != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        PcPicture(context, pc, player, followed, main, PcEvents())
+    } else {
+        null
+    }
     private var request: LoadRequest? = null
 
-    /** Fork: the tracks to go on with once another source of the same file is read, audio then subtitle. */
-    private var carried: Pair<Int?, Int?>? = null
+    /** Fork: the computer's upscaler for what plays, [PcPicture.AUTO] or [PcPicture.AUTO_LIVE] for its own choice, or null for none. */
+    var pcUpscaler: String? = null
+        set(value) {
+            if (value == field) return
+            field = value
+            applyTunneling()
+            main.removeCallbacks(pickUpscaler)
+            // Another file's is told a moment before that opens, which what plays until then needs none of.
+            if (loaded && url != null && pcPicture != null) main.postDelayed(pickUpscaler, PICK_AFTER_MS)
+        }
 
-    /** Fork: what plays is anime, which the computer's upscaler is for. */
-    var anime = false
+    /** Fork: what plays starts over with another upscaler, by the original until then. */
+    private val pickUpscaler = Runnable {
+        if (loaded && url != null) {
+            pcPicture?.turnOff()
+            offerToPc()
+        }
+    }
 
     private var listener: Engine.Listener? = null
 
@@ -163,6 +183,7 @@ class ExoEngine(private val context: Context, pc: PcLink? = null) : Engine {
 
     /** The file's own subtitle whose lines the page asked for. */
     private var reference: Int? = null
+    private var wantsTunneling = false
     private var tunneling = false
     private var upscaling = false
     private var upscaler: Upscaler? = null
@@ -210,6 +231,7 @@ class ExoEngine(private val context: Context, pc: PcLink? = null) : Engine {
         this.stage = stage
         subtitles.attach(stage)
         player.setVideoSurfaceView(stage.video)
+        pcPicture?.attach(stage.video)
         upscaled = false
         routeVideo()
     }
@@ -225,6 +247,7 @@ class ExoEngine(private val context: Context, pc: PcLink? = null) : Engine {
         val playing = url != null
         url = null
         pcPicture?.end()
+        pc?.playing = null
         // A live link still being told apart would start once that answers.
         opens++
         selector.tracksKnown = false
@@ -263,7 +286,7 @@ class ExoEngine(private val context: Context, pc: PcLink? = null) : Engine {
         val snapUs = (snapMs * 1000).toLong()
         player.setSeekParameters(if (snapUs > 0) SeekParameters(snapUs, snapUs) else SeekParameters.EXACT)
         val target = positionMs.toLong().coerceAtLeast(0)
-        if (pcPicture?.seek(target) != true) player.seekTo(target)
+        if (pcPicture == null) player.seekTo(target) else pcPicture.seek(target)
         seeking = true
         restarting = true
         state(PlayerState(seeking = true))
@@ -321,7 +344,14 @@ class ExoEngine(private val context: Context, pc: PcLink? = null) : Engine {
     override fun setSound(sound: Sound) = audio.setSound(sound)
 
     fun setTunneling(on: Boolean) = main.post {
-        val selector = player.trackSelector as? DefaultTrackSelector ?: return@post
+        wantsTunneling = on
+        applyTunneling()
+    }
+
+    private fun applyTunneling() {
+        // Fork: sound tied to the file's own picture would stop with it.
+        val on = wantsTunneling && !(pcPicture != null && pcUpscaler != null && pc?.name != null)
+        if (on == tunneling) return
         selector.setParameters(selector.buildUponParameters().setTunnelingEnabled(on))
         tunneling = on
         updateClock()
@@ -385,6 +415,8 @@ class ExoEngine(private val context: Context, pc: PcLink? = null) : Engine {
     private fun isHdr(format: Format) = dolbyVision != null || ColorInfo.isTransferHdr(format.colorInfo)
 
     private fun routeVideo() {
+        // Fork: a computer's picture is over it, and it comes back as it was.
+        if (pcPicture?.originalOff == true) return
         val format = player.videoFormat
         useUpscaler(upscaler != null && format != null && upscalingBlock(format) == null)
     }
@@ -411,7 +443,8 @@ class ExoEngine(private val context: Context, pc: PcLink? = null) : Engine {
         buildJsonObject {
             put("engine", "exoplayer")
             for ((type, name) in decoders) put("${type}Decoder", name)
-            player.videoFormat?.let { video ->
+            val picture = pcPicture?.shown ?: player
+            picture.videoFormat?.let { video ->
                 put("videoMime", video.sampleMimeType)
                 put("videoCodecs", video.codecs)
                 put("width", video.width)
@@ -433,7 +466,10 @@ class ExoEngine(private val context: Context, pc: PcLink? = null) : Engine {
                 put("outputMime", AudioOutput.mimeOf(track.encoding))
                 put("outputChannels", Integer.bitCount(track.channelConfig))
             }
-            pcPicture?.status?.let { put("pcUpscaling", it) }
+            pcPicture?.takeIf { pc?.name != null }?.let { picture ->
+                val blocked = if (pcUpscaler == null) null else tracks.video()?.let { video -> request?.let { pcBlock(it, video) } }
+                (picture.status ?: blocked?.let { "off, $it" })?.let { put("pcUpscaling", it) }
+            }
             if (upscaling) {
                 put(
                     "upscaling",
@@ -454,7 +490,7 @@ class ExoEngine(private val context: Context, pc: PcLink? = null) : Engine {
                 put("dolbyVisionRoute", route.label)
             }
             put("bufferedMs", player.totalBufferedDuration)
-            player.videoDecoderCounters?.let { counters ->
+            picture.videoDecoderCounters?.let { counters ->
                 counters.ensureUpdated()
                 put("renderedFrames", counters.renderedOutputBufferCount)
                 put("droppedFrames", counters.droppedBufferCount)
@@ -489,11 +525,10 @@ class ExoEngine(private val context: Context, pc: PcLink? = null) : Engine {
     private fun open(request: LoadRequest) {
         selector.tracksKnown = false
         if (url != null) listener?.onEnded("stop", null, null)
+        main.removeCallbacks(pickUpscaler)
         pcPicture?.end()
-        buffers.pcPicture = false
-        cache.heldBack = false
+        pc?.playing = null
         this.request = request
-        carried = null
         http.setDefaultRequestProperties(request.headers)
         link.setDefaultRequestProperties(request.headers)
         url = request.url
@@ -531,17 +566,24 @@ class ExoEngine(private val context: Context, pc: PcLink? = null) : Engine {
                 main.post { if (opens == opening) prepare(request, type) }
             }
         } else {
-            val upscaled = !request.live && pcPicture?.resume(
-                request.key, request.url, request.headers, request.startMs.toLong(),
+            val upscaler = pcUpscaler.takeUnless { request.live }
+            val asked = upscaler != null && pcPicture?.resume(
+                PcPicture.Video(request.key, request.url, request.headers, 0, 0f, 0, 0, upscaler), request.startMs.toLong(),
             ) { if (opens == opening) prepare(request, null) } == true
-            if (!upscaled) prepare(request, null)
+            if (!asked) prepare(request, null)
         }
     }
 
     private fun prepare(request: LoadRequest, mimeType: String?) {
         val item = MediaItem.Builder().setUri(request.url).setMimeType(mimeType).build()
         // Any start position, 0 too, moves a live stream off its live edge.
-        if (request.live) player.setMediaItem(item) else player.setMediaItem(item, request.startMs.toLong())
+        if (request.live) {
+            player.setMediaItem(item)
+        } else {
+            val source = sources.createMediaSource(item)
+            val kept = if (pcPicture == null) source else KeyframeKeeper(source) { pcPicture.holdsOriginal }
+            player.setMediaSource(kept, request.startMs.toLong())
+        }
         player.prepare()
         updatePolling()
     }
@@ -549,40 +591,22 @@ class ExoEngine(private val context: Context, pc: PcLink? = null) : Engine {
     /** Fork: once the file plays and its picture is known, if a computer could do better by it. */
     private fun offerToPc() {
         val request = request ?: return
-        val format = player.videoFormat ?: return
-        if (pcPicture?.showing == true) return
-        if (!anime || request.live || request.append || isHdr(format) || format.height > PC_MAX_HEIGHT) return
-        if (!request.url.startsWith("http") || player.duration == C.TIME_UNSET) return
+        val upscaler = pcUpscaler ?: return
+        val format = tracks.video() ?: player.videoFormat ?: return
+        if (pcPicture?.showing == true || pcBlock(request, format) != null) return
         pcPicture?.begin(
             PcPicture.Video(
-                request.key, request.url, request.headers, player.duration, format.frameRate, format.width, format.height,
+                request.key, request.url, request.headers, player.duration, format.frameRate, format.width, format.height, upscaler,
             ),
         )
     }
 
-    /** Fork: plays on with the computer's picture and the file's own sound and subtitles, or with the file alone. */
-    private fun showFrom(playlist: String?, positionMs: Long) {
-        val request = request ?: return
-        // Opening with it, the tracks there are belong to the file before.
-        carried = if (loaded) tracks.selected("audio") to tracks.selected("sub") else null
-        buffers.pcPicture = playlist != null
-        cache.heldBack = playlist != null
-        restarting = true
-        seeking = true
-        val file = sources.createMediaSource(MediaItem.fromUri(request.url))
-        val source = if (playlist == null) {
-            file
-        } else {
-            val picture = HlsMediaSource.Factory(DefaultHttpDataSource.Factory().setReadTimeoutMs(PC_READ_MS))
-                .createMediaSource(MediaItem.fromUri(playlist))
-            val rest = FilteringMediaSource(file, setOf(C.TRACK_TYPE_AUDIO, C.TRACK_TYPE_TEXT))
-            // The picture first, whose length stands for both, without the captions track HLS always
-            // adds: that would take the first subtitle's number.
-            MergingMediaSource(false, true, FilteringMediaSource(picture, C.TRACK_TYPE_VIDEO), rest)
-        }
-        player.setMediaSource(source, positionMs)
-        player.prepare()
-        updatePolling()
+    /** Fork: why a computer has nothing to do for this video. */
+    private fun pcBlock(request: LoadRequest, format: Format): String? = when {
+        request.live || request.append || !request.url.startsWith("http") || player.duration == C.TIME_UNSET -> "not for this kind of video"
+        isHdr(format) -> "it is HDR"
+        format.height > PC_MAX_HEIGHT -> "it is larger than 1080p already"
+        else -> null
     }
 
     private fun chooseTracks() {
@@ -785,7 +809,10 @@ class ExoEngine(private val context: Context, pc: PcLink? = null) : Engine {
                     }
                     state(PlayerState(buffering = false))
                 }
-                Player.STATE_BUFFERING -> if (loaded && !seeking) state(PlayerState(buffering = true))
+                Player.STATE_BUFFERING -> if (loaded && !seeking) {
+                    AppLog.i(TAG, "playback waits at ${player.currentPosition} ms")
+                    state(PlayerState(buffering = true))
+                }
                 Player.STATE_ENDED -> {
                     url = null
                     listener?.onEnded("eof", null, null)
@@ -814,6 +841,8 @@ class ExoEngine(private val context: Context, pc: PcLink? = null) : Engine {
             state(PlayerState(speed = parameters.speed.toDouble()))
 
         override fun onVideoSizeChanged(size: VideoSize) {
+            // Fork: gone from under a computer's picture, which fills the same place.
+            if (pcPicture?.originalOff == true) return
             stage?.videoSize = size
             if (size.width == 0 || size.height == 0) return
             if (upscaled) upscaler?.setVideoSize(size.width, size.height)
@@ -824,12 +853,9 @@ class ExoEngine(private val context: Context, pc: PcLink? = null) : Engine {
         override fun onTracksChanged(tracks: Tracks) {
             this@ExoEngine.tracks.update(tracks)
             if (!tracks.isEmpty) selector.tracksKnown = true
-            carried?.takeIf { !this@ExoEngine.tracks.isEmpty() }?.let { (audio, subtitle) ->
-                carried = null
-                player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-                    .also { this@ExoEngine.tracks.select(it, "audio", audio) }
-                    .also { this@ExoEngine.tracks.select(it, "sub", subtitle) }
-                    .build()
+            // Fork: a film's rate where the file doesn't say.
+            this@ExoEngine.tracks.video()?.let { video ->
+                pc?.playing = PcLink.Playing(video.width, video.height, video.frameRate.takeIf { it > 0 }?.toDouble() ?: FILM_FPS)
             }
             if (!chosen && !this@ExoEngine.tracks.isEmpty()) {
                 chosen = true
@@ -849,7 +875,10 @@ class ExoEngine(private val context: Context, pc: PcLink? = null) : Engine {
 
         override fun onCues(cueGroup: CueGroup) = subtitles.onCues(cueGroup.cues)
 
-        override fun onRenderedFirstFrame() = subtitles.firstFrameShown()
+        override fun onRenderedFirstFrame() {
+            pcPicture?.originalShown()
+            subtitles.firstFrameShown()
+        }
 
         override fun onPlayerError(error: PlaybackException) {
             if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
@@ -857,7 +886,7 @@ class ExoEngine(private val context: Context, pc: PcLink? = null) : Engine {
                 player.prepare()
                 return
             }
-            if (pcPicture?.failed() == true) return
+            if (pcPicture?.recover() == true) return player.prepare()
             url = null
             selector.tracksKnown = false
             AppLog.w(TAG, "playback failed (${error.errorCodeName})", error)
@@ -873,7 +902,9 @@ class ExoEngine(private val context: Context, pc: PcLink? = null) : Engine {
             releaseTimeNs: Long,
             format: Format,
             mediaFormat: MediaFormat?,
-        ) = subtitles.frame(presentationTimeUs, releaseTimeNs)
+        ) {
+            if (pcPicture?.covers != true) subtitles.frame(presentationTimeUs, releaseTimeNs)
+        }
 
         override fun onVideoInputFormatChanged(
             eventTime: AnalyticsListener.EventTime,
@@ -895,6 +926,9 @@ class ExoEngine(private val context: Context, pc: PcLink? = null) : Engine {
             decoders["video"] = decoderName
         }
 
+        override fun onAudioUnderrun(eventTime: AnalyticsListener.EventTime, bufferSize: Int, bufferSizeMs: Long, elapsedSinceLastFeedMs: Long) =
+            AppLog.w(TAG, "the sound ran dry at ${player.currentPosition} ms, its $bufferSizeMs ms last filled $elapsedSinceLastFeedMs ms ago")
+
         override fun onAudioDecoderInitialized(
             eventTime: AnalyticsListener.EventTime,
             decoderName: String,
@@ -912,11 +946,40 @@ class ExoEngine(private val context: Context, pc: PcLink? = null) : Engine {
         }
     }
 
+    /** Fork: the computer's picture over the file's. */
+    private inner class PcEvents : PcPicture.Listener {
+        override fun onShowing(on: Boolean) {
+            buffers.pcPicture = on
+            cache.heldBack = on
+            if (!on) return
+            subtitles.firstFrameShown()
+            val picture = pcPicture?.shown ?: return
+            val size = picture.videoSize
+            if (size.width == 0 || size.height == 0) return
+            // Where the file's own never showed, its size isn't known.
+            val own = tracks.video()?.takeIf { it.width > 0 && it.height > 0 }
+            if (player.videoFormat == null) {
+                stage?.videoSize = own?.let { VideoSize(it.width, it.height, it.pixelWidthHeightRatio) } ?: size
+                if (own != null) subtitles.videoSized(own.width, own.height)
+            }
+            listener?.onVideo(width = (size.width * size.pixelWidthHeightRatio).toInt(), height = size.height)
+            tracks.video()?.frameRate?.takeIf { it > 0 }?.let { listener?.onVideo(frameRate = it.toDouble()) }
+        }
+
+        override fun onDecoder(name: String) {
+            decoders["video"] = name
+        }
+
+        override fun onFrame(timeUs: Long, releaseNs: Long) = subtitles.frame(timeUs, releaseNs)
+    }
+
     private companion object {
+        const val FILM_FPS = 24000 / 1001.0
         const val TAG = "exo"
+
+        /** Fork: from a pick of an upscaler until it is asked for. */
+        const val PICK_AFTER_MS = 700L
         const val PC_MAX_HEIGHT = 1080
-        /** The computer holds a request for up to 20 seconds while it makes the piece. */
-        const val PC_READ_MS = 25_000
         const val POLL_MS = 250L
         const val IDLE_POLL_MS = 1000L
         const val IDLE_POLLS = 10

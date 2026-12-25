@@ -25,6 +25,8 @@ export interface Track {
   detail?: string;
   lang?: string;
   origin?: 'file' | 'server' | 'added';
+  /** Fork: listed, but not to be picked. */
+  disabled?: boolean;
   /** A subtitle's title and flags, which its type is read from. */
   facts?: SubtitleFacts;
 }

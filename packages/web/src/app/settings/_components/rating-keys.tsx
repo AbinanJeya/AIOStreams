@@ -28,7 +28,7 @@ export function OmdbKeyRow() {
   const [key, setKey] = useSetting(omdbKey);
   return (
     <PasswordInput
-      label="OMDb key for IMDb episode ratings"
+      label="OMDb Key for IMDb Episode Ratings"
       help={`${OMDB[useOmdbKeyState()]} The key is kept on this device only.`}
       autoComplete="off"
       spellCheck={false}
@@ -43,7 +43,7 @@ export function TmdbKeyRow() {
   const [omdb] = useSetting(omdbKey);
   return (
     <PasswordInput
-      label="TMDB key for episode ratings"
+      label="TMDB Key for Episode Ratings"
       help={`${TMDB[useTmdbKeyState()]}${key && omdb ? ' Not used while there is an OMDb key.' : ''} The key is kept on this device only. This product uses the TMDB API but is not endorsed or certified by TMDB.`}
       autoComplete="off"
       spellCheck={false}

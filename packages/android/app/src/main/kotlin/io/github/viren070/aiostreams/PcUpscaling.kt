@@ -8,6 +8,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
@@ -30,6 +31,16 @@ class PcUpscaling(
         if (action == "next") {
             val headers = (message["headers"] as? JsonObject)?.mapValues { it.value.jsonPrimitive.contentOrNull.orEmpty() }.orEmpty()
             if (text("key").isNotEmpty() && text("url").startsWith("http")) upNext(text("key"), text("url"), headers)
+            return true
+        }
+        if (action == "early") {
+            val headers = (message["headers"] as? JsonObject)?.mapValues { it.value.jsonPrimitive.contentOrNull.orEmpty() }.orEmpty()
+            val position = message["positionMs"]?.jsonPrimitive?.doubleOrNull ?: 0.0
+            if (text("key").isEmpty() || !text("url").startsWith("http")) return true
+            work.execute {
+                runCatching { link.early(text("key"), text("url"), headers, position, text("upscaler")) }
+                    .onFailure { AppLog.w("pc", "couldn't start early", it) }
+            }
             return true
         }
         work.execute {
@@ -55,6 +66,9 @@ class PcUpscaling(
                 "forget" -> link.forget()
             }
             answer(error, busy = false)
+            if (action != "status" && action != "pair" || link.name == null) return@execute
+            link.refresh()
+            answer(error, busy = false)
         }
         return true
     }
@@ -64,6 +78,14 @@ class PcUpscaling(
         put("name", link.name)
         put("busy", busy)
         put("error", error)
+        put("using", link.using)
+        putJsonArray("upscalers") {
+            for (upscaler in link.upscalers) addJsonObject {
+                put("id", upscaler.id)
+                put("label", upscaler.label)
+                put("tooSlow", link.tooSlow(upscaler))
+            }
+        }
         putJsonArray("found") {
             for (pc in found) addJsonObject {
                 put("name", pc.name)
