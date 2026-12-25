@@ -1,3 +1,5 @@
+#[cfg(all(windows, target_arch = "x86_64"))]
+pub mod ai_upscalers;
 pub mod aside;
 pub mod bridge;
 pub mod compare;

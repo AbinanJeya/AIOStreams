@@ -1177,6 +1177,8 @@ impl State {
 pub struct Setup {
     pub store: Store,
     pub mpv_conf: PathBuf,
+    /// Presets for where mpv.conf has none.
+    pub own_presets: fn() -> Option<String>,
     pub library: PathBuf,
     /// Where to keep pieces if no drive will do.
     pub cache: PathBuf,
@@ -1647,7 +1649,11 @@ impl Server {
     }
 
     fn presets(&self) -> Vec<Preset> {
-        presets(&std::fs::read_to_string(&self.setup.mpv_conf).unwrap_or_default())
+        let found = presets(&std::fs::read_to_string(&self.setup.mpv_conf).unwrap_or_default());
+        if !found.is_empty() {
+            return found;
+        }
+        (self.setup.own_presets)().map_or(found, |conf| presets(&conf))
     }
 
     fn pick<'a>(

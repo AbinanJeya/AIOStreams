@@ -73,6 +73,8 @@ enum Request {
     UpscalerNotReady,
     Compare(Choice),
     CompareEnd(Option<Choice>),
+    /// More presets, in this file.
+    UpscalerProfiles(PathBuf),
     /// Fork: ends the worker, as the event thread sends requests too.
     Quit,
 }
@@ -253,14 +255,15 @@ pub struct Player {
     /// None when the user's mpv.conf sizes the cache.
     auto_cache: Option<u64>,
     /// Fork: mpv.conf has presets, which stand in for the app's own upscaling.
-    presets: bool,
+    presets: Arc<AtomicBool>,
     /// What mpv plays for each YouTube address handed to the page.
     youtube: Arc<Mutex<HashMap<String, String>>>,
     emit: Emit,
 }
 
 impl Player {
-    /// `defaults` apply before the user's mpv.conf, `required` after it.
+    /// `defaults` apply before the user's mpv.conf, `required` after it. `more_presets` is whether
+    /// `add_upscalers` may follow.
     pub fn start(
         library: &Path,
         defaults: &[(&str, &str)],
@@ -268,6 +271,7 @@ impl Player {
         auto_cache: Option<u64>,
         upscaling_hook: PathBuf,
         display: Option<DisplayProbe>,
+        more_presets: bool,
         emit: Emit,
     ) -> Result<Self, String> {
         // SAFETY: Windows guards its environment; elsewhere no such script exists.
@@ -315,8 +319,9 @@ impl Player {
         let reference = Arc::new(Mutex::new(Reference::default()));
         let (requests, inbox) = mpsc::channel();
         let presets = upscalers::presets(&mpv);
-        let has_presets = !presets.is_empty();
-        if has_presets {
+        let has_presets = Arc::new(AtomicBool::new(!presets.is_empty()));
+        let watched = more_presets || !presets.is_empty();
+        if watched {
             mpv.observe("vf", Kind::String, VIDEO_FILTERS)?;
             mpv.hook("on_preloaded")?;
         }
@@ -327,7 +332,7 @@ impl Player {
                 let wanted = wanted.clone();
                 let (subtitles, reference) = (subtitles.clone(), reference.clone());
                 let upscale = Upscale::new(upscaling_hook, display);
-                let watch = has_presets.then(|| (DropWatch::default(), requests.clone()));
+                let watch = watched.then(|| (DropWatch::default(), requests.clone()));
                 move || {
                     pump(
                         &mpv, &emit, &quit, &wanted, &subtitles, &reference, upscale, watch,
@@ -338,8 +343,8 @@ impl Player {
         let worker = std::thread::Builder::new()
             .name("mpv-requests".into())
             .spawn({
-                let (mpv, emit) = (mpv.clone(), emit.clone());
-                move || serve(&mpv, &emit, &inbox, Upscalers::new(presets))
+                let (mpv, emit, has_presets) = (mpv.clone(), emit.clone(), has_presets.clone());
+                move || serve(&mpv, &emit, &inbox, Upscalers::new(presets), &has_presets)
             })
             .map_err(|e| e.to_string())?;
         Ok(Self {
@@ -643,8 +648,9 @@ impl Player {
             }
         }
         self.set_dolby_vision(settings.dolby_vision);
-        self.set_upscaling(settings.upscaling && !self.presets);
-        self.set_super_resolution(settings.super_resolution && !self.presets);
+        let presets = self.presets.load(Ordering::SeqCst);
+        self.set_upscaling(settings.upscaling && !presets);
+        self.set_super_resolution(settings.super_resolution && !presets);
         let choice = |value: &Option<String>| {
             let value = value.as_deref().unwrap_or("auto");
             Choice::parse(value).unwrap_or(Choice::Auto)
@@ -709,6 +715,19 @@ impl Player {
         self.send(Request::Upscalers);
     }
 
+    /// Fork: has mpv read more presets from a file, which take the app's own upscaling's place.
+    /// From any thread, for as long as the player runs.
+    pub fn add_upscalers(&self) -> impl Fn(PathBuf) + Send + Sync + 'static {
+        let (requests, wanted) = (self.requests.clone(), self.wanted.clone());
+        move |profiles| {
+            wanted.upscaling.store(false, Ordering::SeqCst);
+            wanted.super_resolution.store(false, Ordering::SeqCst);
+            if let Some(requests) = &requests {
+                let _ = requests.send(Request::UpscalerProfiles(profiles));
+            }
+        }
+    }
+
     /// `auto`, a preset's name, or `None` for the settings' choice.
     pub fn upscaler(&self, profile: Option<&str>) -> Result<(), String> {
         let choice = profile.map(Choice::parse).transpose()?;
@@ -767,7 +786,13 @@ impl Drop for Player {
     }
 }
 
-fn serve(mpv: &Mpv, emit: &Emit, inbox: &mpsc::Receiver<Request>, mut upscalers: Upscalers) {
+fn serve(
+    mpv: &Mpv,
+    emit: &Emit,
+    inbox: &mpsc::Receiver<Request>,
+    mut upscalers: Upscalers,
+    has_presets: &AtomicBool,
+) {
     let fail = |message: String| {
         log::warn!("{message}");
         emit(Outbound::Error { message });
@@ -877,7 +902,22 @@ fn serve(mpv: &Mpv, emit: &Emit, inbox: &mpsc::Receiver<Request>, mut upscalers:
                     refresh(&mut upscalers);
                 }
             }
-            Request::UpscalerFailed => compare.filter_failed(emit),
+            Request::UpscalerProfiles(file) => {
+                let file = file.to_string_lossy();
+                if let Err(e) = mpv.command(&["load-config-file", &file]) {
+                    fail(format!("mpv load-config-file {file}: {e}"));
+                }
+                upscalers.set_presets(upscalers::presets(mpv));
+                has_presets.store(true, Ordering::SeqCst);
+                refresh(&mut upscalers);
+            }
+            Request::UpscalerFailed => {
+                compare.filter_failed(emit);
+                if upscalers.failed(mpv) {
+                    log::warn!("the upscaler failed, so the video plays without it");
+                    emit(upscalers.report());
+                }
+            }
             Request::UpscalerForget => {
                 compare.end();
                 refresh_at = None;

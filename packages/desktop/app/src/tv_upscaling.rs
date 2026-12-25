@@ -6,7 +6,7 @@ use std::process::Command;
 use aiostreams_desktop_core::bridge::Outbound;
 use aiostreams_desktop_core::tv_upscaling::{self, Setup, Store};
 
-use crate::{logging, platform};
+use crate::{ai_upscalers, logging, platform};
 
 const SERVER: &str = "--upscale-server";
 const WORKER: &str = "--upscale-worker";
@@ -54,6 +54,7 @@ fn serve(config_dir: &Path, data_dir: &Path) {
         store: store(data_dir),
         mpv_conf: std::env::var_os("AIOSTREAMS_TV_MPV_CONF")
             .map_or_else(|| config_dir.join("mpv/mpv.conf"), PathBuf::from),
+        own_presets: ai_upscalers::ai_conf,
         library: std::path::absolute(&library).unwrap_or(library),
         cache: folder.join("pieces"),
         // Trying it out keeps its pieces beside its settings.

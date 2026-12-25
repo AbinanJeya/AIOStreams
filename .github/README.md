@@ -44,7 +44,11 @@ official guide to [public instances](https://aiostreams.org/getting-started/publ
 
 ### AI upscaling on the PC
 
-- A libmpv with VapourSynth, so the desktop app can run AI upscalers set up in `mpv.conf`.
+- **Sets itself up.** On a PC with an NVIDIA RTX card, NVIDIA's own upscaling works from the first start, and the
+  app fetches the AI upscalers by itself: 1.9 GB, once, in the background. They turn on when they are ready.
+  Settings, Player shows how far they are, and can stop them.
+- Four upscalers: one for anime, one for old DVDs, one for HD movies, and NVIDIA's. A PC whose `mpv.conf` has
+  upscalers of its own keeps those instead, and nothing is fetched.
 - An **Upscaler button** in the player to change the upscaler while watching, and U to turn it off and on.
 - An **Upscaler On / Upscaler Off tag** at the top of the player, on the PC, TV, phone and web page. It says
   what really happens, so it turns off while the video is sped up.
@@ -101,7 +105,9 @@ official guide to [public instances](https://aiostreams.org/getting-started/publ
 - An Android phone build for testing, which doesn't update itself, and the web app on
   [GitHub Pages](https://abinanjeya.github.io/AIOStreams/).
 
-The AI models and `mpv.conf` presets are set up on the PC and aren't part of the downloads.
+The AI upscalers need an NVIDIA RTX card with driver 580 or later and about 9 GB free while they are set up, of which
+they keep about 3 GB. The app fetches them from their makers, and two of the three models are for
+[non-commercial use](../packages/desktop/THIRD-PARTY.md#fetched-by-the-app) only.
 [FORK.md](../FORK.md) has the technical details.
 
 ## Credits

@@ -250,6 +250,25 @@ export type ShellMessage =
       drive: string | null;
       drives: [path: string, free: number][];
     }
+  /** Fork: how far the app is with fetching the AI upscalers, in bytes, or why it has none. */
+  | {
+      type: 'ai-upscalers';
+      state:
+        | 'own'
+        | 'unsupported'
+        | 'driver'
+        | 'off'
+        | 'downloading'
+        | 'paused'
+        | 'installing'
+        | 'ready'
+        | 'offline'
+        | 'metered'
+        | 'no-space'
+        | 'failed';
+      done: number;
+      total: number;
+    }
   | { type: 'voice-hearing'; level?: number; text: string | null }
   | {
       type: 'voice-result';

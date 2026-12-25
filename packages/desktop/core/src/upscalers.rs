@@ -187,18 +187,10 @@ fn json(mpv: &Mpv, name: &str) -> Value {
 }
 
 impl Upscalers {
-    pub fn new(mut presets: Vec<UpscalerProfile>) -> Self {
-        let off_in_conf = presets.iter().any(|p| p.name == OFF);
-        if !presets.is_empty() && !off_in_conf {
-            presets.push(UpscalerProfile {
-                name: OFF.into(),
-                label: "Off".into(),
-                filters: String::new(),
-            });
-        }
-        Self {
-            presets,
-            off_in_conf,
+    pub fn new(presets: Vec<UpscalerProfile>) -> Self {
+        let mut upscalers = Self {
+            presets: Vec::new(),
+            off_in_conf: false,
             defaults: Defaults {
                 playing_anime: false,
                 anime: Choice::Auto,
@@ -219,7 +211,23 @@ impl Upscalers {
             slow_ones: Vec::new(),
             unready: None,
             held: None,
+        };
+        upscalers.set_presets(presets);
+        upscalers
+    }
+
+    pub fn set_presets(&mut self, mut presets: Vec<UpscalerProfile>) {
+        self.off_in_conf = presets.iter().any(|p| p.name == OFF);
+        // Last, wherever it was.
+        presets.sort_by_key(|p| p.name == OFF);
+        if !presets.is_empty() && !self.off_in_conf {
+            presets.push(UpscalerProfile {
+                name: OFF.into(),
+                label: "Off".into(),
+                filters: String::new(),
+            });
         }
+        self.presets = presets;
     }
 
     pub fn report(&self) -> crate::bridge::Outbound {
@@ -268,6 +276,16 @@ impl Upscalers {
 
     pub fn set_unready(&mut self, unready: Option<bool>) {
         self.unready = unready;
+    }
+
+    /// mpv gave up on a filter. Whether that was an AI script which seemed to run.
+    pub fn failed(&mut self, mpv: &Mpv) -> bool {
+        self.look(mpv);
+        if !self.ai || self.unready.is_some() {
+            return false;
+        }
+        self.unready = Some(false);
+        self.look(mpv)
     }
 
     /// Before a comparison.

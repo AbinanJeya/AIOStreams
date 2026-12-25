@@ -67,6 +67,11 @@ pub struct PageSize {
     rename_all_fields = "camelCase"
 )]
 pub enum Inbound {
+    /// Fork: starts or stops fetching the AI upscalers where given, and is answered with how it
+    /// stands.
+    AiUpscalers {
+        on: Option<bool>,
+    },
     /// Fork: changes the setting where given, and is answered with how it stands.
     TvUpscaling {
         enabled: Option<bool>,
@@ -406,6 +411,12 @@ pub struct UpscalerProfile {
 #[derive(Debug, Serialize)]
 #[serde(tag = "type", rename_all = "kebab-case")]
 pub enum Outbound {
+    /// Fork: how far fetching the AI upscalers is, in bytes, or why this computer has none.
+    AiUpscalers {
+        state: &'static str,
+        done: u64,
+        total: u64,
+    },
     /// Fork: whether this computer upscales for TVs, and what a TV needs to pair with it.
     TvUpscaling {
         enabled: bool,

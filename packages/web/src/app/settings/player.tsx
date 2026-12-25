@@ -28,6 +28,7 @@ import {
   saveMpvConfig,
 } from '@/lib/hosts/shell/android';
 import { useUpscalerOptions } from '@/lib/hosts/shell/upscalers';
+import { AiUpscalersCard } from './_components/ai-upscalers';
 import { PcUpscalingCard, TvUpscalingCard } from './_components/pc-upscaling';
 import type { VideoOutput } from '@/lib/hosts/shell/bridge';
 import {
@@ -79,6 +80,7 @@ export function PlayerSection() {
       {options.includes('background-play') && <LeavingCard />}
       <ControlsCard />
       <VideoCard />
+      <AiUpscalersCard />
       <TvUpscalingCard />
       {options.includes('mpv-folder') && (
         <SettingsCard name="mpv" title="mpv">

@@ -107,8 +107,24 @@ desktop-app changes, built on GitHub Actions.
   it beside the installed one.
 - The repo variable `DESKTOP_PLATFORMS` (set to `windows`) limits which apps the nightly builds.
 
-The mpv config (`%APPDATA%\AIOStreams Desktop\mpv`) and the AI engine in `C:\mpv-ai` are local
-and are not part of this repo; updates leave them alone.
+## The AI upscalers
+
+The installer stays small and the app fetches the rest (`core/src/ai_upscalers.rs`,
+`app/src/ai_upscalers.rs`), on 64-bit Windows with an NVIDIA RTX card and driver 580 or later:
+
+- Python, VapourSynth, vs-mlrt with TensorRT and the models, each at one pinned version from its
+  maker's own page and checked against a SHA-256. Only the parts used are fetched, by ranges.
+- They go in `%LOCALAPPDATA%\AIOStreams Desktop\upscalers\1`, which uninstalling removes. The scripts and
+  presets there come from `core/src/ai_upscalers/` and are written again at every start, so change
+  them here. Raise the folder's number to fetch new pieces.
+- The presets are read before `mpv.conf`, which can change what they set. NVIDIA's comes at the start and
+  the AI ones once they are installed, without a restart. `VSSCRIPT_PATH` points libmpv at the engine.
+- The download waits while something plays, on a connection with a data limit until it is started in
+  Settings, and stops for good when stopped there.
+- Where `mpv.conf` has an `[upscaler-*]` profile or uses VapourSynth, none of this happens. That is the
+  computer this fork is made on, whose own setup is in `C:\mpv-ai` and isn't part of this repo.
+- To try it as on a new computer, put an empty file named `.portable` beside a copy of the app's
+  `current` folder. All its data is then in `data` there.
 
 ## Testing a change without installing
 

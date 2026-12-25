@@ -27,6 +27,7 @@ wry.workspace = true
 windows = { version = "0.62", features = [
   "Foundation",
   "Media",
+  "Networking_Connectivity",
   "Storage_Streams",
   "Win32_Foundation",
   "Win32_Graphics_Direct3D",

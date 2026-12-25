@@ -61,6 +61,7 @@ import { ItemMenuHost } from '@/components/media/item-menu';
 import { PlayerPage } from '@/app/player/page';
 import { LinkPage } from '@/app/link/page';
 import { GlideLayers } from './glide-layers';
+import { AiUpscalersNotice } from './ai-upscalers-notice';
 import { NewAppNotice, packagedTv } from './new-app-notice';
 import { UpdatePrompt } from './update-prompt';
 import { UsageStats } from './usage-stats';
@@ -529,6 +530,7 @@ function PagesWork({
       {updates && <UpdatePrompt updates={updates} />}
       {usageStatsOffered() && <UsageStats />}
       {packagedTv() && <NewAppNotice />}
+      <AiUpscalersNotice />
     </>
   );
 }

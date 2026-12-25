@@ -1,6 +1,6 @@
 use std::cell::{Cell, RefCell};
 use std::ffi::OsString;
-use std::os::windows::ffi::OsStringExt;
+use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -29,7 +29,7 @@ use windows_sys::Win32::System::DataExchange::COPYDATASTRUCT;
 use windows_sys::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
 };
-use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleW, LoadLibraryW};
+use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress, LoadLibraryW};
 use windows_sys::Win32::System::Power::{
     CallNtPowerInformation, ES_CONTINUOUS, ES_DISPLAY_REQUIRED, ES_SYSTEM_REQUIRED,
     SetThreadExecutionState, SystemExecutionState,
@@ -67,7 +67,9 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 };
 
 mod super_resolution;
-pub use super_resolution::{check_super_resolution, super_resolution};
+pub use super_resolution::{
+    NvidiaRtx, check_super_resolution, nvidia_rtx, nvidia_scales, super_resolution,
+};
 
 /// The id on the Start menu shortcut Velopack makes, which gives the system's
 /// media controls the app's name and icon.
@@ -370,6 +372,46 @@ pub fn drives() -> Vec<(PathBuf, u64)> {
             (known && free > 5 << 30).then(|| (PathBuf::from(root), free))
         })
         .collect()
+}
+
+/// Bytes free where a folder is.
+pub fn free_space(folder: &Path) -> Option<u64> {
+    let mut free = 0;
+    let name: Vec<u16> = folder.as_os_str().encode_wide().chain([0]).collect();
+    // SAFETY: the name ends in a zero, and only the free bytes are asked for.
+    let known = unsafe {
+        GetDiskFreeSpaceExW(
+            name.as_ptr(),
+            &mut free,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+        ) != 0
+    };
+    known.then_some(free)
+}
+
+/// Whether the connection is paid for by what goes over it.
+pub fn metered() -> bool {
+    use windows::Networking::Connectivity::{NetworkCostType, NetworkInformation};
+    let cost = NetworkInformation::GetInternetConnectionProfile()
+        .and_then(|profile| profile.GetConnectionCost())
+        .and_then(|cost| cost.NetworkCostType());
+    matches!(cost, Ok(NetworkCostType::Fixed | NetworkCostType::Variable))
+}
+
+/// Also in the copy that C libraries read, which was made before.
+pub fn set_environment(name: &str, value: &std::ffi::OsStr) {
+    // SAFETY: called before other threads start, and Windows guards its environment.
+    unsafe { std::env::set_var(name, value) };
+    let value: Vec<u16> = value.encode_wide().chain([0]).collect();
+    type Put = unsafe extern "C" fn(*const u16, *const u16) -> i32;
+    // SAFETY: both strings end in a zero, and every process has this library.
+    unsafe {
+        let library = LoadLibraryW(wide("ucrtbase.dll").as_ptr());
+        if let Some(put) = GetProcAddress(library, c"_wputenv_s".as_ptr().cast()) {
+            std::mem::transmute::<_, Put>(put)(wide(name).as_ptr(), value.as_ptr());
+        }
+    }
 }
 
 pub fn unregister_links() {

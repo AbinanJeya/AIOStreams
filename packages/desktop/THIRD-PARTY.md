@@ -31,3 +31,21 @@ The Flatpak builds its own libmpv, from AIOStreams' forks of mpv and libass with
 LuaJIT, uchardet and libXpresent, and takes FFmpeg, GTK 4 and WebKitGTK from its runtime. Its mpv
 carries the MPVKit patches too, so it is licensed under the GPL-3.0. Each of those libraries'
 licence text is in `lib/aiostreams-desktop/licenses`.
+
+## Fetched by the app
+
+On Windows with an NVIDIA RTX card, the app fetches these from their makers for its AI upscalers.
+They are not part of the installer:
+
+- **[Python](https://www.python.org)**, under the PSF License.
+- **[VapourSynth](https://www.vapoursynth.com)**, under the LGPL-2.1-or-later.
+- **[vs-mlrt](https://github.com/AmusementClub/vs-mlrt)**, under the GPL-3.0, whose release includes
+  NVIDIA's CUDA and TensorRT libraries, under NVIDIA's licences.
+- **[2x AnimeJaNai](https://github.com/the-database/mpv-upscale-2x_animejanai)** models by the-database,
+  under the CC BY-NC-SA 4.0, for non-commercial use only.
+- **[2xLiveActionV1 SPAN](https://github.com/jcj83429/upscaling)** by jcj83429, under the Apache-2.0.
+- **[2xLiveActionHeavy ESRGAN lite](https://github.com/jcj83429/upscaling)** by jcj83429, under the
+  CC BY-NC-SA 4.0, for non-commercial use only.
+
+With them it uses **SSimDownscaler** by Shiandow, a shader built into the app under the LGPL-3.0-or-later. Its
+source is `core/src/ai_upscalers/SSimDownscaler.glsl` in this fork's repository.

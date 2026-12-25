@@ -18,3 +18,9 @@ serde.workspace = true
 serde_json.workspace = true
 url = "2"
 ureq = "3.4"
+
+# Fork: fetches the AI upscalers, which only run there.
+[target.'cfg(all(windows, target_arch = "x86_64"))'.dependencies]
+sevenz-rust2 = { version = "0.30", default-features = false }
+sha2 = "0.11"
+zip = { version = "8", default-features = false, features = ["deflate"] }

@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod ai_upscalers;
 mod links;
 mod logging;
 mod media;
@@ -323,7 +324,10 @@ fn main() {
         velopack = velopack
             .on_after_install_fast_callback(|_| platform::register_links())
             .on_after_update_fast_callback(|_| platform::register_links())
-            .on_before_uninstall_fast_callback(|_| platform::unregister_links());
+            .on_before_uninstall_fast_callback(|_| {
+                platform::unregister_links();
+                ai_upscalers::remove(&app_dir(dirs::data_local_dir()));
+            });
     }
     velopack.run();
     #[cfg(windows)]
@@ -333,6 +337,7 @@ fn main() {
         Some(root) => (root.join("data"), root.join("data")),
         None => (app_dir(dirs::config_dir()), app_dir(dirs::data_local_dir())),
     };
+    ai_upscalers::init(&config_dir, &data_dir);
     if tv_upscaling::ran(&config_dir, &data_dir) {
         return;
     }
@@ -435,6 +440,12 @@ pub fn start_player(
         ),
     ];
     defaults.extend(platform::mpv_options(video));
+    let (profiles, more_presets) = ai_upscalers::profiles();
+    defaults.extend(
+        profiles
+            .iter()
+            .map(|p| ("include", p.to_string_lossy().into_owned())),
+    );
     let defaults: Vec<(&str, &str)> = defaults.iter().map(|(k, v)| (*k, v.as_str())).collect();
     // The page drives playback, so these hold whatever mpv.conf says.
     let required = [
@@ -471,6 +482,8 @@ pub fn start_player(
     #[cfg(windows)]
     platform::load_vulkan_loader(library);
     let awake = Mutex::new(Awake::default());
+    let emit: Arc<dyn Fn(Outbound) + Send + Sync> = Arc::new(emit);
+    let plain_emit = emit.clone();
     let emit = move |mut message: Outbound| {
         if let Outbound::PlayerState { state, .. } = &message
             && let Ok(mut awake) = awake.lock()
@@ -499,16 +512,19 @@ pub fn start_player(
     let sized = std::fs::read_to_string(mpv_dir.join("mpv.conf"))
         .is_ok_and(|c| c.contains("demuxer-max-bytes"));
     let auto_cache = (!sized).then(|| playback::auto_cache(platform::total_memory()));
-    Player::start(
+    let player = Player::start(
         library,
         &defaults,
         &required,
         auto_cache,
         paths.upscaling_hook.clone(),
         platform::display_probe(video),
+        more_presets,
         Arc::new(emit),
     )
-    .unwrap_or_else(|e| platform::fatal(&format!("mpv failed to start: {e}")))
+    .unwrap_or_else(|e| platform::fatal(&format!("mpv failed to start: {e}")));
+    ai_upscalers::begin(plain_emit, player.add_upscalers());
+    player
 }
 
 /// `emit` is called on the player's own threads.
@@ -606,6 +622,7 @@ impl Awake {
         if on != self.on {
             self.on = on;
             platform::keep_awake(on);
+            ai_upscalers::PLAYING.store(on, Ordering::SeqCst);
         }
     }
 }
@@ -626,6 +643,7 @@ pub fn handle(
     };
     let player = player.borrow();
     match message {
+        Inbound::AiUpscalers { on } => ai_upscalers::answer(on, emit),
         Inbound::TvUpscaling {
             enabled,
             forget,

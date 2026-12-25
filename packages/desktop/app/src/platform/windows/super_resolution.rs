@@ -12,7 +12,7 @@ use windows::Win32::Graphics::Direct3D11::{
     ID3D11VideoContext, ID3D11VideoDevice,
 };
 use windows::Win32::Graphics::Dxgi::Common::DXGI_RATIONAL;
-use windows::Win32::Graphics::Dxgi::IDXGIDevice;
+use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, IDXGIDevice, IDXGIFactory1};
 use windows::core::{GUID, Interface};
 use windows_sys::Win32::Devices::Display::{
     DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO, DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME,
@@ -54,6 +54,51 @@ static SCALING: LazyLock<Option<&'static str>> = LazyLock::new(|| {
 /// Runs the driver check off the window's thread, so nothing waits for it later.
 pub fn check_super_resolution() {
     std::thread::spawn(|| LazyLock::force(&SCALING));
+}
+
+/// Fork: whether NVIDIA's upscaling is what the card that draws the video has.
+pub fn nvidia_scales() -> bool {
+    *SCALING == Some("nvidia")
+}
+
+/// Fork: an NVIDIA RTX card in this computer.
+#[derive(Debug, Default)]
+pub struct NvidiaRtx {
+    /// Its driver's version, as 58142 for 581.42. None without such a card.
+    pub driver: Option<u32>,
+    /// Whether it is the default card, which mpv draws with.
+    pub draws: bool,
+}
+
+pub fn nvidia_rtx() -> NvidiaRtx {
+    let mut found = NvidiaRtx::default();
+    // SAFETY: plain getters on live interfaces.
+    unsafe {
+        let Ok(factory) = CreateDXGIFactory1::<IDXGIFactory1>() else {
+            return found;
+        };
+        for n in 0.. {
+            let Ok(adapter) = factory.EnumAdapters1(n) else {
+                break;
+            };
+            let Ok(desc) = adapter.GetDesc1() else {
+                continue;
+            };
+            if desc.VendorId != NVIDIA
+                || !String::from_utf16_lossy(&desc.Description).contains("RTX")
+            {
+                continue;
+            }
+            let Ok(version) = adapter.CheckInterfaceSupport(&IDXGIDevice::IID) else {
+                continue;
+            };
+            // 32.0.15.8142 is 581.42: the last five digits of the last two numbers.
+            let (third, fourth) = ((version >> 16) as u32 & 0xffff, version as u32 & 0xffff);
+            found.driver = found.driver.max(Some((third * 10_000 + fourth) % 100_000));
+            found.draws |= n == 0;
+        }
+    }
+    found
 }
 
 pub fn super_resolution() -> bool {
