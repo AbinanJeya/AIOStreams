@@ -75,7 +75,7 @@ export function usePcUpscalers(
         timeoutMs: 5000,
       }).catch(() => null);
       const now = String(answer?.stats.pcUpscaling ?? '');
-      if (/^on\b/.test(now)) return notice('Upscaler on');
+      if (/^on\b/.test(now)) return notice('Upscaler On');
       if (now.startsWith('off,')) return notice(`Upscaler ${now}`);
       // Said once, as it can take minutes.
       const word = now.split('.')[0];
@@ -108,7 +108,7 @@ export function usePcUpscalers(
       const pick = id || 'auto';
       setValue(pick);
       window.clearTimeout(watching.current);
-      if (pick === 'off') return notice('Upscaler off');
+      if (pick === 'off') return notice('Upscaler Off');
       notice('Upscaler starting…');
       watch(Date.now() + RESULT_WITHIN_MS);
     },

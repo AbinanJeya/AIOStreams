@@ -24,8 +24,9 @@ const PROBLEMS = {
 };
 
 const picture = 'pointer-events-none absolute inset-0 size-full object-contain';
+// Below the window's own buttons.
 const tag =
-  'pointer-events-none absolute top-5 max-w-[45%] truncate rounded-full bg-black/70 px-3 py-1 text-sm font-semibold';
+  'pointer-events-none absolute top-12 max-w-[45%] truncate rounded-full bg-black/70 px-3 py-1 text-sm font-semibold';
 
 export function CompareUpscalers({ onClose }: { onClose(): void }) {
   const { choices, shown, original, answer, show, end } = useComparison();
@@ -207,7 +208,7 @@ export function CompareUpscalers({ onClose }: { onClose(): void }) {
             disabled={!answer?.src}
             onClick={() => close(shown)}
           >
-            Use this one
+            Use This One
           </Button>
           <Button intent="gray-subtle" rounded onClick={() => close(null)}>
             Close

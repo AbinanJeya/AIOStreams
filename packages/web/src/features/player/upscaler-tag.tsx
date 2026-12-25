@@ -78,10 +78,10 @@ export function UpscalerTag() {
         )}
       />
       {on
-        ? 'Upscaler on'
+        ? 'Upscaler On'
         : preparing
-          ? 'Upscaler getting ready'
-          : 'Upscaler off'}
+          ? 'Upscaler Getting Ready'
+          : 'Upscaler Off'}
     </p>
   );
 }
