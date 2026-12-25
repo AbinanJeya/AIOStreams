@@ -21,12 +21,12 @@
 You sign in with the address of an AIOStreams server and your account on it. No server yet? Start with the
 official guide to [public instances](https://aiostreams.org/getting-started/public-instances).
 
-| Device | How to install | Updates |
-| --- | --- | --- |
-| **Windows** | Open the downloaded file. If Windows warns about an unknown publisher, choose **More info**, then **Run anyway**. | By itself |
-| **Android TV** | On the TV, open `github.com/AbinanJeya/AIOStreams` in the free **Downloader** app and press the Android TV button above. Allow Downloader to install apps when the TV asks. | Offers new versions in the app |
-| **Android phone** | Open this page on the phone, press the button and open the file. Allow your browser to install apps when the phone asks. This is a test build. | Install the newer file over it |
-| **Web** | Nothing to install. Any browser works, iPhone and Mac included. | By itself |
+| Device            | How to install                                                                                                                                                              | Updates                        |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| **Windows**       | Open the downloaded file. If Windows warns about an unknown publisher, choose **More info**, then **Run anyway**.                                                           | By itself                      |
+| **Android TV**    | On the TV, open `github.com/AbinanJeya/AIOStreams` in the free **Downloader** app and press the Android TV button above. Allow Downloader to install apps when the TV asks. | Offers new versions in the app |
+| **Android phone** | Open this page on the phone, press the button and open the file. Allow your browser to install apps when the phone asks. This is a test build.                              | Install the newer file over it |
+| **Web**           | Nothing to install. Any browser works, iPhone and Mac included.                                                                                                             | By itself                      |
 
 **Already have the official AIOStreams app?**
 
@@ -46,8 +46,11 @@ official guide to [public instances](https://aiostreams.org/getting-started/publ
 
 - A libmpv with VapourSynth, so the desktop app can run AI upscalers set up in `mpv.conf`.
 - An **Upscaler button** in the player to change the upscaler while watching, and U to turn it off and on.
-- An **Upscaler on / Upscaler off tag** at the top of the player, on the PC, TV, phone and web page. It says
+- An **Upscaler On / Upscaler Off tag** at the top of the player, on the PC, TV, phone and web page. It says
   what really happens, so it turns off while the video is sped up.
+- **Compare**, in that button's menu, shows the paused picture with and without each upscaler, on either side of
+  a line to drag. Scroll to zoom in.
+- A video keeps playing while an upscaler is made ready for a new picture size, and it turns on by itself.
 - Settings for which upscaler to use for anime and which for live action. Anime is recognised by itself.
 - An upscaler the PC can't keep up with comes off by itself for that video.
 - AI upscaling pauses while the video is sped up, as when holding for 2x, and comes back after.
@@ -59,9 +62,14 @@ official guide to [public instances](https://aiostreams.org/getting-started/publ
 
 ### The PC upscales for the TV
 
-- The TV pairs with a PC on the same network, which upscales anime of up to 1080p to 4K with its AI.
-- The TV starts with the original picture and changes to the upscaled one once enough is ready. Sound and
-  subtitles stay the file's own.
+- The TV pairs with a PC on the same network, which upscales video of up to 1080p with its AI, using
+  the best upscaler that PC can keep up with.
+- The TV player's **Upscaler button** picks any of the PC's AI upscalers, or none. Those too slow
+  for the video that plays are greyed out.
+- The TV starts with the original picture and changes to the upscaled one once enough is ready, without
+  stopping the sound. Sound and subtitles stay the file's own. This needs Android 10 or newer.
+- The PC starts on a title when its page is opened on the TV, before you press Play.
+- While nobody uses the PC, it gets its upscalers ready for the usual picture sizes and times them.
 - The PC makes the **whole episode** ahead of time, then the **next episode**, so that can start upscaled.
 - Skipping within what is ready keeps the upscaled picture. After a skip further ahead the original plays
   for a few seconds, until the PC has caught up there.
@@ -85,7 +93,7 @@ official guide to [public instances](https://aiostreams.org/getting-started/publ
 
 ### Builds and updates
 
-- Upstream's changes are merged every 4 hours and the PC app is rebuilt with them. The TV app gets them with
+- Upstream's changes are merged about once a day and the PC app is rebuilt with them. The TV app gets them with
   this fork's next change to it.
 - The PC app's own updater installs this fork's builds. Its installer replaces the official app and keeps
   its settings, and Settings, Desktop app switches back to the official Stable or Nightly.
