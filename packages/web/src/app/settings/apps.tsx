@@ -1,9 +1,9 @@
 import React from 'react';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { Select } from '@aiostreams/ui/select';
-import { Switch } from '@aiostreams/ui/switch';
+import { Switch } from '@/components/switch';
 import { Button } from '@aiostreams/ui/button';
 import {
   ConfirmationDialog,
@@ -29,6 +29,7 @@ import {
   DISCORD_EVENTS,
   type DiscordEvent,
 } from '@/lib/settings';
+import { openLink } from '@/lib/links';
 import { useServerInfo } from '@/lib/jellyfin/server-info';
 import { SettingsCard, SettingsRow } from './_components/settings-card';
 
@@ -64,7 +65,7 @@ function ForkChannel({
           <button
             type="button"
             className="underline"
-            onClick={() => window.open(FORK_URL, '_blank', 'noopener')}
+            onClick={() => openLink(FORK_URL)}
           >
             AIOAbzamer download page
           </button>

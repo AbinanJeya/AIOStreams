@@ -1,6 +1,6 @@
 import { t } from '@lingui/core/macro';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { useSession } from './session';
 import { useFeature } from './server-info';
 import type { BaseItemDto, BaseItemDtoQueryResult } from './types';

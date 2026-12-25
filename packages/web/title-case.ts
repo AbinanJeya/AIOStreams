@@ -12,7 +12,7 @@ const SMALL = new Set(
 );
 
 /** Names that are written small. */
-const NAMES = new Set(['mpv']);
+const NAMES = new Set(['mpv', 'iOS']);
 
 /** Verbs that take the small word after them: "Sign In Failed". */
 const PHRASAL = /\b(?:sign|signed|turn|log)$/i;
@@ -64,7 +64,7 @@ function isLabel(text: string): boolean {
   if (LABELS.has(text)) return true;
   if (SENTENCES.has(text)) return false;
   // Pieces of a sentence start small, and counts with their number.
-  if (!/^(?:[A-Z]|mpv )/.test(text)) return false;
+  if (!/^(?:[A-Z]|mpv |iOS )/.test(text)) return false;
   return !SENTENCE.test(text);
 }
 

@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Button } from '@aiostreams/ui/button';
-import { Switch } from '@aiostreams/ui/switch';
+import { Switch } from '@/components/switch';
 import { useSession } from '@/lib/jellyfin/session';
 import { settings, useSetting } from '@/lib/settings';
 import { chooseUsageStats, usageStatsOffered } from '@/lib/usage-stats';
@@ -10,6 +10,7 @@ import { usageStatsText } from '@/components/shell/usage-stats';
 import { currentHost, inBrowser } from '@/lib/hosts';
 import { useShellInfo, type ShellInfo } from '@/lib/hosts/shell';
 import { serverAddress } from '@/lib/jellyfin/servers';
+import { openLink } from '@/lib/links';
 import { useServerInfo } from '@/lib/jellyfin/server-info';
 import { LicensesSetting } from './_components/licenses';
 import { SettingsCard, SettingsRow } from './_components/settings-card';
@@ -92,9 +93,7 @@ export function AboutSection() {
             <Button
               intent="gray-outline"
               className="w-full rounded-full sm:w-auto"
-              onClick={() =>
-                window.open(DESKTOP_DOWNLOAD_URL, '_blank', 'noopener')
-              }
+              onClick={() => openLink(DESKTOP_DOWNLOAD_URL)}
             >
               <Trans>Download</Trans>
             </Button>
@@ -105,7 +104,7 @@ export function AboutSection() {
             <Button
               intent="gray-outline"
               className="w-full rounded-full sm:w-auto"
-              onClick={() => window.open(link.url, '_blank', 'noopener')}
+              onClick={() => openLink(link.url)}
             >
               <Trans>Visit</Trans>
             </Button>
@@ -125,7 +124,7 @@ export function AboutSection() {
             <Button
               intent="gray-outline"
               className="w-full rounded-full sm:w-auto"
-              onClick={() => window.open(credit.url, '_blank', 'noopener')}
+              onClick={() => openLink(credit.url)}
             >
               <Trans>Visit</Trans>
             </Button>

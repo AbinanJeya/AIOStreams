@@ -6,7 +6,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import type { Sort } from '@/components/media/sort-picker';
 import { settings, useSetting } from '@/lib/settings';
 import { useKey } from './queries';

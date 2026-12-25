@@ -29,7 +29,7 @@ import { PhoneCode } from '@/components/phone-code';
 import { UserAvatar } from '@/components/user-avatar';
 import { setPhoneGave } from '@/lib/phone-setup';
 import { tvLayout } from '@/lib/device';
-import { currentHost } from '@/lib/hosts';
+import { currentHost, haptic } from '@/lib/hosts';
 import { JellyfinClient } from '@/lib/jellyfin/client';
 import { readCredentials } from '@/lib/jellyfin/credentials';
 import { endSession } from '@/lib/jellyfin/session';
@@ -306,7 +306,10 @@ function ServerCard({
     >
       {tvLayout() ? (
         // A remote can't reach a button inside the card; a held Select opens this.
-        <ContextMenu modal={false}>
+        <ContextMenu
+          modal={false}
+          onOpenChange={(on) => on && haptic('impact')}
+        >
           <ContextMenuTrigger asChild>{card}</ContextMenuTrigger>
           <ContextMenuContent>
             <ContextMenuLabel className="max-w-72 break-all text-xs font-normal">

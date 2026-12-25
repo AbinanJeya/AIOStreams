@@ -2,7 +2,7 @@
 import React from 'react';
 import { Button } from '@aiostreams/ui/button';
 import { Select } from '@aiostreams/ui/select';
-import { Switch } from '@aiostreams/ui/switch';
+import { Switch } from '@/components/switch';
 import { TextInput } from '@aiostreams/ui/text-input';
 import { useUpscalerOptions } from '@/lib/hosts/shell/upscalers';
 import {
