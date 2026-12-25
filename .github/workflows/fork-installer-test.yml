@@ -114,6 +114,11 @@ jobs:
           }
           Test-Install $env:TITLE
           if (-not (Test-Fork)) { throw 'the fork did not take its place' }
+          # This computer has no RTX card, so the app says so and fetches no AI upscalers.
+          $card = Get-ChildItem "$data/logs/*.log" | Select-String 'NVIDIA RTX card'
+          $card | ForEach-Object { Write-Host $_.Line }
+          if (-not @($card | Where-Object Line -match 'driver: None').Count) { throw 'the graphics card was not looked at' }
+          if (Test-Path "$data/upscalers") { throw 'AI upscalers were fetched without an RTX card' }
           if ('${{ matrix.repo }}' -ne $env:GITHUB_REPOSITORY) {
             # As its picker does, whose download clears the packages before it. A newer one left there
             # would install itself on the next start.
