@@ -46,7 +46,7 @@ official guide to [public instances](https://aiostreams.org/getting-started/publ
 
 - **Sets itself up.** On a PC with an NVIDIA RTX card, NVIDIA's own upscaling works from the first start, and the
   app fetches the AI upscalers by itself: 1.9 GB, once, in the background. They turn on when they are ready.
-  Settings, Player shows how far they are, and can stop them.
+  Settings, Player shows how far they are, and can stop the download.
 - Four upscalers: one for anime, one for old DVDs, one for HD movies, and NVIDIA's. A PC whose `mpv.conf` has
   upscalers of its own keeps those instead, and nothing is fetched.
 - An **Upscaler button** in the player to change the upscaler while watching, and U to turn it off and on.
@@ -54,7 +54,8 @@ official guide to [public instances](https://aiostreams.org/getting-started/publ
   what really happens, so it turns off while the video is sped up.
 - **Compare**, in that button's menu, shows the paused picture with and without each upscaler, on either side of
   a line to drag. Scroll to zoom in.
-- A video keeps playing while an upscaler is made ready for a new picture size, and it turns on by itself.
+- The upscalers get themselves ready for the usual picture sizes while the app is open and nothing plays. A video
+  that needs one sooner keeps playing meanwhile, and it turns on by itself.
 - Settings for which upscaler to use for anime and which for live action. Anime is recognised by itself.
 - An upscaler the PC can't keep up with comes off by itself for that video.
 - AI upscaling pauses while the video is sped up, as when holding for 2x, and comes back after.

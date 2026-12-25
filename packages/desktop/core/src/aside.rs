@@ -118,7 +118,7 @@ impl Drop for Aside {
     }
 }
 
-fn quietly(command: &mut Command, gently: bool) {
+pub(crate) fn quietly(command: &mut Command, gently: bool) {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;

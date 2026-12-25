@@ -121,6 +121,11 @@ The installer stays small and the app fetches the rest (`core/src/ai_upscalers.r
   the AI ones once they are installed, without a restart. `VSSCRIPT_PATH` points libmpv at the engine.
 - The download waits while something plays, on a connection with a data limit until it is started in
   Settings, and stops for good when stopped there.
+- An engine takes one picture size and minutes to build. So videos share the few in `SIZES`
+  (`aiostreams_ai.py`): a smaller one is extended to the next, and the extra comes off after. Until
+  that is built it uses the one above, if that is not much larger. While the app is open,
+  nothing plays and the graphics card is free, `prepare.py` builds them one by one.
+  Settings, Player counts them meanwhile.
 - Where `mpv.conf` has an `[upscaler-*]` profile or uses VapourSynth, none of this happens. That is the
   computer this fork is made on, whose own setup is in `C:\mpv-ai` and isn't part of this repo.
 - To try it as on a new computer, put an empty file named `.portable` beside a copy of the app's

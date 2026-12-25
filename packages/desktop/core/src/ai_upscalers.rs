@@ -5,15 +5,18 @@
 //! to them.
 
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, Read, Seek, SeekFrom, Write};
+use std::io::{self, BufRead, BufReader, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use sevenz_rust2::{Archive, BlockDecoder, Password};
 use sha2::{Digest, Sha256};
 
+use crate::aside::quietly;
 use crate::bridge::Outbound;
 
 /// The folder what was fetched is in. Another set takes another, as Windows keeps a file that is
@@ -31,6 +34,11 @@ const STEP: u64 = 32 << 20;
 const STEP_LIMIT: Duration = Duration::from_secs(600);
 const LOOK_EVERY: Duration = Duration::from_millis(500);
 const RETRY_AFTER: [u64; 4] = [2, 10, 30, 60];
+/// Nothing is built ahead until no video has played for this long.
+const SETTLED: Duration = Duration::from_secs(30);
+/// The graphics card has to be free this many times in a row, as a game has quiet moments too.
+const CARD_FREE: u32 = 3;
+const CARD_EVERY: Duration = Duration::from_secs(5);
 
 /// A stretch of a published file.
 struct Piece {
@@ -142,7 +150,7 @@ const ENGINE_START: [u8; 32] = [
 ];
 
 /// Written beside what is fetched, at every start, so an update of the app updates them.
-const FILES: [(&str, &str); 9] = [
+const FILES: [(&str, &str); 10] = [
     ("anime.vpy", include_str!("ai_upscalers/anime.vpy")),
     (
         "movies-dvd.vpy",
@@ -157,6 +165,7 @@ const FILES: [(&str, &str); 9] = [
         "aiostreams_speed.py",
         include_str!("ai_upscalers/aiostreams_speed.py"),
     ),
+    (PREPARE, include_str!("ai_upscalers/prepare.py")),
     (
         "SSimDownscaler.glsl",
         include_str!("ai_upscalers/SSimDownscaler.glsl"),
@@ -168,6 +177,7 @@ const FILES: [(&str, &str); 9] = [
 const PICTURE: &str = "picture.conf";
 const RTX: &str = "rtx.conf";
 const AI: &str = "ai.conf";
+const PREPARE: &str = "prepare.py";
 
 /// Whether an mpv.conf brings upscalers, or runs scripts, of its own.
 pub fn has_own(mpv_conf: &str) -> bool {
@@ -312,6 +322,8 @@ pub struct Conditions {
     /// Bytes free on the drive a folder is on.
     pub free: fn(&Path) -> Option<u64>,
     pub metered: fn() -> bool,
+    /// Whether nothing else, such as a game, keeps the graphics card busy.
+    pub card_free: fn() -> bool,
 }
 
 type Emit = Arc<dyn Fn(Outbound) + Send + Sync>;
@@ -324,6 +336,8 @@ struct Shared {
     ready: Box<dyn Fn(PathBuf) + Send + Sync>,
     state: Mutex<State>,
     done: Mutex<u64>,
+    /// How many picture sizes are built, of how many, while some are missing.
+    sizes: Mutex<Option<(u64, u64)>>,
     wanted: AtomicBool,
     running: AtomicBool,
     /// Goes ahead on a metered connection.
@@ -372,6 +386,7 @@ impl Setup {
             emit,
             ready: Box::new(ready),
             state: Mutex::new(state),
+            sizes: Mutex::new(None),
             wanted: AtomicBool::new(wanted),
             running: AtomicBool::new(false),
             asked: AtomicBool::new(false),
@@ -381,7 +396,13 @@ impl Setup {
 
     /// At the app's start: goes on by itself unless it was turned off.
     pub fn begin(&self) {
-        if self.0.wanted.load(Ordering::SeqCst) {
+        if !self.0.wanted.load(Ordering::SeqCst) {
+            return;
+        }
+        if self.0.now() == State::Ready {
+            let shared = self.0.clone();
+            std::thread::spawn(move || shared.build_ahead());
+        } else {
             self.run();
         }
     }
@@ -420,10 +441,15 @@ impl Setup {
                         continue;
                     }
                     shared.running.store(false, Ordering::SeqCst);
+                    if end == State::Ready {
+                        // None yet, and how many there are to be is said later.
+                        shared.show_sizes(Some((0, 0)));
+                    }
                     shared.show(end);
                     log::info!("AI upscalers: {}", end.name());
                     if end == State::Ready {
                         (shared.ready)(shared.place.ai_profiles());
+                        shared.build_ahead();
                     }
                     return;
                 }
@@ -447,12 +473,99 @@ impl Shared {
         self.report();
     }
 
+    fn show_sizes(&self, sizes: Option<(u64, u64)>) {
+        if let Ok(mut now) = self.sizes.lock() {
+            *now = sizes;
+        }
+    }
+
     fn report(&self) {
+        let sizes = self.sizes.lock().map_or(None, |s| *s);
+        if let Some((done, total)) = sizes.filter(|_| self.now() == State::Ready) {
+            return (self.emit)(Outbound::AiUpscalers {
+                state: "building",
+                done,
+                total,
+            });
+        }
         (self.emit)(Outbound::AiUpscalers {
             state: self.now().name(),
             done: self.done.lock().map_or(0, |d| *d),
             total: total(),
         });
+    }
+
+    /// Builds what the usual picture sizes need, so that a video need not wait minutes for it.
+    fn build_ahead(&self) {
+        if let Err(e) = self.try_build_ahead() {
+            log::warn!("AI upscalers: building ahead: {e}");
+        }
+        self.show_sizes(None);
+        self.report();
+    }
+
+    fn try_build_ahead(&self) -> io::Result<()> {
+        let dir = self.place.dir();
+        let mut command = Command::new(dir.join("python/python.exe"));
+        command
+            .arg(dir.join(PREPARE))
+            .current_dir(&dir)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null());
+        quietly(&mut command, true);
+        let mut child = command.spawn()?;
+        // It ends once this closes, also where the app does.
+        let mut input = child.stdin.take().ok_or(io::ErrorKind::BrokenPipe)?;
+        let output = child.stdout.take().ok_or(io::ErrorKind::BrokenPipe)?;
+        let (said, lines) = mpsc::channel();
+        std::thread::spawn(move || {
+            for line in BufReader::new(output).lines().map_while(Result::ok) {
+                let _ = said.send(line);
+            }
+        });
+        let (mut asks, mut builds) = (false, false);
+        let mut played = Instant::now();
+        let mut look_at = played;
+        let mut free = 0;
+        while self.wanted.load(Ordering::SeqCst) {
+            match lines.recv_timeout(LOOK_EVERY) {
+                Ok(line) if line == "next" => (asks, builds) = (true, false),
+                Ok(line) => match sizes(&line) {
+                    Some(sizes) => {
+                        self.show_sizes(Some(sizes));
+                        self.report();
+                    }
+                    None => log::info!("AI upscalers: {line}"),
+                },
+                Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => break,
+            }
+            let now = Instant::now();
+            if self.playing.load(Ordering::SeqCst) {
+                played = now;
+                if std::mem::take(&mut builds) {
+                    input.write_all(b"stop\n")?;
+                }
+            } else if asks && now >= look_at && played.elapsed() > SETTLED {
+                look_at = now + CARD_EVERY;
+                free = if (self.conditions.card_free)() {
+                    free + 1
+                } else {
+                    0
+                };
+                if free >= CARD_FREE {
+                    free = 0;
+                    log::info!("AI upscalers: building one ahead");
+                    input.write_all(b"go\n")?;
+                    (asks, builds) = (false, true);
+                }
+            }
+        }
+        drop(input);
+        let status = child.wait()?;
+        log::info!("AI upscalers: built ahead, {status}");
+        Ok(())
     }
 
     fn set_up(&self) -> Result<(), Stop> {
@@ -563,7 +676,7 @@ impl Shared {
         let mut body = response.into_body().into_reader().take(end - have);
         let mut out = OpenOptions::new().create(true).append(true).open(file)?;
         let mut buffer = vec![0; 256 << 10];
-        let mut told = std::time::Instant::now();
+        let mut told = Instant::now();
         loop {
             let n = body.read(&mut buffer)?;
             if n == 0 {
@@ -571,7 +684,7 @@ impl Shared {
             }
             out.write_all(&buffer[..n])?;
             if told.elapsed() > LOOK_EVERY {
-                told = std::time::Instant::now();
+                told = Instant::now();
                 self.count();
                 self.report();
                 // The rest of this step is asked for again.
@@ -592,6 +705,12 @@ impl Shared {
             *done = self.place.have();
         }
     }
+}
+
+/// How far `prepare.py` says it is.
+fn sizes(line: &str) -> Option<(u64, u64)> {
+    let (done, all) = line.strip_prefix("sizes ")?.split_once(' ')?;
+    Some((done.parse().ok()?, all.parse().ok()?))
 }
 
 fn hash(file: &Path) -> io::Result<String> {
@@ -783,6 +902,14 @@ mod tests {
         assert!(has_own(&conf) && !conf.contains("__DIR__") && !conf.contains('\\'));
         place.remove();
         assert!(!root.exists());
+    }
+
+    #[test]
+    fn reads_how_many_sizes_are_built() {
+        assert_eq!(sizes("sizes 5 17"), Some((5, 17)));
+        for other in ["next", "sizes 5", "a.onnx 1920x1080: 1"] {
+            assert_eq!(sizes(other), None, "{other}");
+        }
     }
 
     #[test]

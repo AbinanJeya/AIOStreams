@@ -181,7 +181,7 @@ export function useUpscalerNotice(
   React.useEffect(() => {
     if (preparing)
       notice(
-        'Getting the upscaler ready for this picture size. It turns on by itself.',
+        'Getting the upscaler ready, a few minutes and only once. It turns on by itself.',
         6000
       );
   }, [preparing, notice]);

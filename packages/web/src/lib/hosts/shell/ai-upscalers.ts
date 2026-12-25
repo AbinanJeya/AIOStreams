@@ -25,7 +25,7 @@ export function useAiUpscalersReady(say: () => void): void {
   const state = store().use()?.state;
   const before = React.useRef(state);
   React.useEffect(() => {
-    if (state === 'ready' && before.current === 'installing') say();
+    if (state === 'ready' && before.current === 'building') say();
     before.current = state;
   }, [state, say]);
 }

@@ -42,6 +42,10 @@ const STATES: Record<
     label: 'Setting Up',
     help: 'The download is done. This takes a minute or two.',
   },
+  building: {
+    label: 'Getting Ready',
+    help: 'Builds the upscalers for your graphics card and the usual picture sizes, once. Leave the app open with nothing playing, for about half an hour or longer. HD anime comes first. A video whose size is not built yet starts without upscaling, which turns on by itself after a few minutes.',
+  },
   offline: {
     label: 'Waiting for a Connection',
     help: "The download can't reach the internet right now. It keeps trying by itself.",
@@ -74,7 +78,7 @@ export function AiUpscalersCard() {
       <SettingsCard name="ai-upscalers" title="AI Upscalers">
         <SettingsRow
           label="Ready"
-          help="Automatic uses them for anime and for older movies. The Upscaler button in the player picks one for a video. The first time a picture size plays, it takes a few minutes to get ready while the video goes on without it."
+          help="Automatic uses them for anime and for older movies. The Upscaler button in the player picks one for a video."
         >
           {null}
         </SettingsRow>
@@ -82,13 +86,14 @@ export function AiUpscalersCard() {
     );
   const { label, help, button } = STATES[state];
   const part = total > 0 && done > 0 ? Math.min(done / total, 1) : 0;
-  const counts = part > 0 && state !== 'installing';
+  const building = state === 'building';
+  const counts = building ? total > 0 : part > 0 && state !== 'installing';
+  const amount = building
+    ? `${done} of ${total}`
+    : `${gb(done)} of ${gb(total)} GB`;
   return (
     <SettingsCard name="ai-upscalers" title="AI Upscalers">
-      <SettingsRow
-        label={counts ? `${label}: ${gb(done)} of ${gb(total)} GB` : label}
-        help={help}
-      >
+      <SettingsRow label={counts ? `${label}: ${amount}` : label} help={help}>
         {button && (
           <Button
             intent={button === 'Stop' ? 'gray-outline' : 'primary'}
@@ -102,7 +107,7 @@ export function AiUpscalersCard() {
       {counts && (
         <div
           role="progressbar"
-          aria-label="AI Upscalers Download"
+          aria-label="AI Upscalers"
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={Math.round(part * 100)}

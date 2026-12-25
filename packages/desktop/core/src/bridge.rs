@@ -411,7 +411,8 @@ pub struct UpscalerProfile {
 #[derive(Debug, Serialize)]
 #[serde(tag = "type", rename_all = "kebab-case")]
 pub enum Outbound {
-    /// Fork: how far fetching the AI upscalers is, in bytes, or why this computer has none.
+    /// Fork: how far fetching the AI upscalers is, in bytes, or why this computer has none. While
+    /// `building`, how many picture sizes are ready for them instead.
     AiUpscalers {
         state: &'static str,
         done: u64,

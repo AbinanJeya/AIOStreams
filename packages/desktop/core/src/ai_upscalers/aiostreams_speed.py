@@ -4,6 +4,7 @@ has the app make a model ready for a new picture size outside its player.
 The app sets AIOSTREAMS_SPED_UP in its own process, which mpv and these scripts run in, and
 AIOSTREAMS_PLAYER to its process id.
 """
+import contextlib
 import ctypes
 import os
 import time
@@ -52,6 +53,29 @@ elif not _in_player() and not hasattr(vsmlrt, "aiostreams_trtexec"):
                 time.sleep(1)
 
     vsmlrt.trtexec = _after_others
+
+
+class NotReady(Exception):
+    """The engine asked for would have to be built."""
+
+
+@contextlib.contextmanager
+def without_building():
+    """Raises NotReady where an engine is not there."""
+    before = vsmlrt.subprocess, vsmlrt.trtexec
+    trtexec = before[1] if _in_player() else vsmlrt.aiostreams_trtexec
+
+    def ready_only(*args, **kwargs):
+        try:
+            return trtexec(*args, **kwargs)
+        except (PermissionError, RuntimeError) as e:
+            raise NotReady from e
+
+    vsmlrt.subprocess, vsmlrt.trtexec = _NoBuilds, ready_only
+    try:
+        yield
+    finally:
+        vsmlrt.subprocess, vsmlrt.trtexec = before
 
 
 def sped_up():

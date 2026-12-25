@@ -77,6 +77,7 @@ mod platform {
         let conditions = Conditions {
             free: platform::free_space,
             metered: platform::metered,
+            card_free: || platform::nvidia_busy().is_some_and(|percent| percent < 40),
         };
         let setup = Setup::new(place.clone(), conditions, &super::PLAYING, emit, add);
         setup.begin();

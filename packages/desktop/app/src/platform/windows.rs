@@ -309,7 +309,6 @@ pub fn keep_running(on: bool) {
 /// Fork: nobody has touched the computer for a while, no video keeps its screen on, and its graphics
 /// card has nothing to do, which isn't asked of one already `working` for this app.
 pub fn unused(working: bool) -> bool {
-    use std::os::windows::process::CommandExt;
     const AWAY_MS: u32 = 10 * 60 * 1000;
     const QUIET_PERCENT: u32 = 10;
     let mut input = LASTINPUTINFO {
@@ -334,18 +333,22 @@ pub fn unused(working: bool) -> bool {
     if !away || !asked || kept_on & ES_DISPLAY_REQUIRED != 0 {
         return false;
     }
-    working
-        || std::process::Command::new("nvidia-smi")
-            .args([
-                "--query-gpu=utilization.gpu",
-                "--format=csv,noheader,nounits",
-            ])
-            .creation_flags(CREATE_NO_WINDOW)
-            .output()
-            .ok()
-            .and_then(|o| String::from_utf8(o.stdout).ok())
-            .and_then(|text| text.lines().next()?.trim().parse::<u32>().ok())
-            .is_some_and(|busy| busy < QUIET_PERCENT)
+    working || nvidia_busy().is_some_and(|busy| busy < QUIET_PERCENT)
+}
+
+/// Fork: how busy the NVIDIA card is, in percent.
+pub fn nvidia_busy() -> Option<u32> {
+    use std::os::windows::process::CommandExt;
+    let output = std::process::Command::new("nvidia-smi")
+        .args([
+            "--query-gpu=utilization.gpu",
+            "--format=csv,noheader,nounits",
+        ])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+        .ok()?;
+    let text = String::from_utf8(output.stdout).ok()?;
+    text.lines().next()?.trim().parse().ok()
 }
 
 /// Fork: the computer's own drives by their roots, with the bytes free on each.

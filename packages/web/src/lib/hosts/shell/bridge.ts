@@ -250,7 +250,8 @@ export type ShellMessage =
       drive: string | null;
       drives: [path: string, free: number][];
     }
-  /** Fork: how far the app is with fetching the AI upscalers, in bytes, or why it has none. */
+  /** Fork: how far the app is with fetching the AI upscalers, in bytes, or why it has none. While
+   * `building`, how many picture sizes are ready for them instead. */
   | {
       type: 'ai-upscalers';
       state:
@@ -261,6 +262,7 @@ export type ShellMessage =
         | 'downloading'
         | 'paused'
         | 'installing'
+        | 'building'
         | 'ready'
         | 'offline'
         | 'metered'
