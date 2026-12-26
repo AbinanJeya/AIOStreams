@@ -39,11 +39,12 @@ import org.tukaani.xz.XZInputStream
  * naming the APK for each kind of processor. Installing asks the user.
  *
  * Fork: unless the user turned that off, an update installs by itself once the
- * app is out of sight, as Android closes the app for it. Android 12 is the
- * first to allow it, once this app may install apps.
+ * app is out of sight, see [UpdateWhenLeft]. Android 12 is the first to allow
+ * it, once this app may install apps.
  */
 class Updater(
     private val activity: ComponentActivity,
+    private val tv: Boolean,
     private val beforeInstall: (then: () -> Unit) -> Unit,
     private val send: (JsonObject) -> Unit,
 ) {
@@ -61,12 +62,9 @@ class Updater(
     /** The session holding the whole update, which only has to be committed. */
     @Volatile
     private var staged: Int? = null
-    /** Committed out of sight, where Android can't ask anything. */
-    private var unseen = false
     @Volatile
     private var checkedAt = SystemClock.elapsedRealtime()
     private val installer = activity.packageManager.packageInstaller
-    private val saved = activity.getSharedPreferences("updater", Context.MODE_PRIVATE)
 
     private class Ready(val file: File, val version: String)
 
@@ -81,13 +79,12 @@ class Updater(
         override fun onReceive(context: Context, intent: Intent) {
             when (val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
                 PackageInstaller.STATUS_PENDING_USER_ACTION ->
-                    if (unseen) refused("Android wants to ask first") else IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)
+                    IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)
                         ?.let { activity.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                 // Android ends the app to replace it.
                 PackageInstaller.STATUS_SUCCESS -> {}
                 else -> {
                     val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "status $status"
-                    if (unseen) return refused(message)
                     AppLog.w(TAG, "install failed: $message")
                     worker.execute {
                         report("error", ready?.version, activity.getString(R.string.update_install_failed, message))
@@ -132,28 +129,19 @@ class Updater(
         }
     }
 
-    /** Installs what is ready, now that the app is out of sight and has nothing left to do. */
+    /** The app is out of sight and has nothing left to do. */
     fun onIdle() {
         val id = staged ?: return
+        val version = ready?.version ?: return
+        if (!tv) return UpdateWhenLeft.installLater(activity, id, version)
         staged = null
-        unseen = true
-        AppLog.i(TAG, "installing version ${ready?.version} out of sight")
-        try {
-            commit(id)
-        } catch (e: Exception) {
-            refused(e.message ?: e.javaClass.simpleName)
-        }
+        UpdateWhenLeft.install(activity, id, version)
     }
 
-    /** An update that didn't install by itself is offered as any other. */
-    private fun refused(reason: String) {
-        unseen = false
-        AppLog.w(TAG, "could not install out of sight: $reason")
-        worker.execute {
-            val update = ready ?: return@execute
-            saved.edit().putString(REFUSED, update.version).apply()
-            offer(update)
-        }
+    fun onStart() {
+        UpdateWhenLeft.cancel(activity)
+        // One that didn't install by itself is offered as any other.
+        worker.execute { ready?.takeIf { UpdateWhenLeft.refused(activity, it.version) }?.let(::offer) }
     }
 
     fun release() {
@@ -207,7 +195,7 @@ class Updater(
     /** Tells the page of an update, which asks the user unless it installs by itself. */
     private fun offer(update: Ready) {
         val alone = automatic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && canInstall() &&
-            saved.getString(REFUSED, null) != update.version
+            !UpdateWhenLeft.refused(activity, update.version)
         if (!alone) {
             unstage()
         } else if (staged == null) {
@@ -242,7 +230,6 @@ class Updater(
         try {
             val id = staged ?: stage(update)
             staged = null
-            unseen = false
             UpdatedReceiver.expect(activity, update.version)
             commit(id)
         } catch (e: Exception) {
@@ -308,8 +295,6 @@ class Updater(
         const val TAG = "updates"
         const val INSTALLED = "io.github.viren070.aiostreams.UPDATE_INSTALLED"
         const val RECHECK_MS = 6 * 60 * 60 * 1000L
-        /** The version Android would not install without asking. */
-        const val REFUSED = "refused"
         const val XZ = ".xz"
         const val MAX_UNPACK_KB = 32 * 1024
 

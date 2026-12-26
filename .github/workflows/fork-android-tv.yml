@@ -1,7 +1,7 @@
 name: Fork Android TV
 
 # Fork only. Builds the Android app as "AIOAbzamer", an app of its own beside the official
-# one, tries it on a TV emulator and publishes it to the android-nightly release, which
+# one, tries it on a TV and a phone emulator and publishes it to the android-nightly release, which
 # installed copies update from. Without the ANDROID_* secrets it signs with a throwaway key
 # and publishes nothing; see FORK.md.
 
@@ -204,8 +204,42 @@ jobs:
           path: tv
           retention-days: 7
 
+  phone:
+    needs: build
+    if: ${{ !cancelled() && needs.build.result != 'failure' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n tv-test-app -D apks && ls -lR apks
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.run || github.run_id }}
+      - name: Serve its update
+        run: |
+          mkdir feed
+          nohup python3 -u .github/fork/tv-files.py feed 8080 >feed.log 2>&1 &
+      - name: Allow KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: ReactiveCircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          script: bash .github/fork/phone-test.sh "$APP_ID"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: phone-screens
+          path: phone
+          retention-days: 7
+
   publish:
-    needs: [build, test]
+    needs: [build, test, phone]
     if: ${{ needs.build.outputs.signed == 'true' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -222,20 +256,23 @@ jobs:
       - run: |
           base="${{ github.server_url }}/$GH_REPO/releases/download/$FEED"
           cat >notes.md <<NOTES
-          AIOAbzamer for Android TV and Google TV, version $(jq -r .version out/update.json). It installs beside the official AIOStreams app, and installs new versions by itself.
+          AIOAbzamer for Android phones, tablets and TVs, version $(jq -r .version out/update.json). It installs beside the official AIOStreams app, and installs new versions by itself on Android 12 and newer.
 
-          | Your TV or box | Download |
+          | Your device | Download |
           | --- | --- |
-          | Most of them | [APK]($base/aiostreams-tv-armeabi-v7a.apk) |
-          | If that one isn't compatible (64-bit) | [APK]($base/aiostreams-tv-arm64-v8a.apk) |
+          | Phones and tablets | [APK]($base/aiostreams-tv-arm64-v8a.apk) |
+          | Most TVs and boxes, and older phones (32-bit) | [APK]($base/aiostreams-tv-armeabi-v7a.apk) |
+          | TVs and boxes that one isn't compatible with (64-bit) | [APK]($base/aiostreams-tv-arm64-v8a.apk) |
 
-          **To install:** on the TV, open github.com/AbinanJeya/AIOStreams in the free Downloader app and press the Android TV button. Allow Downloader to install apps when the TV asks.
+          **To install on a phone:** open the file, and allow your browser to install apps when the phone asks.
+
+          **To install on a TV:** on the TV, open github.com/AbinanJeya/AIOStreams in the free Downloader app and press the Android TV button. Allow Downloader to install apps when the TV asks.
 
           The other files are what installed copies update from.
           NOTES
           gh release view "$FEED" >/dev/null 2>&1 ||
-            gh release create "$FEED" --prerelease --latest=false --title "AIOAbzamer for Android TV" --notes-file notes.md
+            gh release create "$FEED" --prerelease --latest=false --title "AIOAbzamer for Android" --notes-file notes.md
           # The apps first, so update.json never names one that isn't there yet.
           gh release upload "$FEED" out/*.apk out/*.apk.xz --clobber
           gh release upload "$FEED" out/update.json --clobber
-          gh release edit "$FEED" --title "AIOAbzamer for Android TV" --notes-file notes.md
+          gh release edit "$FEED" --title "AIOAbzamer for Android" --notes-file notes.md

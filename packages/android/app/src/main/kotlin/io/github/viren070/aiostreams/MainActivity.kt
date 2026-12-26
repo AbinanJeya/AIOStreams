@@ -210,7 +210,7 @@ class MainActivity : ComponentActivity() {
         )
         Engines.send = { json -> runOnUiThread { page.send(json) } }
         Engines.start(this)
-        updater = Updater(this, ::askForNotifications) { page.send(it) }
+        updater = Updater(this, onTv(), ::askForNotifications) { page.send(it) }
         pip = PictureInPicture(this, playback.stage)
         focus = AudioFocus(
             this,
@@ -695,6 +695,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         if (pageGone) recreate()
+        if (started) updater.onStart()
     }
 
     override fun onResume() {
@@ -743,7 +744,7 @@ class MainActivity : ComponentActivity() {
         val background = player.session.item?.background == true
         if (!isChangingConfigurations && !isInPictureInPictureMode && !background) player.change(Change(paused = true))
         noteDoing()
-        val busy = opened || player.hasFile || Downloads.queue(this).busy
+        val busy = opened || player.hasFile || Downloads.busy
         if (!isChangingConfigurations && !busy) updater.onIdle()
     }
 

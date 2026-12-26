@@ -19,6 +19,9 @@ object Downloads {
     @Volatile
     private var unmetered = false
 
+    /** Whether anything downloads now, without starting the queue to know. */
+    val busy get() = queue?.busy == true
+
     fun queue(context: Context): DownloadQueue =
         queue ?: synchronized(this) { queue ?: create(context.applicationContext).also { queue = it } }
 

@@ -1,6 +1,6 @@
 import { t } from '@lingui/core/macro';
 import { settings, type UpdateChannelSetting } from '@/lib/settings';
-import type { AppUpdates, UpdateState } from '..';
+import { currentHost, type AppUpdates, type UpdateState } from '..';
 import { appBridge, bridgeStore } from './bridge';
 
 const status = bridgeStore('update-state');
@@ -61,7 +61,7 @@ export function updateStatus(
         return t`Version ${version} is ready to install.`;
       return installs
         ? // eslint-disable-next-line lingui/no-unlocalized-strings -- fork only
-          `Version ${version} installs when you leave the app.`
+          `Version ${version} installs ${currentHost().tv ? 'when' : 'soon after'} you leave the app.`
         : t`Version ${version} installs on the next start.`;
     }
     case 'current':

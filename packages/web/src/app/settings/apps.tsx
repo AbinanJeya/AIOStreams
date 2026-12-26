@@ -133,7 +133,7 @@ function UpdatesCard({ updates }: { updates: AppUpdates }) {
           label="Install Updates Automatically"
           help={
             updates.installs
-              ? 'Installs when you leave the app, never during a video or a download. Turn it off to be asked first.'
+              ? 'Installs after you leave the app, never during a video or a download. Turn it off to be asked first.'
               : 'Installs the next time the app opens. Turn it off to be asked first.'
           }
           value={automatic}

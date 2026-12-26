@@ -26,15 +26,16 @@ desktop-app changes, built on GitHub Actions.
 - **Fork Pages** (`.github/workflows/fork-pages.yml`) publishes the web app to
   <https://abinanjeya.github.io/AIOStreams/> on every change to it, for trying it in a browser.
 - **Fork Android** (`.github/workflows/fork-android.yml`), run by hand, builds the Android app as
-  "AIOAbzamer", beside the official one. Its APKs are signed again with one PC's
+  "AIOAbzamer", beside the official one, for looking into something on a phone. Its APKs are signed again with one PC's
   `~/.android/debug.keystore` (`apksigner sign --ks`) and put on the `android-fork` release, so a
   newer one installs over an older. It does not update itself.
-- **AIOAbzamer for TV** (`.github/workflows/fork-android-tv.yml`) is the Android app as an app of its
+- **AIOAbzamer for phones and TVs** (`.github/workflows/fork-android-tv.yml`) is the Android app as an app of its
   own, `io.github.abinanjeya.aiostreams.tv`. Every change to the web or Android app builds it, tries
-  it on a TV emulator (`.github/fork/`) and puts it on the `android-nightly` release, which installed
+  it on a TV and a phone emulator (`.github/fork/`) and puts it on the `android-nightly` release, which installed
   copies update from. They install an update by themselves once the app is out of sight, with no video or
   download open, and the PC app the next time it starts. "Install Updates Automatically" in Settings
-  turns that off, and the app asks first. Android 12 and later allow it once the TV has let the app
+  turns that off, and the app asks first. A phone waits five minutes, in case it was only left to look
+  something up (`UpdateWhenLeft.kt`). Android 12 and later allow it once the device has let the app
   install apps, which it asks for with the first update. The key it is signed with is made once with
   `packages/android/fork-signing-key.ps1` and kept in `~/.android/aiostreams-tv.keystore` and the
   `ANDROID_*` secrets. Losing it means installing the app anew. Without it, builds are only tested.
