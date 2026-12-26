@@ -247,6 +247,8 @@ pub enum Inbound {
     /// Checks for an update and downloads it; `None` keeps the installed channel.
     UpdateCheck {
         channel: Option<UpdateChannel>,
+        /// Fork: whether it installs on the next start; `None` leaves that as it is.
+        automatic: Option<bool>,
     },
     /// Fork: replaces the app with the official one of that channel, and restarts into it.
     UpdateSwitch {

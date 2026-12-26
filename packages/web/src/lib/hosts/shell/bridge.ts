@@ -217,6 +217,8 @@ export type ShellMessage =
       channel: 'stable' | 'nightly' | 'fork' | null;
       version: string | null;
       error: string | null;
+      /** Fork: it installs once the Android app is out of sight. */
+      automatic?: boolean;
     }
   | {
       type: 'discord-status';

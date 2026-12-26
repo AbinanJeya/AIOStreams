@@ -101,6 +101,27 @@ adb forward tcp:8900 "tcp:$port"
 python3 .github/fork/tv-phone.py "http://127.0.0.1:8900/${page##*/}" "$server" tv || phone=failed
 shot 10-signing-in
 sleep 12; shot 11-signed-in
+# An update, which installs by itself once the app is left, but not while a video is open.
+code() { adb shell dumpsys package "$app" | sed -nE 's/.*versionCode=([0-9]+).*/\1/p' | head -1; }
+restart() { adb shell am force-stop "$app"; adb shell monkey -p "$app" -c android.intent.category.LEANBACK_LAUNCHER 1; }
+offered() { for wait in $(seq 30); do adb logcat -d | grep -q "is ready, installs by itself=$1" && break; sleep 2; done; sleep 3; }
+old=$(code)
+mkdir -p videos/android-nightly && cp apks/next/* videos/android-nightly/
+new=$(jq .versionCode apks/next/update.json)
+# Android has to be told once that the app may install apps. Until then the update asks.
+restart; offered false; shot update-0-asks
+key HOME; sleep 10; asked=$(code)
+adb shell appops set "$app" REQUEST_INSTALL_PACKAGES allow
+restart; offered true; shot update-1-quiet
+link "aiostreams://open?url=http%3A%2F%2F10.0.2.2%3A8080%2F1080.mp4&name=Test"
+sleep 12; key HOME; sleep 12; watching=$(code); shot update-2-watching
+adb shell monkey -p "$app" -c android.intent.category.LEANBACK_LAUNCHER 1; sleep 4
+key BACK BACK; sleep 4; shot update-3-closed
+key HOME
+for wait in $(seq 30); do [ "$(code)" = "$new" ] && break; sleep 2; done
+left=$(code); shot update-4-left
+echo "from $old to $new: asked $asked, watching $watching, left $left" | tee tv/update.txt
+adb shell monkey -p "$app" -c android.intent.category.LEANBACK_LAUNCHER 1; sleep 20; shot update-5-new
 adb shell input keyevent KEYCODE_HOME; sleep 5; shot 12-tv-home
 adb logcat -d > tv/logcat.txt
 adb shell dumpsys package "$app" | grep -E "versionName|versionCode|flags=" | tee tv/package.txt
@@ -125,5 +146,8 @@ for step in "server.log AuthenticateByName" "server.log /Episodes" "server.log i
   read -r file text <<<"$step"
   grep -q "$text" "$file" || { echo "::error::The app never asked for $text"; exit 1; }
 done
+[ "$asked" = "$old" ] || { echo "::error::The app updated without being allowed to"; exit 1; }
+[ "$watching" = "$old" ] || { echo "::error::The app updated while a video was open"; exit 1; }
+[ "$left" = "$new" ] || { echo "::error::The app didn't update by itself"; exit 1; }
 [ -z "$phone" ] || { echo "::error::Signing in from a phone failed"; exit 1; }
 adb shell pidof "$app"

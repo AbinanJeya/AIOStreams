@@ -9,6 +9,7 @@ function check(channel: UpdateChannelSetting): void {
   appBridge()?.send({
     type: 'update-check',
     channel: channel === 'installed' ? null : channel,
+    automatic: settings.app.autoUpdate.read(),
   });
 }
 
@@ -29,13 +30,20 @@ export const desktopUpdates: AppUpdates = {
   },
 };
 
+/** Fork: whether a downloaded update installs without being asked to. */
+export const installsAlone = (
+  update: UpdateState,
+  { installs }: AppUpdates
+): boolean => (installs ? !!update.automatic : settings.app.autoUpdate.read());
+
 export const applyLabel = ({ installs }: AppUpdates) =>
   installs ? t`Install` : t`Restart now`;
 
 export function updateStatus(
   update: UpdateState | null,
-  { installs }: AppUpdates
+  updates: AppUpdates
 ): string {
+  const { installs } = updates;
   switch (update?.state) {
     case undefined:
       return t`Not checked yet.`;
@@ -49,8 +57,11 @@ export function updateStatus(
     }
     case 'ready': {
       const version = update.version ?? '';
+      if (!installsAlone(update, updates))
+        return t`Version ${version} is ready to install.`;
       return installs
-        ? t`Version ${version} is ready to install.`
+        ? // eslint-disable-next-line lingui/no-unlocalized-strings -- fork only
+          `Version ${version} installs when you leave the app.`
         : t`Version ${version} installs on the next start.`;
     }
     case 'current':

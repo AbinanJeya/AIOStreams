@@ -27,8 +27,9 @@ export function ShellSetup() {
     // A page that loaded again doesn't know the mini player was open.
     if (appPlayer().features.includes('miniPlayer'))
       shell.send({ type: 'player-frame', frame: null });
-    const { updateChannel } = settings.app;
+    const { updateChannel, autoUpdate } = settings.app;
     let channel = updateChannel.read();
+    let automatic = autoUpdate.read();
     let sent = '';
     let sentEngines = '';
     // Whatever the page streamed before it loaded again is no longer read.
@@ -46,6 +47,11 @@ export function ShellSetup() {
       }
       if (!host.updates?.switchTo && updateChannel.read() !== channel) {
         channel = updateChannel.read();
+        host.updates?.check(channel);
+      }
+      // Fork: the app has to know, as it is what installs them.
+      if (autoUpdate.read() !== automatic) {
+        automatic = autoUpdate.read();
         host.updates?.check(channel);
       }
     };

@@ -1,5 +1,6 @@
 //! Updates from the release feeds, for a copy installed or packed by Velopack.
 
+use std::path::Path;
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::time::Duration;
 
@@ -47,6 +48,29 @@ fn velopack_channel(channel: UpdateChannel) -> String {
         UpdateChannel::Stable => format!("{OS}-{ARCH}"),
         // The fork's builds are packed as nightlies, on a feed of their own.
         UpdateChannel::Nightly | UpdateChannel::Fork => format!("{OS}-{ARCH}-nightly"),
+    }
+}
+
+/// Fork: there while updates wait to be asked for. A file, as the page's settings can't be read yet
+/// when the app starts, which is when an update installs.
+const ASK_FIRST: &str = "ask-before-updating";
+
+pub fn automatic(data_dir: &Path) -> bool {
+    !data_dir.join(ASK_FIRST).exists()
+}
+
+pub fn set_automatic(data_dir: &Path, on: bool) {
+    if on == automatic(data_dir) {
+        return;
+    }
+    let file = data_dir.join(ASK_FIRST);
+    let done = if on {
+        std::fs::remove_file(file)
+    } else {
+        std::fs::write(file, "")
+    };
+    if let Err(e) = done {
+        log::warn!("installing updates by itself on={on}: {e}");
     }
 }
 

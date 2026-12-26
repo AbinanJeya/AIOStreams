@@ -936,6 +936,8 @@ export const settings = {
         ['aiostreams-desktop-update-channel']
       )
     ),
+    /** Fork: updates install without asking. */
+    autoUpdate: local(device<boolean>('aiostreams-web-app-auto-update', true)),
     pip: device<boolean>('aiostreams-web-app-pip', true, undefined, [
       'aiostreams-android-pip',
     ]),

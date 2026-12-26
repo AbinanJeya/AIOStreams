@@ -127,6 +127,8 @@ class MainActivity : ComponentActivity() {
     private val started get() = ::page.isInitialized
     /** The page's renderer ended, leaving a web view that can't be used. */
     private var pageGone = false
+    /** Fork: behind something this app opened, such as another player, whose answer it waits for. */
+    private var opened = false
     private var splash: View? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -697,9 +699,16 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        opened = false
         if (started) updater.onResume()
         // Not in onStart, which runs before the lifecycle reaches STARTED.
         noteDoing()
+    }
+
+    /** What every way of opening an activity comes down to. */
+    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+        super.startActivityForResult(intent, requestCode, options)
+        opened = true
     }
 
     override fun onUserLeaveHint() {
@@ -734,6 +743,8 @@ class MainActivity : ComponentActivity() {
         val background = player.session.item?.background == true
         if (!isChangingConfigurations && !isInPictureInPictureMode && !background) player.change(Change(paused = true))
         noteDoing()
+        val busy = opened || player.hasFile || Downloads.queue(this).busy
+        if (!isChangingConfigurations && !busy) updater.onIdle()
     }
 
     override fun onDestroy() {

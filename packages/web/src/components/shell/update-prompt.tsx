@@ -6,14 +6,22 @@ import { Button } from '@aiostreams/ui/button';
 import { Modal } from '@aiostreams/ui/modal';
 import { tvLayout } from '@/lib/device';
 import type { AppUpdates } from '@/lib/hosts';
-import { applyLabel, updateStatus } from '@/lib/hosts/shell/updates';
+import {
+  applyLabel,
+  installsAlone,
+  updateStatus,
+} from '@/lib/hosts/shell/updates';
 
 /** Offered once a run; Settings keeps offering them. */
 const offered = new Set<string>();
 
 export function UpdatePrompt({ updates }: { updates: AppUpdates }) {
   const update = updates.useStatus();
-  const ready = update?.state === 'ready' ? update : null;
+  // Fork: one that installs by itself needs no answer.
+  const ready =
+    update?.state === 'ready' && !installsAlone(update, updates)
+      ? update
+      : null;
   const [asking, setAsking] = React.useState<string | null>(null);
   React.useEffect(() => {
     if (!ready || offered.has(ready.version ?? '')) return;

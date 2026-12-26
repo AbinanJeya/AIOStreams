@@ -104,6 +104,7 @@ function ForkChannel({
 
 function UpdatesCard({ updates }: { updates: AppUpdates }) {
   const [setting, setSetting] = useSetting(settings.app.updateChannel);
+  const [automatic, setAutomatic] = useSetting(settings.app.autoUpdate);
   const update = updates.useStatus();
   const channel =
     setting === 'installed' ? (update?.channel ?? 'stable') : setting;
@@ -124,6 +125,21 @@ function UpdatesCard({ updates }: { updates: AppUpdates }) {
           value={channel}
           onValueChange={(v) => setSetting(v as 'stable' | 'nightly')}
         />
+      )}
+      {update?.state !== 'off' && (
+        /* eslint-disable lingui/no-unlocalized-strings -- fork only */
+        <Switch
+          side="right"
+          label="Install Updates Automatically"
+          help={
+            updates.installs
+              ? 'Installs when you leave the app, never during a video or a download. Turn it off to be asked first.'
+              : 'Installs the next time the app opens. Turn it off to be asked first.'
+          }
+          value={automatic}
+          onValueChange={setAutomatic}
+        />
+        /* eslint-enable lingui/no-unlocalized-strings */
       )}
       <SettingsRow label={t`Status`} help={updateStatus(update, updates)}>
         {update?.state === 'ready' ? (

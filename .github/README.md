@@ -62,7 +62,8 @@ official guide to [public instances](https://aiostreams.org/getting-started/publ
 
 ### AIOAbzamer for Android TV
 
-- An app of its own beside the official one, which **updates itself** from this fork.
+- An app of its own beside the official one, which **updates itself** from this fork: an update installs once you
+  leave the app, never during a video or a download.
 - **Sign in from a phone** by scanning a QR code on the TV, with no typing on the remote.
 
 ### The PC upscales for the TV
@@ -100,6 +101,9 @@ official guide to [public instances](https://aiostreams.org/getting-started/publ
 
 - Upstream's changes are merged about once a day and the PC app is rebuilt with them. The TV app gets them with
   this fork's next change to it.
+- **Updates install by themselves**, on the PC the next time the app opens. Install Updates Automatically in
+  Settings turns that off, and the app asks first. On a TV this needs Android 12 or newer, and the first
+  update still asks.
 - The PC app's own updater installs this fork's builds. Its installer replaces the official app and keeps
   its settings, and Settings, Desktop app switches back to the official Stable or Nightly.
 - The TV app is tried on a TV emulator before each release, skipping and the PC's upscaling included.

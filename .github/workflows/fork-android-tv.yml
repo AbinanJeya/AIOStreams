@@ -102,17 +102,22 @@ jobs:
           # Without the configuration cache, which would keep the passwords.
           build() {
             ./gradlew --no-configuration-cache :app:assembleRelease \
-              -Paiostreams.version="$version" -Paiostreams.versionCode="$code" \
+              -Paiostreams.version="$version" -Paiostreams.versionCode="${build_code:-$code}" \
               -Paiostreams.id="$APP_ID" -Paiostreams.name="AIOAbzamer" \
-              -Paiostreams.updateFeed="https://github.com/$GITHUB_REPOSITORY/releases/download" "$@"
+              -Paiostreams.updateFeed="${build_feed:-https://github.com/$GITHUB_REPOSITORY/releases/download}" "$@"
           }
           sum() { sha256sum "$1" | cut -d' ' -f1; }
           built=app/build/outputs/apk/release
           apks='{}'
-          mkdir -p out test
+          mkdir -p out test/next
+          # The one that is tested, which updates to the real one from the test's own feed.
+          build_code=$((code - 1)) build_feed=http://10.0.2.2:8080 build
+          cp "$built/app-x86_64-release.apk" test/
           # For updates, packed whole: sha256 is of the APK inside.
           build
-          cp "$built/app-x86_64-release.apk" test/
+          cp "$built/app-x86_64-release.apk" test/next/
+          jq -n --arg version "$version" --argjson code "$code" --arg sha256 "$(sum test/next/app-x86_64-release.apk)" \
+            '{version: $version, versionCode: $code, apks: {x86_64: {name: "app-x86_64-release.apk", sha256: $sha256}}}' >test/next/update.json
           for abi in arm64-v8a armeabi-v7a; do
             name="aiostreams-tv-$abi.apk.xz"
             xz --stdout --lzma2=preset=9,dict=8MiB "$built/app-$abi-release.apk" >"out/$name"
@@ -153,7 +158,7 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
-      - run: gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n tv-test-app -D apks && ls -l apks
+      - run: gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n tv-test-app -D apks && ls -lR apks
         env:
           GH_TOKEN: ${{ github.token }}
           RUN: ${{ inputs.run || github.run_id }}
@@ -217,7 +222,7 @@ jobs:
       - run: |
           base="${{ github.server_url }}/$GH_REPO/releases/download/$FEED"
           cat >notes.md <<NOTES
-          AIOAbzamer for Android TV and Google TV, version $(jq -r .version out/update.json). It installs beside the official AIOStreams app, and offers new versions by itself.
+          AIOAbzamer for Android TV and Google TV, version $(jq -r .version out/update.json). It installs beside the official AIOStreams app, and installs new versions by itself.
 
           | Your TV or box | Download |
           | --- | --- |

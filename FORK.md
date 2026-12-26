@@ -32,7 +32,10 @@ desktop-app changes, built on GitHub Actions.
 - **AIOAbzamer for TV** (`.github/workflows/fork-android-tv.yml`) is the Android app as an app of its
   own, `io.github.abinanjeya.aiostreams.tv`. Every change to the web or Android app builds it, tries
   it on a TV emulator (`.github/fork/`) and puts it on the `android-nightly` release, which installed
-  copies update from. The key it is signed with is made once with
+  copies update from. They install an update by themselves once the app is out of sight, with no video or
+  download open, and the PC app the next time it starts. "Install Updates Automatically" in Settings
+  turns that off, and the app asks first. Android 12 and later allow it once the TV has let the app
+  install apps, which it asks for with the first update. The key it is signed with is made once with
   `packages/android/fork-signing-key.ps1` and kept in `~/.android/aiostreams-tv.keystore` and the
   `ANDROID_*` secrets. Losing it means installing the app anew. Without it, builds are only tested.
 - **Fork Sync** (`.github/workflows/fork-sync.yml`) merges upstream `main` on a schedule (set to every 4 hours, though GitHub runs it about once a day) and

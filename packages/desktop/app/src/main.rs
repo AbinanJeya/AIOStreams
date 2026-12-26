@@ -316,8 +316,15 @@ fn bridge_script(web: &Path) -> String {
 }
 
 fn main() {
-    // Runs Velopack's install and update hooks, which exit when they are the reason for this launch.
-    let mut velopack = velopack::VelopackApp::build();
+    let portable = portable_root();
+    let (config_dir, data_dir) = match &portable {
+        Some(root) => (root.join("data"), root.join("data")),
+        None => (app_dir(dirs::config_dir()), app_dir(dirs::data_local_dir())),
+    };
+    // Runs Velopack's install and update hooks, which exit when they are the reason for this launch,
+    // and installs a downloaded update first.
+    let mut velopack =
+        velopack::VelopackApp::build().set_auto_apply_on_startup(updates::automatic(&data_dir));
     // Only an installed copy claims the scheme, so a portable one never takes it over.
     #[cfg(windows)]
     {
@@ -332,11 +339,6 @@ fn main() {
     velopack.run();
     #[cfg(windows)]
     platform::claim_app_id();
-    let portable = portable_root();
-    let (config_dir, data_dir) = match &portable {
-        Some(root) => (root.join("data"), root.join("data")),
-        None => (app_dir(dirs::config_dir()), app_dir(dirs::data_local_dir())),
-    };
     ai_upscalers::init(&config_dir, &data_dir);
     if tv_upscaling::ran(&config_dir, &data_dir) {
         return;
@@ -902,15 +904,23 @@ pub fn handle(
         }
         Inbound::Licenses => emit(Outbound::Licenses(licenses::read(&licence_dirs()))),
         // Fork: a channel the official app left in its settings is not one picked here.
-        Inbound::UpdateCheck { channel: _ } => match updater {
-            Some(updater) => updater.send(Command::Check),
-            None => emit(Outbound::UpdateState {
-                state: "off",
-                channel: None,
-                version: None,
-                error: None,
-            }),
-        },
+        Inbound::UpdateCheck {
+            channel: _,
+            automatic,
+        } => {
+            if let Some(automatic) = automatic {
+                updates::set_automatic(&paths.data, automatic);
+            }
+            match updater {
+                Some(updater) => updater.send(Command::Check),
+                None => emit(Outbound::UpdateState {
+                    state: "off",
+                    channel: None,
+                    version: None,
+                    error: None,
+                }),
+            }
+        }
         Inbound::UpdateSwitch { channel } => {
             if let Some(updater) = updater {
                 updater.send(Command::Switch(channel));

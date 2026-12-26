@@ -46,6 +46,11 @@ class DownloadQueue(
     @Volatile
     var onWorkload: ((Workload) -> Unit)? = null
 
+    /** Whether anything downloads now. */
+    @Volatile
+    var busy = false
+        private set
+
     private val thread = Executors.newSingleThreadScheduledExecutor { Thread(it, "downloads") }
     private val workers = Executors.newCachedThreadPool { Thread(it, "download") }
     private val fetcher = Fetcher(userAgent)
@@ -195,6 +200,7 @@ class DownloadQueue(
         }
         save()
         localFiles = jobs.filter { it.state == State.Done }.flatMap { placed(it) }.map { it.path }.toSet()
+        busy = running.isNotEmpty()
         send?.invoke(state())
         onWorkload?.invoke(workloadNow())
     }
