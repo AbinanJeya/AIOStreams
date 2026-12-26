@@ -13,26 +13,49 @@ import {
 import { useServerInfo, useSharedServerInfo } from '@/lib/jellyfin/server-info';
 import { clearArtBackground } from '@/lib/artwork/background';
 import { appTag } from '@/lib/community';
-import { checkCssItems, loadCss, storedCss } from '@/lib/css-items';
+import {
+  checkCssItems,
+  linkCss,
+  loadCss,
+  refreshLinkCss,
+  storedCss,
+} from '@/lib/css-items';
 import { storage } from '@/lib/storage';
 
 const CHECKED_KEY = 'aiostreams-web-css-items-checked';
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** Fork: how often a link is read again while the app stays open; it always is on opening. */
+const LINKS_MS = 6 * 60 * 60 * 1000;
 
 /** Each item's CSS, in order; an item without its exact CSS yet adds nothing. */
 function useItemCss(items: CssItem[], community: string | null): string[] {
+  const [follow] = useSetting(settings.theme.cssLinksFollow);
   const on = items.filter((item) => item.on);
   const results = useQueries({
-    queries: on.map((item) => ({
-      queryKey: ['css-item', item.hash],
-      queryFn: () => loadCss(item, community),
-      initialData: storedCss(item.hash) ?? undefined,
-      // An answer made before the community site is known would be kept for good.
-      enabled: item.kind !== 'community' || !!community,
-      staleTime: Infinity,
-      gcTime: Infinity,
-      retry: 1,
-    })),
+    queries: on.map((item) =>
+      follow && item.kind === 'url'
+        ? {
+            queryKey: ['css-link', item.ref],
+            queryFn: (): Promise<string | null> => refreshLinkCss(item),
+            // Shown until the link has answered, and for as long as it doesn't.
+            initialData: linkCss(item) ?? undefined,
+            initialDataUpdatedAt: 0,
+            staleTime: LINKS_MS,
+            refetchInterval: LINKS_MS,
+            gcTime: Infinity,
+            retry: 1,
+          }
+        : {
+            queryKey: ['css-item', item.hash],
+            queryFn: () => loadCss(item, community),
+            initialData: storedCss(item.hash) ?? undefined,
+            // An answer made before the community site is known would be kept for good.
+            enabled: item.kind !== 'community' || !!community,
+            staleTime: Infinity,
+            gcTime: Infinity,
+            retry: 1,
+          }
+    ),
   });
   return results.flatMap((result) => (result.data ? [result.data] : []));
 }

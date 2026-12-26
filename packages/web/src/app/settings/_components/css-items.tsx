@@ -14,6 +14,7 @@ import {
   checkCssItems,
   communityCssItem,
   fetchUpdate,
+  pinned,
   pruneStoredCss,
   urlCssItem,
   type CssUpdate,
@@ -43,6 +44,8 @@ function confirmTitle(
 
 export function CssItems() {
   const [items, setItems] = useSetting(settings.theme.cssItems);
+  const [follow, setFollow] = useSetting(settings.theme.cssLinksFollow);
+  const waiting = follow ? items.filter((i) => i.kind !== 'url') : items;
   const { base: community, tag } = useCommunity();
   const [browsing, setBrowsing] = React.useState(false);
   const [address, setAddress] = React.useState('');
@@ -60,10 +63,10 @@ export function CssItems() {
       'css-item-updates',
       community,
       tag,
-      items.map((i) => `${i.ref}@${i.hash}`).join(' '),
+      waiting.map((i) => `${i.ref}@${i.hash}`).join(' '),
     ],
-    queryFn: () => checkCssItems(items, community, tag),
-    enabled: items.length > 0,
+    queryFn: () => checkCssItems(waiting, community, tag),
+    enabled: waiting.length > 0,
     staleTime: 5 * 60_000,
   });
   const removed = items.filter(
@@ -133,7 +136,12 @@ export function CssItems() {
   return (
     <BasicField
       label={t`CSS from the community or an address`}
-      help={t`Applied in this order, under your own CSS. Updates wait until you apply them.`}
+      help={
+        follow
+          ? // eslint-disable-next-line lingui/no-unlocalized-strings -- fork only
+            'Applied in this order, under your own CSS.'
+          : t`Applied in this order, under your own CSS. Updates wait until you apply them.`
+      }
     >
       <OrderedList
         ui="css-items"
@@ -172,6 +180,20 @@ export function CssItems() {
           );
         }}
       />
+      {items.some((item) => item.kind === 'url') && (
+        /* eslint-disable lingui/no-unlocalized-strings -- fork only */
+        <Switch
+          side="right"
+          label="Update CSS Links Automatically"
+          help="CSS from an address follows the file there each time the app opens. CSS from the community still waits until you apply its updates."
+          value={follow}
+          onValueChange={(on) => {
+            if (!on) save(items.map(pinned));
+            setFollow(on);
+          }}
+        />
+        /* eslint-enable lingui/no-unlocalized-strings */
+      )}
       {items.length < MAX_CSS_ITEMS && (
         <div className="space-y-2">
           {community && (

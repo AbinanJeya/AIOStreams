@@ -38,6 +38,9 @@ desktop-app changes, built on GitHub Actions.
   install apps, which it asks for with the first update. The key it is signed with is made once with
   `packages/android/fork-signing-key.ps1` and kept in `~/.android/aiostreams-tv.keystore` and the
   `ANDROID_*` secrets. Losing it means installing the app anew. Without it, builds are only tested.
+- **CSS links.** Upstream pins CSS added by its address until you press Update. Here each device reads the
+  address when the app opens and every 6 hours after, and keeps the last CSS that arrived. `cssLinksFollow`
+  turns that off, which pins what the device shows. Community CSS still waits.
 - **Fork Sync** (`.github/workflows/fork-sync.yml`) merges upstream `main` on a schedule (set to every 4 hours, though GitHub runs it about once a day) and
   dispatches Desktop Nightly when app code changed. On a merge conflict it opens an issue.
 - **Capitals.** English labels are written With Each Word Capitalised, where

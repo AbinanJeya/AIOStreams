@@ -609,6 +609,8 @@ export const settings = {
       },
       (value) => (value.length ? JSON.stringify(value) : undefined)
     ),
+    /** Fork: CSS from an address follows it; the community's still waits to be updated. */
+    cssLinksFollow: syncedFlag('cssLinksFollow', true),
     /** What the navigation bars and glass panels sit on. */
     glassSurface: device<GlassSurface>(
       'aiostreams-web-theme-glass-surface',

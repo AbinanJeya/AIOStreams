@@ -104,6 +104,8 @@ official guide to [public instances](https://aiostreams.org/getting-started/publ
 - **Updates install by themselves**, on the PC the next time the app opens. Install Updates Automatically in
   Settings turns that off, and the app asks first. On a TV this needs Android 12 or newer, and the first
   update still asks.
+- **CSS links follow their file**: CSS added by its address updates each time the app opens. Update CSS Links
+  Automatically in the theme settings turns that off.
 - The PC app's own updater installs this fork's builds. Its installer replaces the official app and keeps
   its settings, and Settings, Desktop app switches back to the official Stable or Nightly.
 - The TV app is tried on a TV emulator before each release, skipping and the PC's upscaling included.

@@ -8,6 +8,8 @@ import {
 import type { CssItem } from '@/lib/settings';
 
 const PREFIX = 'aiostreams-web-css:';
+/** Fork: what an address served last, for those that update by themselves. */
+const LINK_PREFIX = 'aiostreams-web-css-link:';
 
 /** Tells an address's CSS apart from what was applied; community items carry the site's sha256. */
 export function textHash(text: string): string {
@@ -37,10 +39,15 @@ function keep(hash: string, text: string): void {
 }
 
 export function pruneStoredCss(items: CssItem[]): void {
-  const used = new Set(items.map((item) => PREFIX + item.hash));
+  const used = new Set(
+    items.flatMap((item) => [PREFIX + item.hash, LINK_PREFIX + item.ref])
+  );
   try {
     for (const key of Object.keys(localStorage)) {
-      if (key.startsWith(PREFIX) && !used.has(key))
+      if (
+        (key.startsWith(PREFIX) || key.startsWith(LINK_PREFIX)) &&
+        !used.has(key)
+      )
         localStorage.removeItem(key);
     }
   } catch {}
@@ -72,6 +79,31 @@ export async function loadCss(
   if (textHash(text) !== item.hash) return null;
   keep(item.hash, text);
   return text;
+}
+
+/**
+ * Fork: a link's newest CSS this device has. Each device keeps its own, as a
+ * host's servers can still hand another one the version before.
+ */
+export function linkCss(item: CssItem): string | null {
+  return storage.get<string>(LINK_PREFIX + item.ref) ?? storedCss(item.hash);
+}
+
+export async function refreshLinkCss(item: CssItem): Promise<string> {
+  const text = await fetchCss(item.ref);
+  // A sign-in or error page in the file's place would take the look away.
+  if (!text.trim() || /^\s*</.test(text)) throw new Error('not CSS');
+  storage.set(LINK_PREFIX + item.ref, text);
+  return text;
+}
+
+/** Fork: the link as this device shows it, to stay that way until it is updated by hand. */
+export function pinned(item: CssItem): CssItem {
+  const text = item.kind === 'url' ? linkCss(item) : null;
+  if (text === null) return item;
+  const hash = textHash(text);
+  keep(hash, text);
+  return { ...item, hash };
 }
 
 /** A community item at the newest version this app can run. */
