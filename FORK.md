@@ -74,8 +74,10 @@ desktop-app changes, built on GitHub Actions.
   was added to it (the server's favourites, with any a tracker's watchlist lists) and what was
   started, without dropped shows; Watched is every film and show watched to its end. A show counts
   as watched while every aired episode is. The app puts both together itself
-  (`lib/jellyfin/watched-lists.ts` in `packages/web/src`), from the last 500 favourites and the last
-  500 watched films and episodes. Favourites is only what the user pressed the heart on, which the
+  (`lib/jellyfin/watched-lists.ts` in `packages/web/src`), from all favourites and the
+  whole history. They are read a few seconds after the app starts and after something was played
+  (`components/shell/lists-ahead.tsx`), and only the newest part of the history when the rest is as
+  it was saved; all of it is read again when it isn't, and once a week. Favourites is only what the user pressed the heart on, which the
   server can't tell from a tracker's, so it is kept in the user's display preferences
   (`lib/jellyfin/hearts.ts`) and no other app shows it. The pages are in `app/watchlist/page.tsx`;
   upstream's `app/favourites/page.tsx` is kept as it is, unused, so its changes still merge.

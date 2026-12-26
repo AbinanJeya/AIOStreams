@@ -54,6 +54,7 @@ import { useAction } from '@/lib/input';
 import { VersionPickerProvider } from '@/features/versions/version-picker';
 import { RemoteTarget } from '@/features/remote/remote-target';
 import { RemoteSheet } from '@/features/remote/remote-sheet';
+import { ListsAhead } from './lists-ahead';
 import { WatchNextSync } from './watch-next';
 import { ReminderHost } from '@/features/live-tv/live-reminders';
 import { RandomPick } from '@/components/media/random-pick';
@@ -312,6 +313,7 @@ export function WebLayout() {
 
   return (
     <>
+      {!playback && <ListsAhead key={user.Id} />}
       {!playing && <PagesWork pathname={pathname} playing={!!playback} />}
       <div
         data-ui="shell"

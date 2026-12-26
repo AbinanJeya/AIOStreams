@@ -1,9 +1,13 @@
 import React from 'react';
 import {
+  hashKey,
   keepPreviousData,
   useQuery,
   useQueryClient,
+  type QueryFunctionContext,
 } from '@tanstack/react-query';
+import { saving } from '@/lib/cache';
+import { readQuery } from '@/lib/cache/store';
 import type { Sort } from '@/components/media/sort-picker';
 import { progressOf } from '@/lib/format';
 import { isAnime } from '@/lib/playback/upscaling';
@@ -20,6 +24,10 @@ import type { BaseItemDto, BaseItemDtoQueryResult } from './types';
 
 /** The most the server answers at once; it may be set to less. */
 const PAGE = 500;
+/** Enough of the history to find what was watched since it was last read. */
+const LATEST = 100;
+/** How long the rest of the history is taken as it was kept. */
+const KEPT_FOR = 7 * 24 * 60 * 60_000;
 const AT_ONCE = 4;
 /** A lookup of titles by id answers no more than 200. */
 const LOOKUP = 100;
@@ -29,6 +37,7 @@ const MAX_STARTED = 200;
 /* eslint-disable lingui/no-unlocalized-strings -- Jellyfin's names */
 const TITLES = 'Movie,Series';
 const PLAYED = 'Movie,Episode';
+const FILMS = 'Movie';
 const LAST_PLAYED = 'DatePlayed';
 /* eslint-enable lingui/no-unlocalized-strings */
 
@@ -56,12 +65,36 @@ const dropped = ({ Type, UserData }: BaseItemDto) =>
   !(UserData.Rating != null && UserData.Rating < DISLIKED_BELOW);
 
 type Page = { Items: BaseItemDto[]; TotalRecordCount: number };
+/** The history as it is kept, down to its titles. */
+type History = Page & {
+  /** The ids the server's own list began with. */
+  head?: string[];
+  /** When all of it was last read. */
+  readAt?: number;
+};
+type Read = (start: number, limit: number) => Promise<Page>;
+
+const underWay = new Map<string, Promise<unknown>>();
+
+/**
+ * Has a query wait for its read already under way, which it can't tell by itself
+ * when that goes on behind a saved copy. One marked as changed since reads again.
+ */
+export function once<T>(read: () => Promise<T>) {
+  return ({ queryKey, client }: QueryFunctionContext): Promise<T> => {
+    const id = hashKey(queryKey);
+    const last = underWay.get(id) as Promise<T> | undefined;
+    if (last && !client.getQueryState(queryKey)?.isInvalidated) return last;
+    const next = read().finally(() => {
+      if (underWay.get(id) === next) underWay.delete(id);
+    });
+    underWay.set(id, next);
+    return next;
+  };
+}
 
 /** Reads all of a list, several parts at once, after its `first` part. */
-async function rest(
-  read: (start: number, limit: number) => Promise<Page>,
-  first: Page
-): Promise<BaseItemDto[]> {
+async function rest(read: Read, first: Page): Promise<BaseItemDto[]> {
   const step = first.Items.length;
   const total = first.TotalRecordCount;
   if (!step || step >= total) return first.Items;
@@ -97,6 +130,59 @@ function titlesOf(history: BaseItemDto[]): BaseItemDto[] {
     seen.add(id);
     return episode ? { Id: item.Id, Type: item.Type, SeriesId: id } : item;
   });
+}
+
+const idsOf = (items: BaseItemDto[]) => items.map((i) => i.Id!);
+
+/**
+ * How many of `latest` were watched since `kept` was read, or null when that
+ * isn't all that changed: past what is new, the list must go on as it began.
+ */
+function addedSince(kept: History, latest: Page): number | null {
+  const { head } = kept;
+  const added = latest.TotalRecordCount - kept.TotalRecordCount;
+  if (!head?.length || added < 0 || added >= latest.Items.length) return null;
+  const same = idsOf(latest.Items.slice(added, added + head.length));
+  return same.every((id, i) => id === head[i]) ? added : null;
+}
+
+/**
+ * Reads the history. All of it takes many large answers, so only its start is
+ * read when the rest is as it was `kept`, and the films, for their ratings.
+ */
+async function readHistory(
+  all: Read,
+  films: Read,
+  kept: History | null | undefined
+): Promise<History> {
+  if (kept?.readAt && Date.now() - kept.readAt < KEPT_FOR) {
+    const [latest, watched] = await Promise.all([
+      all(0, LATEST),
+      films(0, PAGE).then((first) => rest(films, first)),
+    ]);
+    const added = addedSince(kept, latest);
+    if (added !== null) {
+      const now = new Map(watched.map((film) => [film.Id, film]));
+      const titles = titlesOf([...latest.Items, ...kept.Items]);
+      return {
+        Items: titles.map((i) => now.get(i.Id) ?? i),
+        TotalRecordCount: latest.TotalRecordCount,
+        head: [...idsOf(latest.Items.slice(0, added)), ...kept.head!].slice(
+          0,
+          PAGE
+        ),
+        readAt: kept.readAt,
+      };
+    }
+  }
+  const readAt = Date.now();
+  const first = await all(0, PAGE);
+  return {
+    Items: titlesOf(await rest(all, first)),
+    TotalRecordCount: first.TotalRecordCount,
+    head: idsOf(first.Items),
+    readAt,
+  };
 }
 
 /** What a title goes by, as a watched episode may name its show by another id. */
@@ -184,47 +270,48 @@ export function useTitles() {
   const added = useQuery({
     queryKey: [...key, 'added-titles'],
     meta: { cache: 'home' },
-    queryFn: async () => {
+    queryFn: once(async () => {
       const read = list('IsFavorite', TITLES, 'DateCreated');
       return rest(read, await read(0, PAGE));
-    },
+    }),
     staleTime: 5 * 60_000,
   });
   const playedKey = [...key, 'played-titles'];
   const played = useQuery({
     queryKey: playedKey,
     meta: { cache: 'home' },
-    queryFn: async (): Promise<Page> => {
-      const read = list('IsPlayed', PLAYED, LAST_PLAYED);
-      const before = queryClient.getQueryData<Page>(playedKey);
-      const first = await read(0, PAGE);
-      const total = first.TotalRecordCount;
-      const more = total - (before?.TotalRecordCount ?? 0);
-      // What was watched since comes first, so the rest is read again only
-      // when something was taken out, or more was added than that part holds.
-      const known = before && more >= 0 && more < first.Items.length;
-      const all = known
-        ? [...first.Items, ...before.Items]
-        : await rest(read, first);
-      return { Items: titlesOf(all), TotalRecordCount: total };
-    },
+    queryFn: once(async () => {
+      const kept =
+        queryClient.getQueryData<History>(playedKey) ??
+        (saving('home')
+          ? await readQuery(hashKey(playedKey)).catch(() => null)
+          : null
+        )?.data;
+      return readHistory(
+        list('IsPlayed', PLAYED, LAST_PLAYED),
+        list('IsPlayed', FILMS, LAST_PLAYED),
+        kept as History | null | undefined
+      );
+    }),
     staleTime: 5 * 60_000,
   });
   const started = useQuery({
     queryKey: [...key, 'started'],
     meta: { cache: 'home' },
-    queryFn: async () =>
-      (
-        await client.get<BaseItemDtoQueryResult>('/Items', {
-          userId: user.Id,
-          Filters: 'IsResumable',
-          IncludeItemTypes: PLAYED,
-          Recursive: true,
-          SortBy: LAST_PLAYED,
-          SortOrder: 'Descending',
-          Limit: MAX_STARTED,
-        })
-      ).Items ?? [],
+    queryFn: once(
+      async () =>
+        (
+          await client.get<BaseItemDtoQueryResult>('/Items', {
+            userId: user.Id,
+            Filters: 'IsResumable',
+            IncludeItemTypes: PLAYED,
+            Recursive: true,
+            SortBy: LAST_PLAYED,
+            SortOrder: 'Descending',
+            Limit: MAX_STARTED,
+          })
+        ).Items ?? []
+    ),
     staleTime: 5 * 60_000,
   });
 
@@ -245,7 +332,7 @@ export function useTitles() {
   const found = useQuery({
     queryKey: [...key, 'watched-shows', shows],
     meta: { cache: 'home' },
-    queryFn: () => lookup(shows),
+    queryFn: once(() => lookup(shows)),
     enabled: !!shows.length,
     // A title marked meanwhile changes what is asked for, not what is shown.
     placeholderData: keepPreviousData,

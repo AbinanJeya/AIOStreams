@@ -15,6 +15,7 @@ import type { BaseItemDto } from './types';
 import {
   isKind,
   names,
+  once,
   sorted,
   unique,
   useLookup,
@@ -198,7 +199,7 @@ export function useFavouriteTitles(kind: Kind, sort: Sort) {
     // In one order, so what was only taken off and added again isn't asked for.
     queryKey: [...useKey(), 'favourite-titles', [...ids].sort()],
     meta: { cache: 'home' },
-    queryFn: () => lookup(ids),
+    queryFn: once(() => lookup(ids)),
     enabled: !!ids.length,
     placeholderData: keepPreviousData,
     staleTime: 5 * 60_000,
