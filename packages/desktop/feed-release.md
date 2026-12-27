@@ -1,4 +1,4 @@
-The latest Abzamers Fork for Windows, a fork of [AIOStreams](https://github.com/Viren070/AIOStreams). Its installer replaces the official app and keeps its settings. Pick the download for your computer; once installed, the app keeps itself up to date.
+The latest build for Windows of a personal fork of [AIOStreams](https://github.com/Viren070/AIOStreams). Its installer replaces the official app and keeps its settings. Pick the download for your computer; once installed, the app keeps itself up to date.
 
 ### Windows
 

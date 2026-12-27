@@ -6,8 +6,8 @@ desktop-app changes, built on GitHub Actions.
 ## What differs from upstream
 
 - **Name and logo.** Upstream's, as are the Windows package id, the settings folders and `aiostreams://`
-  links, so it installs over the official app. "Abzamers Fork" is only for telling the two apart, as in the
-  version picker and the release titles.
+  links, so it installs over the official app. Only the version picker in Settings has a name of its own
+  for this fork, to tell the two apart.
 - **Front page.** `.github/README.md` is what GitHub shows for this fork. The root `README.md` stays
   upstream's, so its edits merge without conflicts.
 - **Issue forms.** `.github/ISSUE_TEMPLATE/` holds this fork's own form. Fork Sync keeps it when merging;
@@ -18,7 +18,7 @@ desktop-app changes, built on GitHub Actions.
 - **Updates come from this fork.** `packages/desktop/app/src/updates.rs` points at this fork's
   releases, so the app's own updater installs fork nightlies and keeps the custom libmpv.
 - **Switching to the official app.** Settings, Desktop app offers Stable and Nightly, the official
-  app's, beside Abzamers Fork. Picking one downloads it whole (never its deltas), and restarts into it.
+  app's, beside this fork. Picking one downloads it whole (never its deltas), and restarts into it.
   The official app has no way back: this fork's installer goes over it, as it has the same package id,
   and keeps its settings. The fork ignores the channel the official app saved. Upscaling for a TV stops
   starting with Windows while the official app is there. `fork-installer-test.yml` installs this fork

@@ -2,7 +2,7 @@
   <img src="../packages/desktop/app/icons/aiostreams.png" alt="" width="140">
 </p>
 
-<h1 align="center">AIOStreams, Abzamers Fork</h1>
+<h1 align="center">AIOStreams</h1>
 
 <p align="center">
   A personal fork of <a href="https://github.com/Viren070/AIOStreams">AIOStreams</a>, with AI upscaling, IMDb ratings

@@ -4,7 +4,7 @@ body:
   - type: markdown
     attributes:
       value: >-
-        This is for **Abzamers Fork**, a personal fork of AIOStreams. **Everyone can read what you post here**, so leave
+        This is for a **personal fork** of AIOStreams, not the official app. **Everyone can read what you post here**, so leave
         out your server address, passwords and any links from your setup.
   - type: dropdown
     id: device

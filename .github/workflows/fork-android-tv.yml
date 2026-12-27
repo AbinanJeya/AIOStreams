@@ -256,7 +256,7 @@ jobs:
       - run: |
           base="${{ github.server_url }}/$GH_REPO/releases/download/$FEED"
           cat >notes.md <<NOTES
-          Abzamers Fork of AIOStreams for Android phones, tablets and TVs, version $(jq -r .version out/update.json). It installs beside the official AIOStreams app, and installs new versions by itself on Android 12 and newer.
+          A personal fork of AIOStreams for Android phones, tablets and TVs, version $(jq -r .version out/update.json). It installs beside the official AIOStreams app, and installs new versions by itself on Android 12 and newer.
 
           | Your device | Download |
           | --- | --- |
@@ -271,8 +271,8 @@ jobs:
           The other files are what installed copies update from.
           NOTES
           gh release view "$FEED" >/dev/null 2>&1 ||
-            gh release create "$FEED" --prerelease --latest=false --title "Abzamers Fork for Android" --notes-file notes.md
+            gh release create "$FEED" --prerelease --latest=false --title "AIOStreams for Android" --notes-file notes.md
           # The apps first, so update.json never names one that isn't there yet.
           gh release upload "$FEED" out/*.apk out/*.apk.xz --clobber
           gh release upload "$FEED" out/update.json --clobber
-          gh release edit "$FEED" --title "Abzamers Fork for Android" --notes-file notes.md
+          gh release edit "$FEED" --title "AIOStreams for Android" --notes-file notes.md
