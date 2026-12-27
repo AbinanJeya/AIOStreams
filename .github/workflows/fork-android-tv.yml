@@ -1,6 +1,6 @@
 name: Fork Android TV
 
-# Fork only. Builds the Android app as "AIOAbzamer", an app of its own beside the official
+# Fork only. Builds the Android app as an app of its own beside the official
 # one, tries it on a TV and a phone emulator and publishes it to the android-nightly release, which
 # installed copies update from. Without the ANDROID_* secrets it signs with a throwaway key
 # and publishes nothing; see FORK.md.
@@ -103,7 +103,7 @@ jobs:
           build() {
             ./gradlew --no-configuration-cache :app:assembleRelease \
               -Paiostreams.version="$version" -Paiostreams.versionCode="${build_code:-$code}" \
-              -Paiostreams.id="$APP_ID" -Paiostreams.name="AIOAbzamer" \
+              -Paiostreams.id="$APP_ID" -Paiostreams.name="AIOStreams" \
               -Paiostreams.updateFeed="${build_feed:-https://github.com/$GITHUB_REPOSITORY/releases/download}" "$@"
           }
           sum() { sha256sum "$1" | cut -d' ' -f1; }
@@ -256,7 +256,7 @@ jobs:
       - run: |
           base="${{ github.server_url }}/$GH_REPO/releases/download/$FEED"
           cat >notes.md <<NOTES
-          AIOAbzamer for Android phones, tablets and TVs, version $(jq -r .version out/update.json). It installs beside the official AIOStreams app, and installs new versions by itself on Android 12 and newer.
+          Abzamers Fork of AIOStreams for Android phones, tablets and TVs, version $(jq -r .version out/update.json). It installs beside the official AIOStreams app, and installs new versions by itself on Android 12 and newer.
 
           | Your device | Download |
           | --- | --- |
@@ -271,8 +271,8 @@ jobs:
           The other files are what installed copies update from.
           NOTES
           gh release view "$FEED" >/dev/null 2>&1 ||
-            gh release create "$FEED" --prerelease --latest=false --title "AIOAbzamer for Android" --notes-file notes.md
+            gh release create "$FEED" --prerelease --latest=false --title "Abzamers Fork for Android" --notes-file notes.md
           # The apps first, so update.json never names one that isn't there yet.
           gh release upload "$FEED" out/*.apk out/*.apk.xz --clobber
           gh release upload "$FEED" out/update.json --clobber
-          gh release edit "$FEED" --title "AIOAbzamer for Android" --notes-file notes.md
+          gh release edit "$FEED" --title "Abzamers Fork for Android" --notes-file notes.md

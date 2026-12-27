@@ -430,7 +430,7 @@ export function ServersPage({
   const [servers, setServers] = React.useState(savedServers);
   const [adding, setAdding] = React.useState(servers.length === 0 || !!address);
   React.useEffect(() => {
-    document.title = 'AIOAbzamer';
+    document.title = 'AIOStreams';
   }, []);
 
   const [target, setTarget] = React.useState<SavedServer | null>(null);

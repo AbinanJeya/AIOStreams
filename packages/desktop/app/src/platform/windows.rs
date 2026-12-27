@@ -253,7 +253,7 @@ pub fn register_links() {
             );
         }
     };
-    set(&root, None, "URL:AIOAbzamer");
+    set(&root, None, "URL:AIOStreams");
     set(&root, Some("URL Protocol"), "");
     set(
         &format!(r"{root}\DefaultIcon"),
@@ -953,7 +953,7 @@ fn stop_model_builds() {
 
 pub fn fatal(message: &str) -> ! {
     log::error!("{message}");
-    let (text, title) = (wide(message), wide("AIOAbzamer"));
+    let (text, title) = (wide(message), wide("AIOStreams"));
     unsafe {
         MessageBoxW(
             std::ptr::null_mut(),

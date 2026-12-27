@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="../branding/fork/logo.png" alt="" width="140">
+  <img src="../packages/desktop/app/icons/aiostreams.png" alt="" width="140">
 </p>
 
-<h1 align="center">AIOAbzamer</h1>
+<h1 align="center">AIOStreams, Abzamers Fork</h1>
 
 <p align="center">
   A personal fork of <a href="https://github.com/Viren070/AIOStreams">AIOStreams</a>, with AI upscaling, IMDb ratings
@@ -60,7 +60,7 @@ official guide to [public instances](https://aiostreams.org/getting-started/publ
 - An upscaler the PC can't keep up with comes off by itself for that video.
 - AI upscaling pauses while the video is sped up, as when holding for 2x, and comes back after.
 
-### AIOAbzamer for Android phones and TVs
+### The app for Android phones and TVs
 
 - An app of its own beside the official one, which **updates itself** from this fork: an update installs once you
   leave the app, on a phone some minutes after, and never during a video or a download.
@@ -117,7 +117,7 @@ they keep about 3 GB. The app fetches them from their makers, and two of the thr
 
 ## Credits
 
-AIOAbzamer is built on [AIOStreams](https://github.com/Viren070/AIOStreams) by Viren070 and its contributors, who
+This fork is built on [AIOStreams](https://github.com/Viren070/AIOStreams) by Viren070 and its contributors, who
 made nearly all of it. For the official app, its [documentation](https://aiostreams.org), its support, or to
 [donate](https://github.com/sponsors/Viren070), go there. Please don't report this fork's problems to them. The
 [official README](../README.md) is kept here too.

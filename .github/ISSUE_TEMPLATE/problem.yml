@@ -1,10 +1,10 @@
 name: 'Problem or idea'
-description: Something wrong in AIOAbzamer, or something you'd like it to do.
+description: Something wrong in this fork, or something you'd like it to do.
 body:
   - type: markdown
     attributes:
       value: >-
-        This is for **AIOAbzamer**, a personal fork of AIOStreams. **Everyone can read what you post here**, so leave
+        This is for **Abzamers Fork**, a personal fork of AIOStreams. **Everyone can read what you post here**, so leave
         out your server address, passwords and any links from your setup.
   - type: dropdown
     id: device

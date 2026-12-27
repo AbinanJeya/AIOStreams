@@ -21,7 +21,7 @@ const PROBLEMS = {
   none: 'No computer answered. Check that its setting is on and that it is on the same network, or enter its address below.',
   code: 'That code is wrong or has run out. Enter the one the computer shows now.',
   unreachable:
-    "That computer can't be reached. If Windows asked about AIOAbzamer on your network, choose Allow.",
+    "That computer can't be reached. If Windows asked about AIOStreams on your network, choose Allow.",
 };
 
 /** On a TV: pairs it with a computer that upscales for it. */
@@ -48,7 +48,7 @@ export function PcUpscalingCard() {
     <SettingsCard name="pc-upscaling" title="Upscaling by a Computer">
       <SettingsRow
         label="Find a Computer"
-        help="A computer on your network with AIOAbzamer can upscale video for this TV. On the computer, open Settings, Player and turn on Upscale for My TV."
+        help="A computer on your network with this same app can upscale video for this TV. On the computer, open Settings, Player and turn on Upscale for My TV."
       >
         <Button intent="gray-outline" loading={busy} onClick={findPcs}>
           Search
@@ -101,7 +101,7 @@ export function TvUpscalingCard() {
       <Switch
         side="right"
         label="Upscale for My TV"
-        help="AIOAbzamer on a TV on the same network can have this computer upscale video for it. It works in the background and starts with Windows, so AIOStreams can stay closed. While nobody uses this computer, it gets its upscalers ready and times them, to use the best one it can keep up with. For anime that is the Anime upscaler above, where it is an AI one and fast enough."
+        help="This app on a TV on the same network can have this computer upscale video for it. It works in the background and starts with Windows, so the app can stay closed. While nobody uses this computer, it gets its upscalers ready and times them, to use the best one it can keep up with. For anime that is the Anime upscaler above, where it is an AI one and fast enough."
         value={enabled}
         onValueChange={upscaleForTvs}
       />

@@ -21,7 +21,7 @@ const STATES: Record<
   },
   driver: {
     label: 'Update Your NVIDIA Driver',
-    help: 'The AI upscalers need NVIDIA driver 580 or later. Update it in the NVIDIA app, then open AIOAbzamer again.',
+    help: 'The AI upscalers need NVIDIA driver 580 or later. Update it in the NVIDIA app, then open AIOStreams again.',
   },
   off: {
     label: 'Not Downloaded',
@@ -58,7 +58,7 @@ const STATES: Record<
   },
   'no-space': {
     label: 'Not Enough Space',
-    help: 'Setting them up needs about 9 GB free on the drive AIOAbzamer is on. They keep about 3 GB of it.',
+    help: 'Setting them up needs about 9 GB free on the drive AIOStreams is on. They keep about 3 GB of it.',
     button: 'Try Again',
   },
   failed: {

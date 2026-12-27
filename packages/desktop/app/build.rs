@@ -4,8 +4,8 @@ fn main() {
         Ok("windows") => {
             winresource::WindowsResource::new()
                 .set_icon("icons/aiostreams.ico")
-                .set("ProductName", "AIOAbzamer")
-                .set("FileDescription", "AIOAbzamer")
+                .set("ProductName", "AIOStreams")
+                .set("FileDescription", "AIOStreams")
                 .compile()
                 .expect("could not embed the Windows resources");
         }

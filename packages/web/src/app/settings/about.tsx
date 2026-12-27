@@ -23,7 +23,7 @@ const DESKTOP_DOWNLOAD_URL = `${REPO_URL}/releases/tag/desktop-nightly`;
 
 const links = () => [
   {
-    name: t`AIOAbzamer on GitHub`,
+    name: t`Abzamers Fork on GitHub`,
     help: t`What this fork adds, and its downloads for every device.`,
     url: `${REPO_URL}#readme`,
   },

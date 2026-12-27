@@ -1,6 +1,6 @@
 {
-  "name": "AIOAbzamer",
-  "short_name": "AIOAbzamer",
+  "name": "AIOStreams",
+  "short_name": "AIOStreams",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
