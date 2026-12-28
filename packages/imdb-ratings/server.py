@@ -96,18 +96,30 @@ def dated(address):
 
 
 def newest():
-    """The location with the newest ratings, None where the usual one's are as new."""
+    """When the newest ratings anywhere are from, and the locations that said they have them."""
     with ThreadPoolExecutor(8) as pool:
         places = [None, *sorted(set(filter(None, pool.map(located, REGIONS))))]
-        return max(zip(pool.map(dated, places), places), key=lambda found: found[0])[1]
+        dates = list(pool.map(dated, places))
+    return max(dates), [place for place, date in zip(places, dates) if date == max(dates)]
 
 
-def fetch(name, address=None):
-    """Downloads a file only where IMDb's is newer than the one kept, which has IMDb's date."""
+def fetch_ratings():
+    date, places = newest()
+    if os.path.exists(kept('ratings')) and os.path.getmtime(kept('ratings')) >= date > 0:
+        return
+    # A location is many machines, and the next to answer may have an older copy.
+    if not any(fetch('ratings', place, date - 1) for place in places):
+        fetch('ratings')
+
+
+def fetch(name, address=None, after=0):
+    """Downloads a file where IMDb's is newer than the one kept, which has IMDb's date, and than
+    `after`. Whether it did."""
     request = urllib.request.Request(f'{FILES}/title.{name}.tsv.gz')
     if os.path.exists(kept(name)):
-        date = formatdate(os.path.getmtime(kept(name)), usegmt=True)
-        request.add_header('If-Modified-Since', date)
+        after = max(after, os.path.getmtime(kept(name)))
+    if after > 0:
+        request.add_header('If-Modified-Since', formatdate(after, usegmt=True))
     part = kept(name) + '.part'
     try:
         with opener(address).open(request, timeout=60) as res, open(part, 'wb') as out:
@@ -120,9 +132,11 @@ def fetch(name, address=None):
             at = parsedate_to_datetime(date).timestamp()
             os.utime(part, (at, at))
         os.replace(part, kept(name))
+        return True
     except urllib.error.HTTPError as error:
         if error.code != 304:
             raise
+        return False
     finally:
         if os.path.exists(part):
             os.remove(part)
@@ -216,7 +230,7 @@ def keep_fresh():
         wait = CHECK_EVERY
         try:
             # Only the ratings are worth the search: episodes are listed weeks before they air.
-            fetch('ratings', newest())
+            fetch_ratings()
             fetch('episode')
             fetch('basics')
             stamp = published()
