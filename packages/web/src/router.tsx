@@ -84,9 +84,12 @@ const watchlistRoute = createRoute({
   path: '/watchlist',
   validateSearch: (search: Record<string, unknown>) => ({
     kind: search.kind == null ? undefined : String(search.kind),
+    list: search.list == null ? undefined : String(search.list),
   }),
   staticData: {
-    page: ({ search }) => <WatchlistPage kind={search.kind} />,
+    page: ({ search }) => (
+      <WatchlistPage kind={search.kind} list={search.list} />
+    ),
   },
 });
 

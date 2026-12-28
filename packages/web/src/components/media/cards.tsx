@@ -403,8 +403,8 @@ export interface PosterCardProps {
   /** Episodes left to watch, for a show. */
   unwatched?: number;
   progress?: number | null;
-  /** Fork: how much was watched; a show's episodes go in place of those left. */
-  completion?: { percent?: string; episodes?: string };
+  /** Fork: how much was watched; a show's episodes, or how often one watched again was watched, go in place of those left. */
+  completion?: { percent?: string; episodes?: string; times?: number };
   /** Fork: the user's own rating. */
   rating?: number | null;
   className?: string;
@@ -437,6 +437,7 @@ export function PosterCard(props: PosterCardProps) {
   const { href, image, title, subtitle, itemType, watched } = props;
   const { favourite, unwatched, progress, rating, completion } = props;
   const mine = rating == null ? null : Number(rating.toFixed(1));
+  const times = completion?.times;
   const shape = props.shape ?? 'poster';
   // Mounted only while active, so a row of them decodes nothing at rest.
   const [active, setActive] = React.useState(false);
@@ -483,8 +484,8 @@ export function PosterCard(props: PosterCardProps) {
           data-ui="poster-card-shade"
           className="absolute inset-0 bg-black/20 opacity-0 transition-opacity [transition-duration:250ms] group-hover/poster:opacity-100 group-focus-visible/poster:opacity-100"
         />
-        {watched && <WatchedMark />}
-        {!watched && !!unwatched && (
+        {watched && !times && <WatchedMark />}
+        {(!!times || (!watched && !!unwatched)) && (
           <span
             data-ui="unwatched-count"
             className={cn(
@@ -493,7 +494,17 @@ export function PosterCard(props: PosterCardProps) {
               completion && 'max-sm:end-1'
             )}
           >
-            {completion?.episodes ?? unwatched}
+            {times ? (
+              <>
+                <span className="max-sm:hidden">{t`Watched ${times}×`}</span>
+                {/* A phone's posters are too narrow for more beside another badge. */}
+                <span aria-hidden className="sm:hidden">
+                  {times}×
+                </span>
+              </>
+            ) : (
+              (completion?.episodes ?? unwatched)
+            )}
           </span>
         )}
         {mine != null && (

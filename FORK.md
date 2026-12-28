@@ -42,6 +42,8 @@ desktop-app changes, built on GitHub Actions.
 - **CSS links.** Upstream pins CSS added by its address until you press Update. Here each device reads the
   address when the app opens and every 6 hours after, and keeps the last CSS that arrived. `cssLinksFollow`
   turns that off, which pins what the device shows. Community CSS still waits.
+- **Top 10 rows.** A row on Home or in a collection named as a top ten ("Top 10 Movies",
+  "Netflix Top Ten") ends at ten titles and has `data-ranked` on it, so custom CSS can number it without knowing the catalog's id.
 - **Fork Sync** (`.github/workflows/fork-sync.yml`) merges upstream `main` on a schedule (set to every 4 hours, though GitHub runs it about once a day) and
   dispatches Desktop Nightly when app code changed. On a merge conflict it opens an issue.
 - **Capitals.** English labels are written With Each Word Capitalised, where
@@ -80,11 +82,16 @@ desktop-app changes, built on GitHub Actions.
   `/jellyfin/imdb-ratings` of AIOMetadata's address to `imdb-ratings:8080`. It answers only those
   signed in to that AIOMetadata, as IMDb's files are for personal use and not for publishing.
 - **Favourites, Watchlist and Watched.** Three pages, each with its own button. Watchlist is what
-  was added to it (the server's favourites, with any a tracker's watchlist lists) and what was
-  started, without dropped shows; Watched is every film and show watched to its end. A show counts
-  as watched while every aired episode is. The app puts both together itself
-  (`lib/jellyfin/watched-lists.ts` in `packages/web/src`), from all favourites and the
-  whole history. They are read a few seconds after the app starts and after something was played
+  was added to it (the server's favourites, with any a tracker's watchlist lists) and not started
+  yet; its second tab, Watching, is what was started, added or not, without dropped shows; Watched
+  is every film and show watched to its end. A title is in one of the three at a time, save one
+  being watched again, which is in Watching too, with how often it was watched. Home leaves out next
+  episodes of shows with nothing watched. Only the app sorts them so: the server and trackers keep a
+  started title as added. Home's Continue Watching title opens Watching, though a TV's remote passes
+  over row titles. A show counts as watched while every aired episode is. The app puts both together
+  itself (`lib/jellyfin/watched-lists.ts` in `packages/web/src`), from all favourites and the whole
+  history.
+  They are read a few seconds after the app starts and after something was played
   (`components/shell/lists-ahead.tsx`), and only the newest part of the history when the rest is as
   it was saved; all of it is read again when it isn't, and once a week. Favourites is only what the user pressed the heart on, which the
   server can't tell from a tracker's, so it is kept in the user's display preferences

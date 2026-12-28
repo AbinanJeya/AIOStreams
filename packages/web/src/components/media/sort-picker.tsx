@@ -82,7 +82,16 @@ export function SortPicker({
         label={t`Sort by`}
         bare
         sections={[
-          { options: keys.map((key) => ({ value: key, label: label(key) })) },
+          {
+            options: keys.map((key) => ({
+              value: key,
+              // Fork: told apart from the user's own where both are offered.
+              label:
+                key === 'rating' && keys.includes('mine')
+                  ? t`Public rating`
+                  : label(key),
+            })),
+          },
         ]}
         value={value.key}
         onChange={(next) => onChange(sortFor(next))}

@@ -103,6 +103,17 @@ export function useResume() {
   });
 }
 
+/**
+ * Fork: without shows at their very first episode, as nothing of those was
+ * watched, whatever the server lists them for.
+ */
+const withoutUnseen = (data: BaseItemDtoQueryResult) => ({
+  ...data,
+  Items: data.Items?.filter(
+    (i) => i.ParentIndexNumber !== 1 || i.IndexNumber !== 1
+  ),
+});
+
 export function useNextUp() {
   const { client, user } = useSession();
   return useQuery({
@@ -114,6 +125,7 @@ export function useNextUp() {
         Limit: 24,
         EnableResumable: false,
       }),
+    select: withoutUnseen,
   });
 }
 

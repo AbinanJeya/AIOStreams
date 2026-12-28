@@ -32,6 +32,7 @@ const SENTENCE = new RegExp(
 
 /** Labels the rule above would take for sentences. */
 const LABELS = new Set([
+  '% watched',
   '5.1 surround',
   '7.1 surround',
   'Ask if you are still watching',

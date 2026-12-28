@@ -150,19 +150,27 @@ export function progressOf(item: BaseItemDto): number | null {
   return null;
 }
 
-/** Fork: how much was watched: 7% once started, and for a show 11/153 of the episodes that aired. */
-export function completionOf(item: BaseItemDto): {
+/**
+ * Fork: how much was watched: 7% once started, and for a show 11/153 of the
+ * episodes that aired. One being watched again says how many `times` it was before.
+ */
+export function completionOf(
+  item: BaseItemDto,
+  times?: number
+): {
   percent?: string;
   episodes?: string;
+  times?: number;
 } {
   const { Played, UnplayedItemCount: left } = item.UserData ?? {};
   const percent = progressOf(item) ?? 0;
-  if (Played || percent >= 100) return {};
+  if (!times && (Played || percent >= 100)) return {};
   const total =
     item.Type === 'Series' && left ? Math.round(left / (1 - percent / 100)) : 0;
   const shown = percent < 1 ? '<1' : Math.min(99, Math.round(percent));
   return {
-    percent: percent > 0 ? `${shown}%` : undefined,
+    percent: percent > 0 && percent < 100 ? `${shown}%` : undefined,
+    times,
     episodes: total && left ? `${total - left}/${total}` : undefined,
   };
 }

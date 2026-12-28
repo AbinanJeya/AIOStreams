@@ -5,6 +5,7 @@ import { cardImages, cardShape, animatedPosterOf } from '@/lib/artwork/urls';
 import { completionOf, itemSubtitle, progressOf } from '@/lib/format';
 import { href, itemPath } from '@/lib/paths';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
+import type { Rewatches } from '@/lib/jellyfin/watched-lists';
 import { PosterCard } from './cards';
 import { ItemMenu } from './item-menu';
 import { CardPreviewHost } from './card-preview';
@@ -21,6 +22,7 @@ export function MixedGrid({
   loading,
   ratings,
   completion,
+  rewatches,
   rate,
 }: {
   items: BaseItemDto[];
@@ -30,6 +32,8 @@ export function MixedGrid({
   ratings?: boolean;
   /** Fork: says how much of each started show was watched. */
   completion?: boolean;
+  /** Fork: how often those being watched again were watched before. */
+  rewatches?: Rewatches;
   /** Fork: rates a title from its poster's corner, and from its menu. */
   rate?: {
     corner: (item: BaseItemDto) => React.ReactNode;
@@ -83,7 +87,11 @@ export function MixedGrid({
                   favourite={child.UserData?.IsFavorite}
                   unwatched={child.UserData?.UnplayedItemCount ?? undefined}
                   progress={progressOf(child)}
-                  completion={completion ? completionOf(child) : undefined}
+                  completion={
+                    completion
+                      ? completionOf(child, rewatches?.get(child.Id!))
+                      : undefined
+                  }
                   rating={ratings ? child.UserData?.Rating : undefined}
                 />
                 {rate?.corner(child)}

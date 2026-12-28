@@ -40,6 +40,7 @@ export function MediaRow({
   onEndReached,
   startIndex,
   action,
+  ranked,
   rowRef,
   children,
 }: {
@@ -58,6 +59,8 @@ export function MediaRow({
   /** Read once, so the row stays put as its items change. */
   startIndex?: number;
   action?: React.ReactNode;
+  /** Fork: marks a top ten, which custom CSS numbers. */
+  ranked?: boolean;
   rowRef?: React.Ref<HTMLElement>;
   children?: React.ReactNode;
 }) {
@@ -142,6 +145,7 @@ export function MediaRow({
       data-ui="media-row"
       data-row={id}
       data-shape={shape}
+      data-ranked={ranked || undefined}
       data-nav-group
       data-nav-box
       data-nav-resume

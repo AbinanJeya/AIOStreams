@@ -14,6 +14,12 @@ import { ItemMenu } from './item-menu';
 export const ROW_PAGE = 20;
 
 /**
+ * Fork: "Top 10 Movies" or "Netflix Top Ten", but not "Top 100". Such a row ends
+ * at ten and is marked, for custom CSS to number.
+ */
+const TOP_TEN = /\btop[ -]?(?:10|ten)\b/i;
+
+/**
  * A row of a parent's items, fetched and drawn once near the screen and paged
  * as it scrolls. Its cards wait too when already fetched, as most rows are out
  * of sight: only the first starts drawn, as a page opens at its top.
@@ -37,14 +43,19 @@ export function ItemsRow({
 }) {
   const { client } = useSession();
   const [ref, near] = useNear<HTMLElement>('400px', first);
+  const ranked = TOP_TEN.test(title);
   const pages = useItemPages(parentId, {
     ...query,
     pageSize: ROW_PAGE,
     enabled: near,
   });
   const items = React.useMemo(
-    () => pages.data?.pages.flatMap((p) => p.Items ?? []) ?? [],
-    [pages.data]
+    () =>
+      (pages.data?.pages.flatMap((p) => p.Items ?? []) ?? []).slice(
+        0,
+        ranked ? 10 : undefined
+      ),
+    [pages.data, ranked]
   );
   const landscape =
     items.length > 0 &&
@@ -79,7 +90,8 @@ export function ItemsRow({
       )),
     [near, items, landscape, client]
   );
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = pages;
+  const { isFetchingNextPage, fetchNextPage } = pages;
+  const hasNextPage = pages.hasNextPage && !(ranked && items.length >= 10);
   const more = React.useCallback(() => {
     if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
@@ -89,6 +101,7 @@ export function ItemsRow({
     <MediaRow
       rowRef={ref}
       id={id}
+      ranked={ranked}
       title={
         <Anchor
           href={href(link)}

@@ -3405,12 +3405,16 @@ msgstr ""
 msgid "Nothing plays on this channel right now."
 msgstr ""
 
+#: src/app/watchlist/page.tsx
+msgid "Nothing started yet. Movies and shows you start move here from your watchlist, until you finish them."
+msgstr ""
+
 #: src/components/media/random-pick.tsx
 msgid "Nothing to pick from yet."
 msgstr ""
 
 #: src/app/watchlist/page.tsx
-msgid "Nothing to watch yet. Titles you add to your watchlist, or start watching, show up here."
+msgid "Nothing to watch yet. Titles you add to your watchlist show up here until you start them."
 msgstr ""
 
 #: src/lib/hosts/shell/mobile.ts
@@ -4282,6 +4286,10 @@ msgstr ""
 
 #: src/app/history/page.tsx
 msgid "Profile"
+msgstr ""
+
+#: src/components/media/sort-picker.tsx
+msgid "Public rating"
 msgstr ""
 
 #: src/app/settings/_components/shortcut-settings.tsx
@@ -6700,6 +6708,10 @@ msgstr ""
 msgid "Watched"
 msgstr ""
 
+#: src/components/media/cards.tsx
+msgid "Watched {times}×"
+msgstr ""
+
 #: src/app/history/page.tsx
 msgid "Watched ×{playCount}"
 msgstr ""
@@ -6709,6 +6721,7 @@ msgid "Watched marks and resume points are removed from this server. Titles you 
 msgstr ""
 
 #: src/app/settings/page.tsx
+#: src/app/watchlist/page.tsx
 #: src/features/party/in-party.tsx
 msgid "Watching"
 msgstr ""

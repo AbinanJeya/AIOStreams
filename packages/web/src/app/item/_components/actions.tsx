@@ -24,7 +24,7 @@ import {
   useSetPlayed,
 } from '@/lib/jellyfin/watch-state';
 import { useRemoteDevices } from '@/lib/jellyfin/history';
-import { fullTitle } from '@/lib/format';
+import { fullTitle, progressOf } from '@/lib/format';
 import { RatingButton } from './rating';
 import { useVersionPicker } from '@/features/versions/version-picker';
 import { openAddToPlaylist } from '@/features/playlists/playlists';
@@ -72,7 +72,7 @@ function useOffered(item: BaseItemDto, target?: BaseItemDto) {
     watchlist: offersFavourite(
       type,
       !!item.UserData?.IsFavorite,
-      !!item.UserData?.Played
+      !!item.UserData?.Played || !!progressOf(item)
     ),
     download:
       mayDownload &&
@@ -246,6 +246,7 @@ export function SecondaryActions({
         itemId={item.Id!}
         type={item.Type}
         played={!!item.UserData?.Played}
+        started={!!progressOf(item)}
         favorite={!!item.UserData?.IsFavorite}
         dropped={item.UserData?.Likes === false}
         rating={item.UserData?.Rating}
@@ -275,6 +276,7 @@ const ItemToggles = React.memo(function ItemToggles({
   itemId,
   type,
   played,
+  started,
   favorite,
   dropped,
   rating,
@@ -283,6 +285,7 @@ const ItemToggles = React.memo(function ItemToggles({
   itemId: string;
   type: BaseItemDto['Type'];
   played: boolean;
+  started: boolean;
   favorite: boolean;
   dropped: boolean;
   rating?: number | null;
@@ -316,7 +319,7 @@ const ItemToggles = React.memo(function ItemToggles({
           </Tooltip>
         </Captioned>
       )}
-      {offersFavourite(type, favorite, played) && (
+      {offersFavourite(type, favorite, played || started) && (
         <Captioned ui={caption} name="watchlist" label={t`Watchlist`}>
           <Tooltip
             trigger={

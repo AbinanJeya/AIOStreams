@@ -1,3 +1,4 @@
+import React from 'react';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { BiShuffle } from 'react-icons/bi';
@@ -10,6 +11,7 @@ import {
   useWatched,
   useWatchlist,
   type Kind,
+  type Rewatches,
 } from '@/lib/jellyfin/watched-lists';
 import { useSearchParam } from '@/hooks/use-search-param';
 import { openRating, PosterRating } from '@/app/item/_components/rating';
@@ -25,7 +27,7 @@ import {
   type SortKey,
 } from '@/components/media/sort-picker';
 
-/* Fork only. Watchlist, Watched and the user's own favourites. */
+/* Fork only. Watchlist with Watching, Watched and the user's own favourites. */
 
 interface KindTab {
   value: Kind;
@@ -81,8 +83,9 @@ const ANIME_KINDS: KindTab[] = [
   },
 ];
 
-const WATCHLIST_SORTS: SortKey[] = [
-  'added',
+const WATCHLIST_SORTS: SortKey[] = ['added', 'name', 'released', 'rating'];
+const WATCHING_SORTS: SortKey[] = [
+  'watched',
   'progress',
   'name',
   'released',
@@ -133,18 +136,46 @@ export function FavouritesPage({ kind: param }: { kind?: string }) {
   );
 }
 
-export function WatchlistPage({ kind: param }: { kind?: string }) {
-  const [sort, setSort] = useSortParam(WATCHLIST_SORTS, 'added');
+const WATCHING = 'watching';
+
+/** What was added and, once started, what is being watched, each title in one of them. */
+export function WatchlistPage({
+  kind: param,
+  list,
+}: {
+  kind?: string;
+  list?: string;
+}) {
+  const [, setList] = useSearchParam('list');
+  const watching = list === WATCHING;
+  const sorts = watching ? WATCHING_SORTS : WATCHLIST_SORTS;
+  const [sort, setSort] = useSortParam(sorts, watching ? 'watched' : 'added');
   const kind = kindOf(param);
   return (
     <TitlesPage
-      title={t`Watchlist`}
+      title={watching ? t`Watching` : t`Watchlist`}
+      lists={
+        <PillTabs
+          pick="press"
+          name="list"
+          options={[
+            { value: false, label: t`Watchlist` },
+            { value: true, label: t`Watching` },
+          ]}
+          value={watching}
+          onChange={(next) => setList(next ? WATCHING : undefined)}
+        />
+      }
       error={t`Could not load your watchlist`}
-      empty={t`Nothing to watch yet. Titles you add to your watchlist, or start watching, show up here.`}
-      list={useWatchlist(kind, sort)}
-      completion
+      empty={
+        watching
+          ? t`Nothing started yet. Movies and shows you start move here from your watchlist, until you finish them.`
+          : t`Nothing to watch yet. Titles you add to your watchlist show up here until you start them.`
+      }
+      list={useWatchlist(watching, kind, sort)}
+      completion={watching}
       kind={kind}
-      sorts={WATCHLIST_SORTS}
+      sorts={sorts}
       sort={sort}
       setSort={setSort}
     />
@@ -171,9 +202,10 @@ export function WatchedPage({ kind: param }: { kind?: string }) {
 
 function TitlesPage({
   title,
+  lists,
   error,
   empty,
-  list: { items, loading, isError },
+  list: { items, rewatches, loading, isError },
   kind,
   sorts,
   sort,
@@ -182,9 +214,13 @@ function TitlesPage({
   completion,
 }: {
   title: string;
+  /** Picks between lists that share a page. */
+  lists?: React.ReactNode;
   error: string;
   empty: string;
-  list: ReturnType<typeof useWatchlist>;
+  list: Omit<ReturnType<typeof useWatchlist>, 'rewatches'> & {
+    rewatches?: Rewatches;
+  };
   kind: Kind;
   sorts: SortKey[];
   sort: Sort;
@@ -210,6 +246,7 @@ function TitlesPage({
           title={title}
           bar={
             <>
+              {lists}
               <PillTabs
                 pick="press"
                 name="kind"
@@ -255,6 +292,7 @@ function TitlesPage({
                 client={client}
                 ratings={!rate}
                 completion={completion}
+                rewatches={rewatches}
                 rate={rate}
                 loading={loading}
               />

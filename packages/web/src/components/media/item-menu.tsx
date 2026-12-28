@@ -44,7 +44,7 @@ import { openRemote } from '@/features/remote/remote-sheet';
 import { openRandom } from './random-pick';
 import { haptic } from '@/lib/hosts';
 import { toast } from '@/lib/toast';
-import { itemTitle, ticksToMs } from '@/lib/format';
+import { itemTitle, progressOf, ticksToMs } from '@/lib/format';
 import { itemPath, navigate, to } from '@/lib/paths';
 import {
   downloadsHost,
@@ -396,7 +396,7 @@ function ItemMenuContent({
           )}
         </>
       )}
-      {offersFavourite(item.Type, favorite, played) && (
+      {offersFavourite(item.Type, favorite, played || !!progressOf(item)) && (
         <ContextMenuItem
           data-name={channel ? 'favourite' : 'watchlist'}
           onSelect={() =>

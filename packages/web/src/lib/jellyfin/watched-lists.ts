@@ -17,9 +17,10 @@ import type { BaseItemDto, BaseItemDtoQueryResult } from './types';
 
 /**
  * Fork only. Watchlist is what was added to it, which the server keeps as
- * favourites, and what was started; Watched is every
- * film and show watched to its end. The server has neither list, and answers a
- * request for favourites with all of them, so they are put together here.
+ * favourites, until it is started; Watching is what was started, added or not;
+ * Watched is every film and show watched to its end. The server has none of these
+ * lists, and answers a request for favourites with all of them, so they are put
+ * together here.
  */
 
 /** The most the server answers at once; it may be set to less. */
@@ -120,7 +121,7 @@ async function rest(read: Read, first: Page): Promise<BaseItemDto[]> {
   return [first.Items, ...parts].flat();
 }
 
-/** The films watched and one episode of each show, as only its show matters of those. */
+/** The films watched and one episode of each show, as only its show and when matter of those. */
 function titlesOf(history: BaseItemDto[]): BaseItemDto[] {
   const seen = new Set<string>();
   return history.flatMap((item) => {
@@ -128,7 +129,11 @@ function titlesOf(history: BaseItemDto[]): BaseItemDto[] {
     const id = episode ? item.SeriesId : item.Id;
     if (!id || seen.has(id)) return [];
     seen.add(id);
-    return episode ? { Id: item.Id, Type: item.Type, SeriesId: id } : item;
+    if (!episode) return item;
+    const { Id, Type, UserData } = item;
+    const { Key = '', ItemId, LastPlayedDate } = UserData ?? {};
+    const seenAt = { Key, ItemId, LastPlayedDate };
+    return { Id, Type, SeriesId: id, UserData: seenAt };
   });
 }
 
@@ -276,7 +281,7 @@ export function useTitles() {
     }),
     staleTime: 5 * 60_000,
   });
-  const playedKey = [...key, 'played-titles'];
+  const playedKey = [...key, 'played-titles-dated'];
   const played = useQuery({
     queryKey: playedKey,
     meta: { cache: 'home' },
@@ -343,7 +348,8 @@ export function useTitles() {
     added: addedItems,
     started: started.data,
     played: playedItems,
-    shows: found.data,
+    // With none to look up, the last ones found would stay.
+    shows: shows.length ? found.data : NONE,
     // Without the history or those shows, what was added is still worth showing.
     loading:
       !(added.isError && !added.data) &&
@@ -366,24 +372,55 @@ function inOrderOf(history: BaseItemDto[], items: BaseItemDto[]) {
 const films = (items: BaseItemDto[] = []) =>
   items.filter((i) => i.Type === 'Movie');
 
-/** What was started but never added comes first, then what was added last. */
-export function useWatchlist(kind: Kind, sort: Sort) {
+const lastPlayed = (item: BaseItemDto) => item.UserData?.LastPlayedDate ?? '';
+
+/** How often each title being watched again was watched before, by its id. */
+export type Rewatches = ReadonlyMap<string, number>;
+
+/**
+ * With `begun`, what was started and isn't watched to its end, or is being
+ * watched again, last watched first; without, what was added and not started
+ * yet, last added first.
+ */
+export function useWatchlist(begun: boolean, kind: Kind, sort: Sort) {
   const { added, started, played, shows, loading, isError } = useTitles();
-  const items = React.useMemo(() => {
-    const known = new Set(unique(added).flatMap(names));
-    const others = [...films(started), ...(shows ?? [])].filter(
-      (i) => !names(i).some((name) => known.has(name))
-    );
-    const all = unique([
-      ...inOrderOf([...(started ?? []), ...played], others),
-      ...added,
+  const { items, rewatches } = React.useMemo(() => {
+    const history = [...(started ?? []), ...played].sort((a, b) => {
+      const [x, y] = [lastPlayed(a), lastPlayed(b)];
+      return x === y ? 0 : x < y ? 1 : -1;
+    });
+    const others = [...films(started), ...(shows ?? [])];
+    const known = new Set([
+      ...others.flatMap(names),
+      ...history.flatMap((i) => i.SeriesId ?? []),
     ]);
-    return sorted(
-      all.filter((i) => !done(i) && !dropped(i) && isKind(i, kind)),
-      sort
-    );
-  }, [added, started, played, shows, kind, sort.key, sort.descending]);
-  return { items, loading, isError };
+    const isBegun = (item: BaseItemDto) =>
+      !!progressOf(item) || names(item).some((name) => known.has(name));
+    // A show doesn't say how often it was watched, but the episode started does.
+    const again = new Map<string, number>();
+    for (const { Id, Type, SeriesId, UserData } of started ?? []) {
+      const id = Type === 'Episode' ? SeriesId : Id;
+      if (id && !again.has(id)) again.set(id, UserData?.PlayCount || 1);
+    }
+    for (const item of others) {
+      const times = again.get(item.Id!);
+      if (times) names(item).forEach((name) => again.set(name, times));
+    }
+    const rewatches = new Map<string, number>();
+    const all = unique([...added, ...others]).filter((i) => {
+      if (dropped(i) || !isKind(i, kind)) return false;
+      if (!done(i)) return isBegun(i) === begun;
+      const times = again.get(names(i).find((name) => again.has(name))!);
+      if (!begun || !times) return false;
+      rewatches.set(i.Id!, times);
+      return true;
+    });
+    return {
+      items: sorted(begun ? inOrderOf(history, all) : all, sort),
+      rewatches: rewatches as Rewatches,
+    };
+  }, [begun, added, started, played, shows, kind, sort.key, sort.descending]);
+  return { items, rewatches, loading, isError };
 }
 
 /** Every film and show watched to its end, last watched first. */

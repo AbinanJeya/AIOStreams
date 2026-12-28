@@ -1,7 +1,7 @@
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import React from 'react';
-import { BiHistory, BiTv } from 'react-icons/bi';
+import { BiChevronRight, BiHistory, BiTv } from 'react-icons/bi';
 import { Button } from '@aiostreams/ui/button';
 import { useMediaQuery } from '@aiostreams/ui/hooks/media-query';
 import { cn } from '@aiostreams/ui/core/styling';
@@ -32,6 +32,7 @@ import { settings, useSetting, type FeaturedSource } from '@/lib/settings';
 import { useFeature, useServerInfo } from '@/lib/jellyfin/server-info';
 import { FollowHero, Hero } from '@/components/media/hero';
 import { CardPreviewHost } from '@/components/media/card-preview';
+import { Anchor } from '@/components/anchor';
 import { MediaRow } from '@/components/media/media-row';
 import { ItemsRow, ROW_PAGE } from '@/components/media/items-row';
 import { ChannelCard } from '@/features/live-tv/channel-card';
@@ -149,6 +150,7 @@ export function HomePage() {
       <EpisodeRow
         id="resume"
         title={t`Continue watching`}
+        link={to.watching}
         items={continueItems}
         loading={continueLoading}
         nextUp={nextUpIds}
@@ -231,6 +233,7 @@ export function HomePage() {
 function EpisodeRow({
   id,
   title,
+  link,
   items,
   loading,
   nextUp,
@@ -239,6 +242,8 @@ function EpisodeRow({
   id: string;
   action?: React.ReactNode;
   title: string;
+  /** Fork: the page its title opens. */
+  link?: string;
   items: BaseItemDto[] | null | undefined;
   loading: boolean;
   nextUp: ReadonlySet<string>;
@@ -249,7 +254,19 @@ function EpisodeRow({
   return (
     <MediaRow
       id={id}
-      title={title}
+      title={
+        link ? (
+          <Anchor
+            href={href(link)}
+            className="group/title inline-flex items-baseline gap-2"
+          >
+            {title}
+            <BiChevronRight className="self-center text-xl text-[--muted] transition-transform group-hover/title:translate-x-0.5 rtl:-scale-x-100 rtl:group-hover/title:-translate-x-0.5" />
+          </Anchor>
+        ) : (
+          title
+        )
+      }
       shape="wide"
       loading={loading}
       action={action}

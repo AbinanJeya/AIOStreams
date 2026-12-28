@@ -15,6 +15,7 @@ export const to = {
     month ? `/calendar?month=${month}` : '/calendar',
   favourites: '/favourites',
   watchlist: '/watchlist',
+  watching: '/watchlist?list=watching',
   watched: '/watched',
   live: (opts: { group?: string; view?: string } = {}) => {
     const params = new URLSearchParams();
