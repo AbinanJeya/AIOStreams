@@ -1,4 +1,4 @@
-"""Fork only: IMDb's rating of each episode of a show, from IMDb's daily data files.
+"""Fork only: IMDb's rating of each episode of a show, from IMDb's data files.
 
 GET /jellyfin/imdb-ratings/<configuration>/<tt id>, with the Authorization header the app sends
 its server. Only someone signed in to that configuration gets an answer: IMDb gives the files
@@ -6,14 +6,20 @@ for personal use, not for publishing again.
 """
 import gzip
 import hashlib
+import http.client
 import json
 import os
 import re
+import socket
 import sqlite3
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
+from email.utils import formatdate, parsedate_to_datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 DATA = os.environ.get('DATA_DIR', '/data')
@@ -23,7 +29,18 @@ PORT = int(os.environ.get('PORT', '8080'))
 DB = os.path.join(DATA, 'episodes.db')
 # What an earlier version kept, without the years.
 OLD_DB = os.path.join(DATA, 'ratings.db')
-CHECK_EVERY = 6 * 3600
+# Each is replaced about twice a day, at a time of its own.
+NAMES = ('ratings', 'episode', 'basics')
+CHECK_EVERY = 30 * 60
+# IMDb's files come from a network whose every location keeps its copy for a day, so the newest
+# is at some long before the nearest. One home network in each region, for a DNS server to name
+# the location near it.
+REGIONS = (
+    '81.128.0.0', '84.128.0.0', '90.0.0.0', '91.152.0.0', '126.0.0.0', '116.86.0.0',
+    '49.32.0.0', '1.128.0.0', '177.32.0.0', '76.80.0.0', '70.112.0.0', '71.163.0.0',
+    '99.224.0.0', '24.16.0.0', '105.224.0.0', '121.128.0.0',
+)
+LOOKUP = 'https://dns.google/resolve?type=A&name={}&edns_client_subnet={}/24'
 RETRY_AFTER = 15 * 60
 SIGNED_IN_FOR = 10 * 60
 MAX_KNOWN = 1000
@@ -37,21 +54,90 @@ def log(message):
     print(time.strftime('%Y-%m-%d %H:%M:%S'), message, flush=True)
 
 
-def fetch(name, target):
-    with urllib.request.urlopen(f'{FILES}/{name}', timeout=60) as res, open(target, 'wb') as out:
-        while chunk := res.read(1 << 20):
-            out.write(chunk)
+def kept(name):
+    return os.path.join(DATA, f'title.{name}.tsv.gz')
+
+
+def opener(address):
+    """Asks the location at an address, which still has to prove it is IMDb's. None is any."""
+    if not address:
+        return urllib.request.build_opener()
+
+    class Connection(http.client.HTTPSConnection):
+        def connect(self):
+            sock = socket.create_connection((address, 443), self.timeout)
+            self.sock = self._context.wrap_socket(sock, server_hostname=self.host)
+
+    class Handler(urllib.request.HTTPSHandler):
+        def https_open(self, request):
+            return self.do_open(Connection, request)
+
+    return urllib.request.build_opener(Handler)
+
+
+def located(region):
+    """The address IMDb's files have there, or None."""
+    host = urllib.parse.urlsplit(FILES).hostname
+    try:
+        with urllib.request.urlopen(LOOKUP.format(host, region), timeout=10) as res:
+            return next(a['data'] for a in json.load(res)['Answer'] if a['type'] == 1)
+    except (OSError, ValueError, KeyError, StopIteration):
+        return None
+
+
+def dated(address):
+    """When the ratings at a location are from, 0 if it can't be asked."""
+    request = urllib.request.Request(f'{FILES}/title.ratings.tsv.gz', method='HEAD')
+    try:
+        with opener(address).open(request, timeout=10) as res:
+            return parsedate_to_datetime(res.headers['Last-Modified']).timestamp()
+    except (OSError, ValueError, TypeError, http.client.HTTPException):
+        return 0
+
+
+def newest():
+    """The location with the newest ratings, None where the usual one's are as new."""
+    with ThreadPoolExecutor(8) as pool:
+        places = [None, *sorted(set(filter(None, pool.map(located, REGIONS))))]
+        return max(zip(pool.map(dated, places), places), key=lambda found: found[0])[1]
+
+
+def fetch(name, address=None):
+    """Downloads a file only where IMDb's is newer than the one kept, which has IMDb's date."""
+    request = urllib.request.Request(f'{FILES}/title.{name}.tsv.gz')
+    if os.path.exists(kept(name)):
+        date = formatdate(os.path.getmtime(kept(name)), usegmt=True)
+        request.add_header('If-Modified-Since', date)
+    part = kept(name) + '.part'
+    try:
+        with opener(address).open(request, timeout=60) as res, open(part, 'wb') as out:
+            while chunk := res.read(1 << 20):
+                out.write(chunk)
+            size, date = res.headers.get('Content-Length'), res.headers.get('Last-Modified')
+        if size and os.path.getsize(part) != int(size):
+            raise ValueError(f'{name} was cut short')
+        if date:
+            at = parsedate_to_datetime(date).timestamp()
+            os.utime(part, (at, at))
+        os.replace(part, kept(name))
+    except urllib.error.HTTPError as error:
+        if error.code != 304:
+            raise
+    finally:
+        if os.path.exists(part):
+            os.remove(part)
 
 
 def published():
-    request = urllib.request.Request(f'{FILES}/title.ratings.tsv.gz', method='HEAD')
-    with urllib.request.urlopen(request, timeout=30) as res:
-        return res.headers.get('Last-Modified') or time.strftime('%Y-%m-%d')
+    """The dates of the files kept, the ratings' first."""
+    return ', '.join(
+        time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(os.path.getmtime(kept(n)))) for n in NAMES
+    )
 
 
 def current():
     try:
-        with sqlite3.connect(f'file:{DB}?mode=ro', uri=True) as db:
+        with closing(sqlite3.connect(f'file:{DB}?mode=ro', uri=True)) as db:
             return db.execute('SELECT published FROM about').fetchone()[0]
     except (sqlite3.Error, TypeError):
         return None
@@ -59,13 +145,9 @@ def current():
 
 def build(stamp):
     started = time.time()
-    ratings_file, episodes_file, titles_file, fresh = (
-        os.path.join(DATA, n) for n in ('ratings.gz', 'episodes.gz', 'titles.gz', 'episodes.new')
-    )
+    ratings_file, episodes_file, titles_file = map(kept, NAMES)
+    fresh = os.path.join(DATA, 'episodes.new')
     try:
-        fetch('title.ratings.tsv.gz', ratings_file)
-        fetch('title.episode.tsv.gz', episodes_file)
-        fetch('title.basics.tsv.gz', titles_file)
         # A byte per title id, its rating times ten: far smaller than a dictionary.
         ratings = bytearray(1 << 26)
         with gzip.open(ratings_file, 'rt', encoding='utf-8') as lines:
@@ -119,16 +201,24 @@ def build(stamp):
         if os.path.exists(OLD_DB):
             os.remove(OLD_DB)
         log(f'{count} episodes from {stamp}, in {time.time() - started:.0f} s')
+    except Exception:
+        # Whichever is at fault is downloaded again.
+        for file in (ratings_file, episodes_file, titles_file):
+            os.remove(file)
+        raise
     finally:
-        for file in (ratings_file, episodes_file, titles_file, fresh):
-            if os.path.exists(file):
-                os.remove(file)
+        if os.path.exists(fresh):
+            os.remove(fresh)
 
 
 def keep_fresh():
     while True:
         wait = CHECK_EVERY
         try:
+            # Only the ratings are worth the search: episodes are listed weeks before they air.
+            fetch('ratings', newest())
+            fetch('episode')
+            fetch('basics')
             stamp = published()
             if stamp != current():
                 build(stamp)

@@ -67,7 +67,9 @@ desktop-app changes, built on GitHub Actions.
   (AniList, Kitsu, MyAnimeList or AniDB ids, or an Anime genre or tag). While a preset is on or
   changing it is something else, so mpv.conf's upscaling rules should match only on `yes` or `no`.
 - **Episode ratings.** Each episode's thumbnail on a show's page has its IMDb rating, from a
-  small service beside the server (`packages/imdb-ratings`) that reads IMDb's daily data files.
+  small service beside the server (`packages/imdb-ratings`) that reads IMDb's data files. Every
+  30 minutes it asks IMDb's download locations around the world for a newer one, as each keeps its
+  copy for a day.
   Its data has no air dates, so a season is matched by the number of episodes in each season, or
   else in each year, and left alone where that isn't certain. Then, or with no such service, it is OMDb's with an OMDb
   key in Settings, Browsing, or TMDB's with only a TMDB key, matched by number where the air dates

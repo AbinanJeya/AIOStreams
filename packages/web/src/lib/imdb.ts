@@ -11,7 +11,8 @@ export type ImdbRating = [
   year?: number,
 ];
 
-const HOUR = 60 * 60 * 1000;
+const MINUTE = 60 * 1000;
+const HOUR = 60 * MINUTE;
 const SERVER = /^(https?:\/\/[^/]+\/jellyfin)\/([0-9a-f-]{36})$/i;
 
 /** Null where the server has no such service beside it, undefined until that is known. */
@@ -39,7 +40,8 @@ export function useImdbRatings(
       return body?.episodes ?? null;
     },
     enabled: !!server && !!id,
-    staleTime: HOUR,
+    // A new episode's comes at any time, and the service beside the server is quick to ask.
+    staleTime: 5 * MINUTE,
     retry: 1,
   });
   return !server || !id || isError ? null : data;
