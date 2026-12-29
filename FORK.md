@@ -81,6 +81,14 @@ desktop-app changes, built on GitHub Actions.
   Dockhand; print and deploy it again after changing `server.py`. The proxy sends the path prefix
   `/jellyfin/imdb-ratings` of AIOMetadata's address to `imdb-ratings:8080`. It answers only those
   signed in to that AIOMetadata, as IMDb's files are for personal use and not for publishing.
+- **Discover.** A search by genre, language, year, IMDb rating and length, in place of opening one
+  catalog after another; those are in the menu of its title, with the searches saved. The IMDb
+  service answers with the ids that fit (`matching` in `server.py`), and AIOMetadata fills them in as
+  its own titles, 25 ids to a question at most. No key is needed. IMDb's files don't say which
+  language a title was made in, so the service asks Wikidata once a week. What is popular now is what
+  gained the most votes over the last week, for which it keeps each day's votes. Without the service,
+  or with one from before this, Discover is as it is upstream. Code: `features/finder.ts` and
+  `app/discover/finder.tsx` in `packages/web/src`.
 - **Channel search.** Live TV has a search box, which narrows the guide or the list to the channels
   of every group whose name matches (`foundGroup` in `features/live-tv/live-tv.ts` in
   `packages/web/src`). The server does the searching, and AIOMetadata answers with 100 at most.

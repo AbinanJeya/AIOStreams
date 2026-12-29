@@ -1,6 +1,7 @@
 // Fork only: IMDb's episode ratings from `packages/imdb-ratings`, which runs beside the server.
 import { useQuery } from '@tanstack/react-query';
 import type { BaseItemDto } from '@aiostreams/core';
+import type { JellyfinClient } from '@/lib/jellyfin/client';
 import { useSession } from '@/lib/jellyfin/session';
 
 /** As IMDb numbers them, with the year each came out, 0 if unknown. Only rated ones are listed. */
@@ -15,22 +16,25 @@ const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
 const SERVER = /^(https?:\/\/[^/]+\/jellyfin)\/([0-9a-f-]{36})$/i;
 
+/** The service's address for whoever is signed in, or undefined on a server that can't have one. */
+export function imdbService(client: JellyfinClient): string | undefined {
+  const server = SERVER.exec(client.base);
+  return server ? `${server[1]}/imdb-ratings/${server[2]}` : undefined;
+}
+
 /** Null where the server has no such service beside it, undefined until that is known. */
 export function useImdbRatings(
   id: string | null | undefined
 ): ImdbRating[] | null | undefined {
   const { client } = useSession();
-  const server = SERVER.exec(client.base);
+  const service = imdbService(client);
   const { data, isError } = useQuery({
     queryKey: ['imdb-ratings', client.base, id],
     queryFn: async ({ signal }) => {
-      const res = await fetch(
-        `${server![1]}/imdb-ratings/${server![2]}/${id}`,
-        {
-          headers: { Authorization: client.authorization },
-          signal,
-        }
-      );
+      const res = await fetch(`${service}/${id}`, {
+        headers: { Authorization: client.authorization },
+        signal,
+      });
       // Down for now, so asked again the next time.
       if (res.status >= 500) throw new Error(`IMDb ratings: ${res.status}`);
       if (!res.ok) return null;
@@ -39,12 +43,12 @@ export function useImdbRatings(
       } | null;
       return body?.episodes ?? null;
     },
-    enabled: !!server && !!id,
+    enabled: !!service && !!id,
     // A new episode's comes at any time, and the service beside the server is quick to ask.
     staleTime: 5 * MINUTE,
     retry: 1,
   });
-  return !server || !id || isError ? null : data;
+  return !service || !id || isError ? null : data;
 }
 
 /** Every episode of a show, specials included. */

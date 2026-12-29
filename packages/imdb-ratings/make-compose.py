@@ -24,7 +24,7 @@ print(f"""services:
     networks:
       - pangolin_frontend
     restart: unless-stopped
-    mem_limit: 256m
+    mem_limit: 512m
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     healthcheck:

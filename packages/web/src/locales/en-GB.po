@@ -115,6 +115,10 @@ msgstr "{found, plural, one {# version} other {# versions}}"
 msgid "{found, plural, one {Filter # version} other {Filter # versions}}"
 msgstr "{found, plural, one {Filter # version} other {Filter # versions}}"
 
+#: src/features/finder.ts
+msgid "{from}s"
+msgstr "{from}s"
+
 #: src/app/downloads/page.tsx
 msgid "{got} of {size}"
 msgstr "{got} of {size}"
@@ -138,6 +142,14 @@ msgstr "{help} {bytes}."
 #: src/features/party/not-in-party.tsx
 msgid "{host}'s party"
 msgstr "{host}'s party"
+
+#: src/features/finder.ts
+msgid "{hours} h"
+msgstr "{hours} h"
+
+#: src/features/finder.ts
+msgid "{hours} h {minutes} min"
+msgstr "{hours} h {minutes} min"
 
 #. Hours, as in 2h
 #: src/lib/format.ts
@@ -180,6 +192,10 @@ msgstr "{m}m {s}s"
 #: src/features/party/not-in-party.tsx
 msgid "{members, plural, one {# watching} other {# watching}}"
 msgstr "{members, plural, one {# watching} other {# watching}}"
+
+#: src/features/finder.ts
+msgid "{minutes} min"
+msgstr "{minutes} min"
 
 #. Minutes, as in 45m
 #: src/lib/format.ts
@@ -341,6 +357,7 @@ msgstr "{title} is pinned"
 msgid "{title} isn't on your server."
 msgstr "{title} isn't on your server."
 
+#: src/app/discover/finder.tsx
 #: src/app/discover/page.tsx
 msgid "{total, plural, one {# title} other {# titles}}"
 msgstr "{total, plural, one {# title} other {# titles}}"
@@ -721,6 +738,7 @@ msgstr "Airs {day} · {until}"
 msgid "airs {until}"
 msgstr "airs {until}"
 
+#: src/app/discover/finder.tsx
 #: src/app/discover/page.tsx
 #: src/app/favourites/page.tsx
 #: src/app/watchlist/page.tsx
@@ -831,6 +849,26 @@ msgstr "Anime upscaling: on"
 #: src/features/party/not-in-party.tsx
 msgid "Another relay"
 msgstr "Another relay"
+
+#: src/app/discover/finder.tsx
+msgid "Any genre"
+msgstr "Any genre"
+
+#: src/app/discover/finder.tsx
+msgid "Any language"
+msgstr "Any language"
+
+#: src/app/discover/finder.tsx
+msgid "Any length"
+msgstr "Any length"
+
+#: src/app/discover/finder.tsx
+msgid "Any rating"
+msgstr "Any rating"
+
+#: src/app/discover/finder.tsx
+msgid "Any year"
+msgstr "Any year"
 
 #: src/features/party/not-in-party.tsx
 msgid "Anyone with the invite can join, from any server."
@@ -1028,6 +1066,10 @@ msgstr "Baseball"
 msgid "Basketball"
 msgstr "Basketball"
 
+#: src/features/finder.ts
+msgid "Before {year}"
+msgstr "Before {year}"
+
 #: src/app/settings/playback.tsx
 msgid "Before the end"
 msgstr "Before the end"
@@ -1035,6 +1077,10 @@ msgstr "Before the end"
 #: src/app/settings/audio.tsx
 msgid "Below zero plays the sound earlier, as for wireless headphones that lag behind the picture."
 msgstr "Below zero plays the sound earlier, as for wireless headphones that lag behind the picture."
+
+#: src/features/finder.ts
+msgid "Best rated"
+msgstr "Best rated"
 
 #: src/features/player/options.tsx
 #: src/lib/input/actions.ts
@@ -1213,6 +1259,10 @@ msgstr "Casual"
 msgid "Catalog"
 msgstr "Catalog"
 
+#: src/app/discover/finder.tsx
+msgid "Catalogs"
+msgstr "Catalogs"
+
 #: src/app/live-tv/_components/categories.tsx
 msgid "Categories"
 msgstr "Categories"
@@ -1321,6 +1371,7 @@ msgstr "Choose a version"
 msgid "Choose episodes"
 msgstr "Choose episodes"
 
+#: src/app/discover/finder.tsx
 #: src/app/settings/cache.tsx
 #: src/app/settings/streaming.tsx
 msgid "Clear"
@@ -1585,6 +1636,10 @@ msgstr "Could not load the versions: {loadError}"
 msgid "Could not load their work"
 msgstr "Could not load their work"
 
+#: src/app/discover/finder.tsx
+msgid "Could not load these titles"
+msgstr "Could not load these titles"
+
 #: src/app/discover/page.tsx
 msgid "Could not load this catalog"
 msgstr "Could not load this catalog"
@@ -1617,6 +1672,10 @@ msgstr "Could not load your favourites"
 #: src/app/watchlist/page.tsx
 msgid "Could not load your watchlist"
 msgstr "Could not load your watchlist"
+
+#: src/app/discover/finder.tsx
+msgid "Could not pick a title"
+msgstr "Could not pick a title"
 
 #: src/components/media/random-pick.tsx
 msgid "Could not pick one."
@@ -1884,6 +1943,7 @@ msgstr "Discord is not running on this computer."
 msgid "Discord refused the status: {message}"
 msgstr "Discord refused the status: {message}"
 
+#: src/app/discover/finder.tsx
 #: src/app/discover/page.tsx
 #: src/app/settings/apps.tsx
 #: src/app/settings/interface.tsx
@@ -2398,6 +2458,10 @@ msgstr "Game Show"
 msgid "General"
 msgstr "General"
 
+#: src/app/discover/finder.tsx
+msgid "Genre"
+msgstr "Genre"
+
 #: src/app/settings/_components/gesture-settings.tsx
 msgid "Gestures"
 msgstr "Gestures"
@@ -2644,6 +2708,10 @@ msgstr "If this app doesn't update by itself, the page this code opens has the n
 msgid "Image"
 msgstr "Image"
 
+#: src/app/discover/finder.tsx
+msgid "IMDb rating"
+msgstr "IMDb rating"
+
 #: src/app/settings/_components/version-settings.tsx
 msgid "Import"
 msgstr "Import"
@@ -2842,6 +2910,7 @@ msgstr "Kurdish"
 msgid "Label"
 msgstr "Label"
 
+#: src/app/discover/finder.tsx
 #: src/app/settings/audio.tsx
 #: src/app/settings/interface.tsx
 #: src/app/settings/page.tsx
@@ -2915,6 +2984,10 @@ msgstr "Left"
 #: src/app/settings/browsing.tsx
 msgid "Left empty, posters stand alone. A poster without artwork still shows its title."
 msgstr "Left empty, posters stand alone. A poster without artwork still shows its title."
+
+#: src/app/discover/finder.tsx
+msgid "Length"
+msgstr "Length"
 
 #: src/features/player/options.tsx
 msgid "Less dialogue boost"
@@ -3164,6 +3237,10 @@ msgstr "More languages ({hidden})"
 msgid "More like this"
 msgstr "More like this"
 
+#: src/features/finder.ts
+msgid "Most rated"
+msgstr "Most rated"
+
 #: src/features/live-tv/categories.ts
 msgid "Motorsport"
 msgstr "Motorsport"
@@ -3190,12 +3267,14 @@ msgstr "Move up"
 msgid "Moves between what's on screen, and to Search and Home. A gamepad's d-pad and left stick move too."
 msgstr "Moves between what's on screen, and to Search and Home. A gamepad's d-pad and left stick move too."
 
+#: src/app/discover/finder.tsx
 #: src/app/discover/page.tsx
 #: src/app/favourites/page.tsx
 #: src/app/search/page.tsx
 #: src/app/watchlist/page.tsx
 #: src/components/media/kind-tabs.tsx
 #: src/components/media/random-pick.tsx
+#: src/features/finder.ts
 #: src/features/live-tv/categories.ts
 #: src/lib/format.ts
 msgid "Movies"
@@ -3300,6 +3379,10 @@ msgstr "New season"
 #: src/features/upcoming-row.tsx
 msgid "New show"
 msgstr "New show"
+
+#: src/features/finder.ts
+msgid "Newest"
+msgstr "Newest"
 
 #: src/features/live-tv/categories.ts
 msgid "News"
@@ -3548,6 +3631,10 @@ msgstr "Nothing airs this month from your shows or watchlist."
 msgid "Nothing downloaded yet. Download a movie or episode from its page, or a whole season from the show's."
 msgstr "Nothing downloaded yet. Download a movie or episode from its page, or a whole season from the show's."
 
+#: src/app/discover/finder.tsx
+msgid "Nothing fits. Try fewer filters."
+msgstr "Nothing fits. Try fewer filters."
+
 #: src/app/search/page.tsx
 msgid "Nothing found for “{query}”."
 msgstr "Nothing found for “{query}”."
@@ -3571,6 +3658,10 @@ msgstr "Nothing here yet. Press the heart on a movie or show to add it."
 #: src/app/watchlist/page.tsx
 msgid "Nothing here yet. Press the heart on a movie or show, or rate it {limit} or higher, to add it."
 msgstr "Nothing here yet. Press the heart on a movie or show, or rate it {limit} or higher, to add it."
+
+#: src/app/discover/finder.tsx
+msgid "Nothing here you haven't watched."
+msgstr "Nothing here you haven't watched."
 
 #: src/app/discover/page.tsx
 #: src/app/item/_components/collection.tsx
@@ -3767,6 +3858,10 @@ msgstr "One at a time"
 msgid "One network only"
 msgstr "One network only"
 
+#: src/app/discover/finder.tsx
+msgid "One year"
+msgstr "One year"
+
 #: src/lib/subtitles/font-file.ts
 msgid "Only .ttf and .otf fonts can be added"
 msgstr "Only .ttf and .otf fonts can be added"
@@ -3961,6 +4056,10 @@ msgstr "Outline and shadow"
 #: src/app/settings/audio.tsx
 msgid "Output"
 msgstr "Output"
+
+#: src/features/finder.ts
+msgid "Over {text}"
+msgstr "Over {text}"
 
 #: src/features/party/in-party.tsx
 msgid "Over the video"
@@ -4408,6 +4507,10 @@ msgstr "Plays the heights in TrueHD Atmos and DTS:X, on a receiver with Atmos or
 #: src/app/settings/about.tsx
 msgid "Plays the video."
 msgstr "Plays the video."
+
+#: src/features/finder.ts
+msgid "Popular now"
+msgstr "Popular now"
 
 #: src/features/remote/remote-sheet.tsx
 msgid "Position"
@@ -4936,6 +5039,7 @@ msgstr "Samsung TV app"
 msgid "Sans serif"
 msgstr "Sans serif"
 
+#: src/app/discover/finder.tsx
 #: src/app/settings/_components/version-settings.tsx
 #: src/app/settings/player.tsx
 #: src/app/settings/streaming.tsx
@@ -4979,6 +5083,7 @@ msgstr "Save title pages"
 msgid "Save what you browse"
 msgstr "Save what you browse"
 
+#: src/app/discover/finder.tsx
 #: src/app/settings/player.tsx
 msgid "Saved"
 msgstr "Saved"
@@ -4986,6 +5091,10 @@ msgstr "Saved"
 #: src/app/settings/streaming.tsx
 msgid "Saved on this device"
 msgstr "Saved on this device"
+
+#: src/app/discover/finder.tsx
+msgid "Saved searches"
+msgstr "Saved searches"
 
 #: src/app/downloads/page.tsx
 msgid "Saved to {folder}"
@@ -5313,12 +5422,14 @@ msgstr "Showing saved pages"
 msgid "Shown"
 msgstr "Shown"
 
+#: src/app/discover/finder.tsx
 #: src/app/discover/page.tsx
 #: src/app/favourites/page.tsx
 #: src/app/search/page.tsx
 #: src/app/watchlist/page.tsx
 #: src/components/media/kind-tabs.tsx
 #: src/components/media/random-pick.tsx
+#: src/features/finder.ts
 #: src/lib/format.ts
 msgid "Shows"
 msgstr "Shows"
@@ -5542,6 +5653,7 @@ msgstr "something this device cannot read"
 msgid "Something this device cannot read"
 msgstr "Something this device cannot read"
 
+#: src/app/discover/finder.tsx
 #: src/components/media/sort-picker.tsx
 msgid "Sort by"
 msgstr "Sort by"
@@ -5799,6 +5911,10 @@ msgstr "Super resolution"
 #: src/lib/i18n.ts
 msgid "Support AIOStreams"
 msgstr "Support AIOStreams"
+
+#: src/app/discover/finder.tsx
+msgid "Surprise me"
+msgstr "Surprise me"
 
 #: src/lib/format.ts
 msgctxt "genre"
@@ -6672,6 +6788,10 @@ msgstr "UFC and boxing"
 msgid "Unaired"
 msgstr "Unaired"
 
+#: src/features/finder.ts
+msgid "Under {text}"
+msgstr "Under {text}"
+
 #: src/app/settings/browsing.tsx
 msgid "Under posters"
 msgstr "Under posters"
@@ -6698,6 +6818,7 @@ msgstr "Unmute"
 msgid "Unnamed"
 msgstr "Unnamed"
 
+#: src/app/discover/finder.tsx
 #: src/app/discover/page.tsx
 msgid "Unwatched"
 msgstr "Unwatched"
@@ -7255,6 +7376,7 @@ msgstr "Words or /pattern/"
 msgid "Writer"
 msgstr "Writer"
 
+#: src/app/discover/finder.tsx
 #: src/app/settings/browsing.tsx
 msgid "Year"
 msgstr "Year"
@@ -7280,6 +7402,10 @@ msgstr "You"
 #: src/components/shell/usage-stats.tsx
 msgid "You can change this later in Settings, under About."
 msgstr "You can change this later in Settings, under About."
+
+#: src/app/discover/finder.tsx
+msgid "You have watched everything here."
+msgstr "You have watched everything here."
 
 #: src/lib/party/party.ts
 msgid "You left the party."

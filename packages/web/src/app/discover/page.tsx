@@ -16,7 +16,6 @@ import {
 import { useInView } from '@/hooks/use-in-view';
 import { navigate, to } from '@/lib/paths';
 import { genreName } from '@/lib/format';
-import { lastCatalog, rememberCatalog } from '@/lib/settings';
 import { useFeature, useServerInfo } from '@/lib/jellyfin/server-info';
 import {
   SORTS,
@@ -33,6 +32,14 @@ import { NoCatalogs } from '@/components/media/no-catalogs';
 import { PageBody, PageHeader, PageMessage } from '@/components/shell/page';
 import { TitlePicker } from '@/components/shell/title-picker';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
+import { useFinderLanguages } from '@/features/finder';
+import {
+  lastCatalog,
+  rememberCatalog,
+  settings,
+  useSetting,
+} from '@/lib/settings';
+import { FinderPage, discoverSections, openFind } from './finder';
 
 const FILTERS: { value: ItemFilter | undefined; label: string }[] = [
   {
@@ -295,20 +302,24 @@ export function DiscoverPage({
     [items.length, viewId, genre, current, filter]
   );
 
+  const finder = !!useFinderLanguages();
+  const [finds] = useSetting(settings.interface.finds);
   const name = view?.Name ?? t`Discover`;
+  const catalogs = catalogSections(all, current);
 
   return (
     <PageBody>
       <div className="space-y-6">
         <PageHeader
           title={
-            all.length > 1 ? (
+            finder || all.length > 1 ? (
               <TitlePicker
                 title={name}
                 label={t`Catalog`}
-                sections={catalogSections(all, current)}
+                sections={finder ? discoverSections(finds, catalogs) : catalogs}
                 value={viewId}
                 onChange={(id) =>
+                  openFind(id) ||
                   open(id, kindFor(all.find((v) => v.Id === id)))
                 }
               />
@@ -404,15 +415,29 @@ export function DiscoverPage({
   );
 }
 
-/** Opens the catalog last browsed on this device, or the first one. */
+/**
+ * Fork: a search by genre, language and the like where the server has the service for it. Else
+ * opens the catalog last browsed on this device, or the first one.
+ */
 export function DiscoverIndex({ lastViewId }: { lastViewId: string | null }) {
   const views = useViews();
   const all = views.data?.Items ?? [];
   const target = all.find((v) => v.Id === lastViewId) ?? all[0];
 
+  const languages = useFinderLanguages();
+
   React.useEffect(() => {
-    if (target?.Id) navigate(to.discover(target.Id), { replace: true });
-  }, [target?.Id]);
+    if (languages === null && target?.Id)
+      navigate(to.discover(target.Id), { replace: true });
+  }, [languages, target?.Id]);
+
+  if (languages)
+    return (
+      <FinderPage
+        languages={languages}
+        catalogs={catalogSections(all, 'Movie')}
+      />
+    );
 
   if (views.isError) {
     return (

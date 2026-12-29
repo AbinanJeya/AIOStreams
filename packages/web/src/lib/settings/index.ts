@@ -70,6 +70,8 @@ export const LIVE_TV_PLACES = ['home', 'nav', 'off'] as const;
 export type LiveTvPlace = (typeof LIVE_TV_PLACES)[number];
 
 const LIVE_PINS = 'country:CA|country:US|country:UK|country:ASIA';
+/** Fork: saved searches kept at most. */
+const MAX_FINDS = 20;
 const MAX_LIVE_PINS = 30;
 
 /** Title pages, pages that list titles, and the rest. */
@@ -513,6 +515,12 @@ export const settings = {
         const pins = value.slice(-MAX_LIVE_PINS).join('|');
         return pins === LIVE_PINS ? undefined : pins;
       }
+    ),
+    /** Fork: searches saved on Discover, each as its address has it. */
+    finds: synced<string[]>(
+      'finds',
+      (raw = '') => raw.split('|').filter(Boolean),
+      (value) => value.slice(-MAX_FINDS).join('|') || undefined
     ),
     episodeLayout: device<EpisodeLayout>(
       'aiostreams-web-interface-episode-layout',

@@ -48,6 +48,8 @@ export const to = {
     const query = params.toString();
     return `/discover/${viewId}${query ? `?${query}` : ''}`;
   },
+  /** Fork: Discover with what to find, as `writeFind` has it. */
+  find: (query: string) => `/discover${query ? `?${query}` : ''}`,
   item: (itemId: string) => `/item/${itemId}`,
   person: (personId: string) => `/person/${personId}`,
   /** With `playlist`, it plays on through that playlist. */

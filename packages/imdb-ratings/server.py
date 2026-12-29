@@ -1,8 +1,10 @@
-"""Fork only: IMDb's rating of each episode of a show, from IMDb's data files.
+"""Fork only: IMDb's rating of each episode of a show, and a search of its films and shows, from
+IMDb's data files.
 
-GET /jellyfin/imdb-ratings/<configuration>/<tt id>, with the Authorization header the app sends
-its server. Only someone signed in to that configuration gets an answer: IMDb gives the files
-for personal use, not for publishing again.
+GET /jellyfin/imdb-ratings/<configuration>/<tt id> has a show's episodes, /titles the films and
+shows that fit what is asked (see `matching`), and /titles/languages the languages to ask for.
+Each takes the Authorization header the app sends its server. Only someone signed in to that
+configuration gets an answer: IMDb gives the files for personal use, not for publishing again.
 """
 import gzip
 import hashlib
@@ -19,6 +21,7 @@ import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
+from datetime import date as Date
 from email.utils import formatdate, parsedate_to_datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -26,12 +29,19 @@ DATA = os.environ.get('DATA_DIR', '/data')
 UPSTREAM = os.environ.get('JELLYFIN_URL', 'http://aiometadata:3232/jellyfin').rstrip('/')
 FILES = os.environ.get('IMDB_FILES', 'https://datasets.imdbws.com').rstrip('/')
 PORT = int(os.environ.get('PORT', '8080'))
-DB = os.path.join(DATA, 'episodes.db')
-# What an earlier version kept, without the years.
-OLD_DB = os.path.join(DATA, 'ratings.db')
+DB = os.path.join(DATA, 'imdb.db')
+# What earlier versions kept, without the years, then without the films and shows.
+OLD_DBS = [os.path.join(DATA, name) for name in ('ratings.db', 'episodes.db')]
+# The votes each film and show had on recent days, which tell what is popular now.
+VOTES_DB = os.path.join(DATA, 'votes.db')
+LANGUAGES_DB = os.path.join(DATA, 'languages.db')
 # Each is replaced about twice a day, at a time of its own.
 NAMES = ('ratings', 'episode', 'basics')
 CHECK_EVERY = 30 * 60
+DAY = 24 * 3600
+# A file cut short or changed in shape has fewer.
+LEAST_EPISODES = int(os.environ.get('LEAST_EPISODES', '100000'))
+LEAST_TITLES = int(os.environ.get('LEAST_TITLES', '50000'))
 # IMDb's files come from a network whose every location keeps its copy for a day, so the newest
 # is at some long before the nearest. One home network in each region, for a DNS server to name
 # the location near it.
@@ -45,7 +55,51 @@ RETRY_AFTER = 15 * 60
 SIGNED_IN_FOR = 10 * 60
 MAX_KNOWN = 1000
 
-ROUTE = re.compile(r'^/jellyfin/imdb-ratings/([0-9a-fA-F-]{36})/tt(\d{5,10})$')
+KINDS = {
+    b'movie': 0, b'tvMovie': 0, b'tvSpecial': 0, b'video': 0, b'tvSeries': 1, b'tvMiniSeries': 1,
+}
+# Each is a bit of a title's genres, in this order.
+GENRES = (
+    'Action', 'Adventure', 'Animation', 'Biography', 'Comedy', 'Crime', 'Documentary', 'Drama',
+    'Family', 'Fantasy', 'Film-Noir', 'Game-Show', 'History', 'Horror', 'Music', 'Musical',
+    'Mystery', 'News', 'Reality-TV', 'Romance', 'Sci-Fi', 'Sport', 'Talk-Show', 'Thriller', 'War',
+    'Western',
+)
+BITS = {genre.encode(): 1 << i for i, genre in enumerate(GENRES)}
+# Fewer votes than this is as good as unrated.
+MIN_VOTES = 100
+# A rating counts for more the more votes it has: until this many, it is drawn to the usual one.
+SURE_VOTES, USUAL_RATING = 2500, 6.5
+# A film never shown in cinemas or on television needs more: fans vote streams and the like to 10.
+SURE_VIDEO_VOTES = 100_000
+VOTE_DAYS = 7
+MAX_TITLES = 100
+ORDERS = {
+    'popular': 'hot DESC, votes DESC',
+    'voted': 'votes DESC',
+    'best': 'best DESC, votes DESC',
+    'newest': 'year DESC, hot DESC, votes DESC',
+}
+
+# IMDb's files don't say which language a title was made in, but Wikidata does.
+WIKIDATA = os.environ.get('WIKIDATA_URL', 'https://query.wikidata.org/sparql')
+LANGUAGES_FOR = 7 * 24 * 3600
+LANGUAGES = {
+    'ar': 'Q13955', 'bg': 'Q7918', 'bn': 'Q9610', 'ca': 'Q7026', 'cs': 'Q9056', 'da': 'Q9035',
+    'de': 'Q188', 'el': 'Q36510', 'en': 'Q1860', 'es': 'Q1321', 'et': 'Q9072', 'fa': 'Q9168',
+    'fi': 'Q1412', 'fr': 'Q150', 'gu': 'Q5137', 'he': 'Q9288', 'hi': 'Q1568', 'hr': 'Q6654',
+    'hu': 'Q9067', 'id': 'Q9240', 'is': 'Q294', 'it': 'Q652', 'ja': 'Q5287', 'ka': 'Q8108',
+    'kn': 'Q33673', 'ko': 'Q9176', 'lt': 'Q9083', 'lv': 'Q9078', 'ml': 'Q36236', 'mr': 'Q1571',
+    'ms': 'Q9237', 'ne': 'Q33823', 'nl': 'Q7411', 'no': 'Q9043 Q25167', 'pa': 'Q58635',
+    'pl': 'Q809', 'pt': 'Q5146', 'ro': 'Q7913', 'ru': 'Q7737', 'si': 'Q13267', 'sk': 'Q9058',
+    'sl': 'Q9063', 'sr': 'Q9299 Q9301', 'sv': 'Q9027', 'ta': 'Q5885', 'te': 'Q8097',
+    'th': 'Q9217', 'tl': 'Q34057 Q33298', 'tr': 'Q256', 'uk': 'Q8798', 'ur': 'Q1617',
+    'vi': 'Q9199', 'zh': 'Q7850 Q9192 Q9186 Q727694',
+}
+
+ROUTE = re.compile(
+    r'^/jellyfin/imdb-ratings/([0-9a-fA-F-]{36})/(?:tt(\d{5,10})|(titles)(/languages)?)$'
+)
 known = {}
 lock = threading.Lock()
 
@@ -157,6 +211,156 @@ def current():
         return None
 
 
+def rank(db, day):
+    """Says how popular each title in `db` is now, by the votes it gained over the last week, or as
+    much of it as was kept. Keeps today's. In the databases, as memory is short."""
+    with closing(sqlite3.connect(VOTES_DB)) as kept_votes, kept_votes:
+        kept_votes.execute(
+            'CREATE TABLE IF NOT EXISTS votes (day INT, id INT, votes INT, PRIMARY KEY (day, id))'
+            ' WITHOUT ROWID'
+        )
+        kept_votes.execute('DELETE FROM votes WHERE day >= ?', (day,))
+        # The last one from a week ago or longer is where this week starts.
+        kept_votes.execute(
+            'DELETE FROM votes WHERE day < (SELECT max(day) FROM votes WHERE day <= ?)',
+            (day - VOTE_DAYS,),
+        )
+        first = kept_votes.execute('SELECT min(day) FROM votes').fetchone()[0]
+        kept_votes.executemany(
+            f'INSERT INTO votes VALUES ({day}, ?, ?)', db.execute('SELECT id, votes FROM titles')
+        )
+    this_year = Date.today().year
+
+    def hotness(year, votes, before):
+        # The classics gain votes every week, so a title's age counts.
+        age = max(0, this_year - year) + 1
+        return votes / age**2 if first is None else max(0, votes - (before or 0)) / age**0.5
+
+    db.create_function('hotness', 3, hotness)
+    db.execute('ATTACH ? AS week', (VOTES_DB,))
+    db.execute(
+        'UPDATE titles SET hot = hotness(year, votes,'
+        ' (SELECT votes FROM week.votes WHERE day = ? AND id = titles.id))',
+        (first,),
+    )
+    db.commit()
+    db.execute('DETACH week')
+
+
+def quality(kind, rating, votes):
+    sure = SURE_VIDEO_VOTES if kind == b'video' else SURE_VOTES
+    return (votes * rating / 10 + sure * USUAL_RATING) / (votes + sure)
+
+
+def fetch_languages():
+    """Downloads which titles were made in each language, where the list kept is old."""
+    if (
+        os.path.exists(LANGUAGES_DB)
+        and time.time() - os.path.getmtime(LANGUAGES_DB) < LANGUAGES_FOR
+    ):
+        return
+    fresh = LANGUAGES_DB + '.new'
+    if os.path.exists(fresh):
+        os.remove(fresh)
+    try:
+        with closing(sqlite3.connect(fresh)) as db, db:
+            db.execute(
+                'CREATE TABLE languages (language TEXT, id INT, PRIMARY KEY (language, id))'
+                ' WITHOUT ROWID'
+            )
+            for language, items in LANGUAGES.items():
+                ids = made_in(items)
+                if not ids:
+                    raise ValueError(f'nothing in {language}')
+                db.executemany(
+                    'INSERT INTO languages VALUES (?, ?)', ((language, at) for at in ids)
+                )
+                # Wikidata asks for one question at a time, without haste.
+                time.sleep(1)
+        os.replace(fresh, LANGUAGES_DB)
+        log('languages updated')
+    finally:
+        if os.path.exists(fresh):
+            os.remove(fresh)
+
+
+def made_in(items):
+    values = ' '.join(f'wd:{item}' for item in items.split())
+    query = (
+        f'SELECT DISTINCT ?i WHERE {{ VALUES ?l {{ {values} }} ?f wdt:P364 ?l; wdt:P345 ?i. }}'
+    )
+    request = urllib.request.Request(
+        f'{WIKIDATA}?{urllib.parse.urlencode({"query": query})}',
+        headers={'Accept': 'text/tab-separated-values', 'User-Agent': 'imdb-languages/1.0'},
+    )
+    with urllib.request.urlopen(request, timeout=90) as res:
+        return {int(at) for at in re.findall(rb'^"tt(\d{5,10})"', res.read(), re.MULTILINE)}
+
+
+def number(asked, name, least, most):
+    """What was asked for, None if it wasn't. Raises ValueError for anything but a number."""
+    value = asked.get(name)
+    return None if value is None else min(max(int(value), least), most)
+
+
+def matching(asked):
+    """The films (`type=movie`) or shows (`type=series`) that fit, and how many there are.
+    `genre`, `language`, `from` and `to` in years, `rating` times ten, `shortest` and `longest`
+    in minutes, and `sort` narrow and order them; `start` and `limit` say which of them."""
+    where, values = ['kind = ?'], [1 if asked.get('type') == 'series' else 0]
+
+    def add(condition, value):
+        if value is not None:
+            where.append(condition)
+            values.append(value)
+
+    for genre in filter(None, asked.get('genre', '').split(',')):
+        add('genres & ?', BITS[genre.encode()])
+    add('year >= ?', number(asked, 'from', 1800, 3000))
+    add('year <= ?', number(asked, 'to', 1800, 3000))
+    add('rating >= ?', number(asked, 'rating', 0, 100))
+    add('minutes >= ?', number(asked, 'shortest', 0, 100000))
+    add('minutes <= ?', number(asked, 'longest', 0, 100000))
+    if language := asked.get('language'):
+        add('id IN (SELECT id FROM languages.languages WHERE language = ?)', language)
+    order = ORDERS[asked.get('sort', 'popular')]
+    start = number(asked, 'start', 0, 1000000) or 0
+    limit = number(asked, 'limit', 1, MAX_TITLES) or 40
+    fits = f'FROM titles WHERE {" AND ".join(where)}'
+    with closing(opened()) as db:
+        total = db.execute(f'SELECT count(*) {fits}', values).fetchone()[0]
+        rows = db.execute(
+            f'SELECT id {fits} ORDER BY {order}, id LIMIT ? OFFSET ?', (*values, limit, start)
+        ).fetchall()
+    return {'total': total, 'titles': [f'tt{at:07}' for (at,) in rows]}
+
+
+def languages():
+    """Each language with how many films and shows were made in it, the most first."""
+    with closing(opened()) as db:
+        return {
+            'languages': db.execute(
+                'SELECT language, count(*) FROM languages.languages JOIN titles USING (id)'
+                ' GROUP BY language ORDER BY 2 DESC'
+            ).fetchall()
+        }
+
+
+def opened():
+    """The films and shows, with their languages where those have been downloaded."""
+    db = sqlite3.connect(f'file:{DB}?mode=ro', uri=True)
+    try:
+        if os.path.exists(LANGUAGES_DB):
+            db.execute('ATTACH ? AS languages', (f'file:{LANGUAGES_DB}?mode=ro',))
+        else:
+            db.execute("ATTACH ':memory:' AS languages")
+            db.execute('CREATE TABLE languages.languages (language TEXT, id INT)')
+    except sqlite3.Error:
+        db.close()
+        raise
+    return db
+
+
 def build(stamp):
     started = time.time()
     ratings_file, episodes_file, titles_file = map(kept, NAMES)
@@ -164,25 +368,35 @@ def build(stamp):
     try:
         # A byte per title id, its rating times ten: far smaller than a dictionary.
         ratings = bytearray(1 << 26)
+        votes = {}
         with gzip.open(ratings_file, 'rt', encoding='utf-8') as lines:
             next(lines)
             for line in lines:
-                title, rating, _ = line.split('\t')
+                title, rating, count = line.split('\t')
                 at = int(title[2:])
+                if int(count) >= MIN_VOTES:
+                    votes[at] = int(count)
                 if at >= len(ratings):
                     ratings.extend(bytes(at - len(ratings) + (1 << 20)))
                 ratings[at] = round(float(rating) * 10)
 
-        # The year each came out, counted from 1900 to fit a byte. 0 where it isn't known.
+        # The year each episode came out, counted from 1900 to fit a byte. 0 where it isn't known.
         years = bytearray(len(ratings))
-        with gzip.open(titles_file, 'rb') as lines:
+
+        def read_titles(lines):
             next(lines)
             for line in lines:
-                title, kind, _, _, _, year, _ = line.split(b'\t', 6)
-                if kind == b'tvEpisode' and year.isdigit() and 1900 < int(year) < 2156:
-                    at = int(title[2:])
-                    if at < len(years):
-                        years[at] = int(year) - 1900
+                title, kind, _, _, adult, year, _, minutes, genres = line.rstrip(b'\n').split(b'\t')
+                if not year.isdigit():
+                    continue
+                at, year = int(title[2:]), int(year)
+                if kind in KINDS and adult == b'0' and at in votes:
+                    bits = sum(BITS.get(genre, 0) for genre in genres.split(b','))
+                    length = int(minutes) if minutes.isdigit() else None
+                    best = quality(kind, ratings[at], votes[at])
+                    yield at, KINDS[kind], year, length, bits, ratings[at], votes[at], best
+                elif kind == b'tvEpisode' and 1900 < year < 2156 and at < len(years):
+                    years[at] = year - 1900
 
         def rated():
             with gzip.open(episodes_file, 'rt', encoding='utf-8') as lines:
@@ -199,6 +413,18 @@ def build(stamp):
         db = sqlite3.connect(fresh)
         db.execute('PRAGMA journal_mode=OFF')
         db.execute(
+            'CREATE TABLE titles (id INTEGER PRIMARY KEY, kind INT, year INT, minutes INT,'
+            ' genres INT, rating INT, votes INT, hot REAL, best REAL)'
+        )
+        with gzip.open(titles_file, 'rb') as lines:
+            db.executemany(
+                'INSERT INTO titles VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)', read_titles(lines)
+            )
+        votes.clear()
+        found = db.execute('SELECT count(*) FROM titles').fetchone()[0]
+        if found < LEAST_TITLES:
+            raise ValueError(f'only {found} films and shows')
+        db.execute(
             'CREATE TABLE episodes (show INT, season INT, episode INT, rating INT, year INT,'
             ' PRIMARY KEY (show, season, episode)) WITHOUT ROWID'
         )
@@ -206,15 +432,19 @@ def build(stamp):
         db.executemany('INSERT OR REPLACE INTO episodes VALUES (?, ?, ?, ?, ?)', rated())
         count = db.execute('SELECT count(*) FROM episodes').fetchone()[0]
         # A file cut short or changed in shape shouldn't replace a good copy.
-        if count < 100_000:
+        if count < LEAST_EPISODES:
             raise ValueError(f'only {count} episodes')
         db.execute('INSERT INTO about VALUES (?)', (stamp,))
         db.commit()
+        rank(db, int(os.path.getmtime(ratings_file) // DAY))
         db.close()
         os.replace(fresh, DB)
-        if os.path.exists(OLD_DB):
-            os.remove(OLD_DB)
-        log(f'{count} episodes from {stamp}, in {time.time() - started:.0f} s')
+        for old in filter(os.path.exists, OLD_DBS):
+            os.remove(old)
+        log(
+            f'{count} episodes, {found} films and shows from {stamp},'
+            f' in {time.time() - started:.0f} s'
+        )
     except Exception:
         # Whichever is at fault is downloaded again.
         for file in (ratings_file, episodes_file, titles_file):
@@ -239,6 +469,10 @@ def keep_fresh():
         except Exception as error:  # the copy there is keeps answering
             log(f'update failed: {error!r}')
             wait = RETRY_AFTER
+        try:
+            fetch_languages()
+        except Exception as error:  # so do the languages, or there are none to choose
+            log(f'languages failed: {error!r}')
         time.sleep(wait)
 
 
@@ -288,7 +522,7 @@ class Handler(BaseHTTPRequestHandler):
         self.answer(204)
 
     def do_GET(self):
-        path = self.path.split('?')[0]
+        path, _, query = self.path.partition('?')
         if path == '/health':
             stamp = current()
             return self.answer(200 if stamp else 503, {'published': stamp})
@@ -298,8 +532,16 @@ class Handler(BaseHTTPRequestHandler):
         allowed = signed_in(match[1], self.headers.get('Authorization'))
         if not allowed:
             return self.answer(503 if allowed is None else 401, {'error': 'Not signed in'})
+        if match[3]:
+            try:
+                asked = dict(urllib.parse.parse_qsl(query))
+                return self.answer(200, languages() if match[4] else matching(asked))
+            except (KeyError, ValueError):
+                return self.answer(400, {'error': 'Bad question'})
+            except sqlite3.Error:
+                return self.answer(503, {'error': 'Still loading'})
         try:
-            with sqlite3.connect(f'file:{DB}?mode=ro', uri=True) as db:
+            with closing(sqlite3.connect(f'file:{DB}?mode=ro', uri=True)) as db:
                 rows = db.execute(
                     'SELECT season, episode, rating, year FROM episodes WHERE show = ?',
                     (int(match[2]),),
