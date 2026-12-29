@@ -1,15 +1,16 @@
 import { t } from '@lingui/core/macro';
 import React from 'react';
 import { flushSync } from 'react-dom';
-import { LuPin } from 'react-icons/lu';
+import { LuChevronLeft, LuChevronRight, LuPin } from 'react-icons/lu';
 import { cn } from '@aiostreams/ui/core/styling';
 import { focusOn, move, pressAndHold, runAction } from '@/lib/input';
 import { settings, useSetting } from '@/lib/settings';
 import { toast } from '@/lib/toast';
-import type {
-  Categories,
-  Category,
-  Entry,
+import {
+  openedAt,
+  placeText,
+  type Categories,
+  type Place,
 } from '@/features/live-tv/categories';
 
 /** Fork only: Live TV's first two columns, the categories and what is in one. */
@@ -22,8 +23,10 @@ const EDGE_ROWS = 2;
 interface Row {
   id: string;
   name: string;
-  /** Over the rows below it, and not one to go to. */
-  heading?: boolean;
+  /** Goes back out of what the rows below are in. */
+  back?: boolean;
+  /** Has rows of its own. */
+  opens?: boolean;
   pinned?: boolean;
 }
 
@@ -96,15 +99,7 @@ function NameList({
     setActive(index);
     onActive?.(rows[index].id);
   };
-  const step = (from: number, by: number) => {
-    let next = from + by;
-    while (rows[next]?.heading) next += Math.sign(by) || 1;
-    return next;
-  };
-  const jump = (to: number) => {
-    const next = Math.max(0, Math.min(rows.length - 1, to));
-    go(rows[next].heading ? next + 1 : next);
-  };
+  const jump = (to: number) => go(Math.max(0, Math.min(rows.length - 1, to)));
   const held = React.useRef<((drop?: boolean) => void) | null>(null);
   const drop = () => {
     held.current?.(true);
@@ -118,12 +113,12 @@ function NameList({
     const page = Math.max(1, Math.floor(view.height / ROW) - 1);
     switch (e.key) {
       case 'ArrowDown': {
-        const next = step(active, 1);
+        const next = active + 1;
         if (rows[next]) go(next);
         break;
       }
       case 'ArrowUp': {
-        const next = step(active, -1);
+        const next = active - 1;
         if (rows[next]) go(next);
         else onUp();
         break;
@@ -169,8 +164,7 @@ function NameList({
   };
   const rowAt = (target: EventTarget) => {
     const at = (target as Element).closest<HTMLElement>('[data-index]');
-    const index = at ? Number(at.dataset.index) : -1;
-    return rows[index]?.heading ? -1 : index;
+    return at ? Number(at.dataset.index) : -1;
   };
 
   const first = Math.max(0, Math.floor(view.top / ROW) - OVERSCAN);
@@ -214,15 +208,7 @@ function NameList({
       <div className="relative" style={{ height: rows.length * ROW }}>
         {rows.slice(first, last + 1).map((row, i) => {
           const index = first + i;
-          return row.heading ? (
-            <p
-              key={row.id}
-              className="absolute inset-x-0 flex items-end truncate px-3 pb-1.5 text-xs font-semibold uppercase tracking-wide text-[--muted]"
-              style={{ top: index * ROW, height: ROW }}
-            >
-              {row.name}
-            </p>
-          ) : (
+          return (
             <div
               key={row.id}
               id={`${name}-${row.id}`}
@@ -243,12 +229,25 @@ function NameList({
                     : 'text-gray-300 hover:bg-white/5'
                 )}
               >
-                <span className="min-w-0 flex-1 truncate">{row.name}</span>
+                {row.back && (
+                  <LuChevronLeft className="-ms-1 flex-none text-base rtl:-scale-x-100" />
+                )}
+                <span
+                  className={cn(
+                    'min-w-0 flex-1 truncate',
+                    row.back && 'font-semibold text-white'
+                  )}
+                >
+                  {row.name}
+                </span>
                 {row.pinned && (
                   <LuPin
                     aria-label={t`Pinned`}
                     className="flex-none text-xs text-[--muted]"
                   />
+                )}
+                {row.opens && (
+                  <LuChevronRight className="flex-none text-base text-[--muted] rtl:-scale-x-100" />
                 )}
               </div>
             </div>
@@ -259,73 +258,87 @@ function NameList({
   );
 }
 
-const entriesOf = (category: Category): Entry[] =>
-  category.sections.flatMap((s) => s.entries);
-
-const firstRow = (rows: Row[]) =>
-  Math.max(
-    0,
-    rows.findIndex((r) => !r.heading)
-  );
+const BACK = 'back';
 
 export function CategoryColumns({
   categories,
-  category,
+  place,
   group,
-  onCategory,
+  onPlace,
   onGroup,
   onChannels,
   onLeaveUp,
 }: {
   categories: Categories;
-  category: Category;
-  /** The entry whose channels are shown. */
+  place: Place;
+  /** The group whose channels are shown. */
   group: string;
-  onCategory(id: string): void;
-  onGroup(id: string, category: string): void;
+  onPlace(place: Place): void;
+  onGroup(id: string, from: Place): void;
   /** On to the channels shown. */
   onChannels(): void;
   onLeaveUp(): void;
 }) {
   const root = React.useRef<HTMLDivElement>(null);
   const [pins, setPins] = useSetting(settings.interface.livePins);
+  const { outer, inner } = openedAt(categories, place);
+  const [category] = place;
   const focusColumn = (name: string) => {
     const column = root.current?.querySelector<HTMLElement>(
       `[data-name="${name}"]`
     );
     if (column) focusOn(column);
   };
+  // Drawn at once, so a quick next press lands in it.
+  const open = (next: Place) => {
+    flushSync(() => onPlace(next));
+    focusColumn('entries');
+  };
 
   const names = React.useMemo(
     () => categories.list.map(({ id, name }): Row => ({ id, name })),
     [categories]
   );
-  // The keys start on the category shown, and stay with it as pins come and go.
-  const at = names.findIndex((c) => c.id === category.id);
-
   const rows = React.useMemo(
-    () =>
-      category.sections.flatMap((s, i): Row[] => [
-        ...(s.title
-          ? [{ id: `heading-${i}`, name: s.title, heading: true }]
-          : []),
-        ...s.entries.map((e) => ({
-          id: e.id,
-          name: e.name,
-          pinned: pins.includes(e.id),
-        })),
-      ]),
-    [category, pins]
+    () => [
+      ...(inner ? [{ id: BACK, name: inner.name, back: true }] : []),
+      ...((inner ?? outer)?.inside ?? []).map((e): Row => ({
+        id: e.id,
+        name: e.name,
+        opens: !!e.inside,
+        pinned: pins.includes(e.id),
+      })),
+    ],
+    [outer, inner, pins]
   );
-  const shown = rows.findIndex((r) => r.id === group);
+  const current = inner
+    ? group
+    : outer?.inside?.find(
+        (e) => e.id === group || e.inside?.some((g) => g.id === group)
+      )?.id;
+  /** What was just gone back out of, which the keys return to. */
+  const [left, setLeft] = React.useState<string>();
+  const at = (id?: string) => rows.findIndex((r) => r.id === id);
+  const start = [inner ? -1 : at(left), at(current), inner ? 1 : 0].find(
+    (index) => index >= 0
+  )!;
 
   const openCategory = (id: string) => {
     const opened = categories.list.find((c) => c.id === id);
-    if (!opened) return;
-    // Drawn at once, so a quick next press lands in it.
-    flushSync(() => onCategory(id));
-    if (opened.entry) onGroup(opened.entry.id, id);
-    else focusColumn('entries');
+    if (opened?.inside) open(id === category ? place : [id]);
+    else if (opened) onGroup(id, [id]);
+  };
+  const goBack = () => {
+    setLeft(inner?.id);
+    open([category]);
+  };
+  const pickEntry = (id: string, right = false) => {
+    if (id === BACK) return right ? undefined : goBack();
+    setLeft(undefined);
+    const entry = (inner ?? outer)?.inside?.find((e) => e.id === id);
+    if (entry?.inside) open([category, id]);
+    else if (right && id === group) onChannels();
+    else onGroup(id, place);
   };
   const togglePin = (id: string, title: string) => {
     if (pins.includes(id)) {
@@ -337,14 +350,13 @@ export function CategoryColumns({
     }
   };
   const holdCategory = (id: string) => {
-    const held = categories.list.find((c) => c.id === id);
-    const pin = held?.entry?.id ?? id;
     // Only what was pinned can leave this column.
-    if (held && pins.includes(pin)) togglePin(pin, held.name);
+    const held = pins.includes(id) && categories.list.find((c) => c.id === id);
+    if (held) togglePin(id, held.title);
   };
   const holdEntry = (id: string) => {
-    const entry = entriesOf(category).find((e) => e.id === id);
-    if (entry) togglePin(id, entry.title);
+    const held = (inner ?? outer)?.inside?.find((e) => e.id === id);
+    if (held) togglePin(id, held.title);
   };
 
   return (
@@ -354,31 +366,35 @@ export function CategoryColumns({
         label={t`Categories`}
         className="w-44"
         rows={names}
-        current={category.id}
-        start={Math.max(0, at)}
-        onActive={onCategory}
+        current={category}
+        start={Math.max(
+          0,
+          names.findIndex((c) => c.id === category)
+        )}
+        onActive={(id) => {
+          setLeft(undefined);
+          if (id !== category) onPlace([id]);
+        }}
         onPick={openCategory}
         onHold={holdCategory}
         onLeft={() => void move('left')}
         onRight={openCategory}
         onUp={onLeaveUp}
       />
-      <div className="flex w-52 min-w-0 xl:w-56">
+      <div className="flex w-56 min-w-0 xl:w-64">
         {rows.length > 0 && (
           <NameList
-            key={category.id}
+            key={placeText(place)}
             name="entries"
-            label={category.name}
+            label={(inner ?? outer)!.name}
             className="flex-1"
             rows={rows}
-            current={group}
-            start={shown < 0 ? firstRow(rows) : shown}
-            onPick={(id) => onGroup(id, category.id)}
+            current={current}
+            start={start}
+            onPick={(id) => pickEntry(id)}
             onHold={holdEntry}
-            onLeft={() => focusColumn('categories')}
-            onRight={(id) =>
-              id === group ? onChannels() : onGroup(id, category.id)
-            }
+            onLeft={() => (inner ? goBack() : focusColumn('categories'))}
+            onRight={(id) => pickEntry(id, true)}
             onUp={onLeaveUp}
           />
         )}

@@ -730,7 +730,6 @@ msgid "All"
 msgstr "All"
 
 #: src/app/home/page.tsx
-#: src/features/live-tv/categories.ts
 #: src/features/live-tv/live-tv.ts
 msgid "All channels"
 msgstr "All channels"
@@ -1149,10 +1148,6 @@ msgstr "Built-in player"
 msgid "Buttons, progress bars and highlights."
 msgstr "Buttons, progress bars and highlights."
 
-#: src/features/live-tv/categories.ts
-msgid "By sport"
-msgstr "By sport"
-
 #: src/lib/streams/index.ts
 msgid "Bytes already played were wrong"
 msgstr "Bytes already played were wrong"
@@ -1273,10 +1268,6 @@ msgstr "Channel up"
 #: src/features/player/options.tsx
 msgid "Channels"
 msgstr "Channels"
-
-#: src/features/live-tv/categories.ts
-msgid "Channels by country"
-msgstr "Channels by country"
 
 #: src/app/live-tv/page.tsx
 msgid "Channels show here once your setup has an addon with live TV."
@@ -2158,10 +2149,6 @@ msgstr "Esc"
 #: src/app/settings/audio.tsx
 msgid "Evens out loud and quiet scenes, for listening at a low volume. Not for sound passed through."
 msgstr "Evens out loud and quiet scenes, for listening at a low volume. Not for sound passed through."
-
-#: src/features/live-tv/categories.ts
-msgid "Events"
-msgstr "Events"
 
 #: src/app/item/_components/details.tsx
 msgid "Every {list}"
@@ -3927,10 +3914,6 @@ msgstr "Original"
 msgid "Original language"
 msgstr "Original language"
 
-#: src/features/live-tv/categories.ts
-msgid "Other"
-msgstr "Other"
-
 #: src/lib/playback/player-choice.ts
 msgid "Other app"
 msgstr "Other app"
@@ -3942,6 +3925,10 @@ msgstr "Other countries"
 #: src/features/remote/remote-sheet.tsx
 msgid "Other devices"
 msgstr "Other devices"
+
+#: src/features/live-tv/categories.ts
+msgid "Other events"
+msgstr "Other events"
 
 #: src/app/settings/theme.tsx
 msgid "Other pages, such as settings"
@@ -4177,7 +4164,6 @@ msgid "Pink"
 msgstr "Pink"
 
 #: src/app/live-tv/_components/categories.tsx
-#: src/features/live-tv/categories.ts
 msgid "Pinned"
 msgstr "Pinned"
 
@@ -5607,6 +5593,10 @@ msgstr "Sport"
 #: src/features/live-tv/categories.ts
 msgid "Sports"
 msgstr "Sports"
+
+#: src/features/live-tv/categories.ts
+msgid "Sports channels"
+msgstr "Sports channels"
 
 #: src/app/settings/apps.tsx
 msgid "Stable"

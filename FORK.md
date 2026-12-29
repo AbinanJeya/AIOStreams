@@ -85,14 +85,14 @@ desktop-app changes, built on GitHub Actions.
   of every group whose name matches (`foundGroup` in `features/live-tv/live-tv.ts` in
   `packages/web/src`). The server does the searching, and AIOMetadata answers with 100 at most.
 - **Live TV categories.** A server with 30 groups or more gets them sorted by their names, as IPTV
-  providers write them (`CA| TSN SPORT`), in `features/live-tv/categories.ts`: sports by kind, events,
-  films, kids, news, music, documentaries, 24/7 and countries. The channel list shows them in two
-  columns before the channels (`app/live-tv/_components/categories.tsx`); the guide and phones have
-  them in the group menu. A group can be in several, and all stay in All groups. A sport also gets the
-  channels a search for its name finds. Lists leave out event channels with nothing on and put those
-  whose match is over last. Holding OK, or a right click, pins an entry to the first column, and the
-  pinned countries (Canada, US, UK and Asia to begin with) come first in each list; pins follow the
-  profile (`livePins`).
+  providers write them (`CA| TSN SPORT`), in `features/live-tv/categories.ts`: sports by kind, films,
+  kids, news, music, documentaries, 24/7 and countries. A category holds the provider's own groups,
+  never a list merged from them; one group can be in several, and all of them are in All groups. The
+  channel list shows them in two columns before the channels (`app/live-tv/_components/categories.tsx`);
+  the guide and phones have them in the group menu. A group of event channels opened from a category
+  leaves out those with nothing on and puts those whose match is over last. Holding OK, or a right
+  click, pins a group or category to the first column, and the pinned countries (Canada, US, UK and
+  Asia to begin with) come first in each list; pins follow the profile (`livePins`).
 - **Favourites, Watchlist and Watched.** Three pages, each with its own button. Watchlist is what
   was added to it (the server's favourites, with any a tracker's watchlist lists) and not started
   yet; its second tab, Watching, is what was started, added or not, without dropped shows; Watched

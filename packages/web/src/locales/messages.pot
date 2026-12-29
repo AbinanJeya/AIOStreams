@@ -729,7 +729,6 @@ msgid "All"
 msgstr ""
 
 #: src/app/home/page.tsx
-#: src/features/live-tv/categories.ts
 #: src/features/live-tv/live-tv.ts
 msgid "All channels"
 msgstr ""
@@ -1148,10 +1147,6 @@ msgstr ""
 msgid "Buttons, progress bars and highlights."
 msgstr ""
 
-#: src/features/live-tv/categories.ts
-msgid "By sport"
-msgstr ""
-
 #: src/lib/streams/index.ts
 msgid "Bytes already played were wrong"
 msgstr ""
@@ -1271,10 +1266,6 @@ msgstr ""
 #: src/features/player/live.tsx
 #: src/features/player/options.tsx
 msgid "Channels"
-msgstr ""
-
-#: src/features/live-tv/categories.ts
-msgid "Channels by country"
 msgstr ""
 
 #: src/app/live-tv/page.tsx
@@ -2156,10 +2147,6 @@ msgstr ""
 
 #: src/app/settings/audio.tsx
 msgid "Evens out loud and quiet scenes, for listening at a low volume. Not for sound passed through."
-msgstr ""
-
-#: src/features/live-tv/categories.ts
-msgid "Events"
 msgstr ""
 
 #: src/app/item/_components/details.tsx
@@ -3926,10 +3913,6 @@ msgstr ""
 msgid "Original language"
 msgstr ""
 
-#: src/features/live-tv/categories.ts
-msgid "Other"
-msgstr ""
-
 #: src/lib/playback/player-choice.ts
 msgid "Other app"
 msgstr ""
@@ -3940,6 +3923,10 @@ msgstr ""
 
 #: src/features/remote/remote-sheet.tsx
 msgid "Other devices"
+msgstr ""
+
+#: src/features/live-tv/categories.ts
+msgid "Other events"
 msgstr ""
 
 #: src/app/settings/theme.tsx
@@ -4176,7 +4163,6 @@ msgid "Pink"
 msgstr ""
 
 #: src/app/live-tv/_components/categories.tsx
-#: src/features/live-tv/categories.ts
 msgid "Pinned"
 msgstr ""
 
@@ -5605,6 +5591,10 @@ msgstr ""
 
 #: src/features/live-tv/categories.ts
 msgid "Sports"
+msgstr ""
+
+#: src/features/live-tv/categories.ts
+msgid "Sports channels"
 msgstr ""
 
 #: src/app/settings/apps.tsx

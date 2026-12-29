@@ -2,7 +2,13 @@ import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
 import React from 'react';
 import { settings, useSetting } from '@/lib/settings';
-import { ALL, FAVOURITES, RECENT, type ChannelGroup } from './live-tv';
+import {
+  ALL,
+  FAVOURITES,
+  RECENT,
+  eventGroup,
+  type ChannelGroup,
+} from './live-tv';
 
 /**
  * Fork only. The server's groups sorted into categories by what their names
@@ -10,32 +16,23 @@ import { ALL, FAVOURITES, RECENT, type ChannelGroup } from './live-tv';
  * group is in every category that suits it, and all of them stay as they were.
  */
 
-/** Where an entry's channels come from: a group, `events` where each is named after its match, or the channels a search finds whose names `like` suits. */
-export type Source =
-  { group: string; events?: boolean } | { find: string; like: RegExp };
-
 export interface Entry {
   id: string;
-  /** Within its category. */
+  /** Within what holds it. */
   name: string;
   /** On its own. */
   title: string;
-  /** Missing for one of the page's own groups or the server's. */
-  sources?: Source[];
-}
-
-export interface Category {
-  id: string;
-  name: string;
-  sections: { title?: string; entries: Entry[] }[];
-  /** Opens this at once, having nothing to choose from. */
-  entry?: Entry;
+  /** The entries of a category, or of one inside it; missing for a group. */
+  inside?: Entry[];
 }
 
 export interface Categories {
-  list: Category[];
+  list: Entry[];
+  /** A group by its id here. */
   find(id: string): Entry | undefined;
 }
+
+const ALL_GROUPS = 'groups';
 
 /** Fewer groups than this need no categories. */
 const SORTED_FROM = 30;
@@ -114,8 +111,6 @@ interface Sport {
   id: string;
   name(): string;
   like: RegExp;
-  /** Searched for in every group, as many hold more than one sport. */
-  find: string[];
 }
 
 const SPORTS: Sport[] = [
@@ -123,69 +118,56 @@ const SPORTS: Sport[] = [
     id: 'soccer',
     name: () => t`Soccer`,
     like: /SOCCER|FUTBOL|\bFIFA|\bUEFA|\bMLS\b|\bLIGUE ?1|\bLA ?LIGA|\bLIGA\b|\bSERIE ?A\b|BUNDESLIGA|PREMIER LEAGUE|\bE[PF]L\b|EREDIVISIE|CHAMPIONS LEAGUE|CHAMPIONSHIP PPV|\bCOPA\b|\bRFEF\b|\bFFF\b/,
-    // eslint-disable-next-line lingui/no-unlocalized-strings -- what names say
-    find: ['soccer', 'premier league', 'MLS'],
   },
   {
     id: 'basketball',
     name: () => t`Basketball`,
     like: /\bW?NBA\b|\bNCAAB\b|MARCH MADNESS|BASKET|BALONCESTO|EUROLEAGUE/,
-    find: ['NBA', 'basketball'],
   },
   {
     id: 'football',
     name: () => t`American football`,
     like: /\bNFL\b|\bNCAAF\b|\bCFL\b|COLLEGE FOOTBALL|FLOFOOTBALL/,
-    // eslint-disable-next-line lingui/no-unlocalized-strings -- what names say
-    find: ['NFL', 'college football'],
   },
   {
     id: 'hockey',
     name: () => t`Hockey`,
     like: /\b(?:NHL|WHL|OHL|QMJHL|AHL|SHL|KHL)\b|HOCKEY|ISHOCKEY/,
-    find: ['NHL', 'hockey'],
   },
   {
     id: 'baseball',
     name: () => t`Baseball`,
     like: /\bMLB\b|\bMILB\b|BASEBALL/,
-    find: ['MLB', 'baseball'],
   },
   {
     id: 'fighting',
     name: () => t`UFC and boxing`,
     like: /\bUFC\b|\bWWE\b|\bAEW\b|\bMMA\b|BOXING|\bBOXEO\b|WRESTL|GRAPPLING|FIGHT/,
-    find: ['UFC', 'WWE', 'boxing'],
   },
   {
     id: 'motorsport',
     name: () => t`Motorsport`,
     like: /\bF1\b|FORMULA ?[1E]\b|MOTO ?GP|NASCAR|INDYCAR|SUPERCROSS|DIRTVISION|FLO ?RACING|MOTORSPORT/,
-    find: ['F1', 'NASCAR', 'MotoGP'],
   },
   {
     id: 'tennis',
     name: () => t`Tennis`,
     like: /TENNIS|\bATP\b|\bWTA\b/,
-    find: ['tennis'],
   },
   {
     id: 'golf',
     name: () => t`Golf`,
     like: /\bGOLF\b|\bPGA\b|THE MASTERS/,
-    find: ['golf', 'PGA'],
   },
   {
     id: 'cricket',
     name: () => t`Cricket`,
     like: /CRICKET|\bIPL\b|\bWILLOW\b/,
-    find: ['cricket', 'willow'],
   },
   {
     id: 'rugby',
     name: () => t`Rugby`,
     like: /RUGBY|\bNRL\b|\bAFL\b/,
-    find: ['rugby', 'NRL'],
   },
 ];
 
@@ -222,14 +204,7 @@ const TOPICS: Topic[] = [
   },
 ];
 
-const from = (g: { id: string; text: string }): Source => ({
-  group: g.id,
-  events: EVENTS.test(g.text),
-});
-
 const COUNTRY = 'country:';
-const EVENT = 'event:';
-const ALWAYS = 'always:';
 
 interface Sorted extends ChannelGroup {
   text: string;
@@ -246,9 +221,9 @@ function sort(groups: ChannelGroup[], pins: string[]): Categories {
     const at = code ? pinned.indexOf(code) : -1;
     return at < 0 ? pinned.length : at;
   };
-  const own = new Map(groups.map((g) => [g.id, g]));
+  const own = groups.filter((g) => [FAVOURITES, RECENT, ALL].includes(g.id));
   const known = groups
-    .filter((g) => g.id !== FAVOURITES && g.id !== RECENT && g.id !== ALL)
+    .filter((g) => !own.includes(g))
     .map((g): Sorted => {
       const text = plain(g.name);
       const code = CODE.exec(text)?.[1];
@@ -262,32 +237,20 @@ function sort(groups: ChannelGroup[], pins: string[]): Categories {
     });
   // Your own countries come first in every list; sorting keeps the provider's order otherwise.
   const ranked = [...known].sort((a, b) => rank(a.code) - rank(b.code));
-  const found = new Map<string, Entry>();
-  const entry = (made: Entry) => {
-    if (!found.has(made.id)) found.set(made.id, made);
-    return found.get(made.id)!;
+
+  const every = new Map<string, Entry>();
+  const entry = (made: Entry): Entry => {
+    if (!every.has(made.id)) every.set(made.id, made);
+    return made;
   };
-  const whole = (g: ChannelGroup, name = g.name) =>
-    entry({ id: g.id, name, title: g.name });
-  const tidied = (prefix: string, g: Sorted) =>
-    entry({
-      id: prefix + g.id,
-      name: g.name,
-      title: g.name,
-      sources: [from(g)],
-    });
-  const byCountry = (id: string, name: string, list: Sorted[]) => {
-    const codes = [...new Set(list.map((g) => g.code))];
-    return codes.map((code) => {
-      const country = code ? countryName(code)! : t`Other`;
-      return entry({
-        id: `${id}:${code ?? ''}`,
-        name: country,
-        title: `${name} · ${country}`,
-        sources: list.filter((g) => g.code === code).map(from),
-      });
-    });
-  };
+  const whole = (g: ChannelGroup) =>
+    entry({ id: g.id, name: g.name, title: g.name });
+  const group = (g: Sorted) =>
+    EVENTS.test(g.text)
+      ? entry({ id: eventGroup(g.id), name: g.name, title: g.name })
+      : whole(g);
+  const folder = (id: string, name: string, inside: Entry[]): Entry[] =>
+    inside.length ? [entry({ id, name, title: name, inside })] : [];
 
   const sportOf = (g: Sorted) =>
     SPORTS.find((s) => s.like.test(g.text))?.id ??
@@ -297,115 +260,77 @@ function sort(groups: ChannelGroup[], pins: string[]): Categories {
         ? 'football'
         : 'soccer'
       : undefined);
-  const films = (g: Sorted) => FILMS.test(g.text);
-  const sports = SPORTS.map((sport) =>
-    entry({
-      id: `sport:${sport.id}`,
-      name: sport.name(),
-      title: sport.name(),
-      sources: [
-        ...ranked.filter((g) => sportOf(g) === sport.id).map(from),
-        ...sport.find.map((find) => ({ find, like: sport.like })),
-      ],
-    })
-  );
-  const mixed = ranked.filter(
-    (g) => !EVENTS.test(g.text) && !films(g) && SPORTY.test(g.text)
-  );
-  const events = ranked.filter((g) => EVENTS.test(g.text) && !films(g));
-  const always = ranked.filter((g) => ALWAYS_ON.test(g.text));
-
-  const countryCategory = (code: string): Category => {
-    const name = countryName(code)!;
-    const inside = known.filter((g) => g.code === code);
-    return {
-      id: COUNTRY + code,
-      name,
-      sections: [
-        {
-          entries: [
-            entry({
-              id: COUNTRY + code,
-              name: t`All channels`,
-              title: name,
-              sources: inside.map(from),
-            }),
-            ...inside.map((g) => ({ ...whole(g), name: g.short })),
-          ],
-        },
-      ],
-    };
-  };
+  const mixed = ranked.filter((g) => !sportOf(g) && !FILMS.test(g.text));
+  const country = (code: string) =>
+    folder(
+      COUNTRY + code,
+      countryName(code)!,
+      known
+        .filter((g) => g.code === code)
+        .map((g) => ({ ...group(g), name: g.short }))
+    );
   const codes = [...new Set(known.flatMap((g) => g.code ?? []))];
-  const mine = pinned.filter((code) => codes.includes(code));
-  const others = codes
-    .filter((code) => !pinned.includes(code))
-    .map((code) => countryCategory(code).sections[0].entries[0])
-    .map((e) => ({ ...e, name: e.title }))
-    .sort((a, b) => a.name.localeCompare(b.name, i18n.locale));
 
-  const straight = (e: Entry): Category => ({
-    id: `pin:${e.id}`,
-    name: e.title,
-    sections: [],
-    entry: e,
-  });
-  const category = (
-    id: string,
-    name: string,
-    ...sections: Category['sections']
-  ): Category[] => {
-    const filled = sections.filter((s) => s.entries.length);
-    return filled.length ? [{ id, name, sections: filled }] : [];
-  };
-
-  const topics = [
-    ...category(
-      'sports',
-      t`Sports`,
-      { title: t`By sport`, entries: sports },
-      {
-        title: t`Channels by country`,
-        entries: byCountry('sports', t`Sports`, mixed),
-      }
-    ),
-    ...category('events', t`Events`, {
-      entries: events.map((g) => tidied(EVENT, g)),
-    }),
+  const sorted = [
+    ...folder('sports', t`Sports`, [
+      ...SPORTS.flatMap((sport) =>
+        folder(
+          `sport:${sport.id}`,
+          sport.name(),
+          ranked.filter((g) => sportOf(g) === sport.id).map(group)
+        )
+      ),
+      ...folder(
+        'sport:channels',
+        t`Sports channels`,
+        mixed
+          .filter((g) => !EVENTS.test(g.text) && SPORTY.test(g.text))
+          .map(group)
+      ),
+      ...folder(
+        'sport:events',
+        t`Other events`,
+        mixed.filter((g) => EVENTS.test(g.text)).map(group)
+      ),
+    ]),
     ...TOPICS.flatMap((topic) =>
-      category(topic.id, topic.name(), {
-        entries: byCountry(
-          topic.id,
-          topic.name(),
-          ranked.filter((g) => topic.like.test(g.text))
-        ),
-      })
+      folder(
+        topic.id,
+        topic.name(),
+        ranked.filter((g) => topic.like.test(g.text)).map(group)
+      )
     ),
-    ...category('always', t`24/7`, {
-      entries: always.map((g) => tidied(ALWAYS, g)),
-    }),
+    ...folder(
+      'always',
+      t`24/7`,
+      ranked.filter((g) => ALWAYS_ON.test(g.text)).map(group)
+    ),
+    ...pinned.filter((code) => codes.includes(code)).flatMap(country),
+    ...folder(
+      'countries',
+      t`Other countries`,
+      codes
+        .filter((code) => !pinned.includes(code))
+        .flatMap(country)
+        .sort((a, b) => a.name.localeCompare(b.name, i18n.locale))
+    ),
+    ...folder(ALL_GROUPS, t`All groups`, [
+      ...own.filter((g) => g.id === ALL).map(whole),
+      ...known.map(whole),
+    ]),
   ];
-  const countries = [
-    ...mine.map(countryCategory),
-    ...category('countries', t`Other countries`, { entries: others }),
-  ];
-  const everything = category(ALL, t`All groups`, {
-    entries: [ALL, ...known.map((g) => g.id)].flatMap((id) => {
-      const group = own.get(id);
-      return group ? [whole(group)] : [];
-    }),
-  });
-  const first = [FAVOURITES, RECENT].flatMap((id) => {
-    const group = own.get(id);
-    return group ? [{ ...straight(whole(group)), id }] : [];
-  });
-  const picked = pins.flatMap((id) => {
-    const e = id.startsWith(COUNTRY) ? undefined : found.get(id);
-    return e ? [straight(e)] : [];
-  });
   return {
-    list: [...first, ...picked, ...topics, ...countries, ...everything],
-    find: (id) => found.get(id),
+    list: [
+      ...own.filter((g) => g.id !== ALL).map(whole),
+      ...pins.flatMap((id) =>
+        id.startsWith(COUNTRY) ? [] : (every.get(id) ?? [])
+      ),
+      ...sorted,
+    ],
+    find: (id) => {
+      const found = every.get(id);
+      return found?.inside ? undefined : found;
+    },
   };
 }
 
@@ -418,42 +343,39 @@ export function useCategories(groups: ChannelGroup[]): Categories | undefined {
   );
 }
 
-/** For a menu: what is sorted, without the groups themselves, which it lists below. */
-export function sortedSections(
-  categories: Categories | undefined,
-  pins: string[]
-): { title: string; entries: Entry[] }[] {
-  if (!categories) return [];
-  const { list, find } = categories;
-  const seen = new Set<string>();
-  const fresh = (entries: Entry[]) =>
-    entries.filter((e) => e.sources && !seen.has(e.id) && seen.add(e.id));
-  return [
-    { title: t`Pinned`, entries: fresh(pins.flatMap((id) => find(id) ?? [])) },
-    ...list
-      .filter((c) => c.id !== 'events' && c.id !== 'always')
-      .filter((c) => !c.id.startsWith(COUNTRY))
-      .map((c) => ({
-        title: c.name,
-        entries: fresh(c.sections.flatMap((s) => s.entries)),
-      })),
-  ].filter((s) => s.entries.length);
+/** What is open in the columns: a category, and one inside it where that is. */
+export type Place = [category: string, inside?: string];
+
+export const placeText = (place: Place) => place.join('>');
+
+/** The place's own entries; nothing for a group or a place that is gone. */
+export function openedAt({ list }: Categories, [category, inside]: Place) {
+  const outer = list.find((c) => c.id === category);
+  const inner = inside
+    ? outer?.inside?.find((e) => e.id === inside && e.inside)
+    : undefined;
+  return { outer, inner };
 }
 
-const isIn = (category: Category, id: string) =>
-  category.entry
-    ? category.entry.id === id
-    : category.sections.some((s) => s.entries.some((e) => e.id === id));
-
-/** The category to show an entry in: the one it was opened from, if it is there, else the first with it. */
-export const categoryOf = (
-  { list }: Categories,
+/** Where to show a group: the place it was opened from, if it is still there, else the first with it. */
+export function placeOf(
+  categories: Categories,
   id: string,
   from: string | null
-): Category =>
-  list.find((c) => c.id === from && isIn(c, id)) ??
-  list.find((c) => isIn(c, id)) ??
-  list[0];
+): Place {
+  const places = categories.list.flatMap((c): Place[] => [
+    ...(c.id === id || c.inside?.some((e) => e.id === id)
+      ? [[c.id] as Place]
+      : []),
+    ...(c.inside ?? [])
+      .filter((e) => e.inside?.some((g) => g.id === id))
+      .map((e): Place => [c.id, e.id]),
+  ]);
+  return (
+    places.find((place) => placeText(place) === from) ??
+    places[0] ?? [categories.list[0].id]
+  );
+}
 
 /** An event channel with nothing on it. */
 const EMPTY =
@@ -500,11 +422,10 @@ function eventDay(name: string, now: number): number | undefined {
     .find((day) => day < now + AHEAD_DAYS * DAY_MS);
 }
 
-/** Whether a channel in a category is worth showing, and where: `live` first, `over` last. */
+/** Whether an event group's channel is worth showing, and where: `live` first, `over` last. */
 export function standing(
   name: string,
-  now: number,
-  events = false
+  now: number
 ): 'live' | 'on' | 'over' | 'empty' {
   if (EMPTY.test(name)) return 'empty';
   const day = eventDay(name, now);
@@ -512,10 +433,8 @@ export function standing(
   if (
     ENDED.test(name) ||
     (day !== undefined && day + OVER_AFTER_MS < now) ||
-    (events && unnamed(name))
+    unnamed(name)
   )
     return 'over';
   return LIVE.test(name) ? 'live' : 'on';
 }
-
-export const suits = (name: string, like: RegExp) => like.test(plain(name));

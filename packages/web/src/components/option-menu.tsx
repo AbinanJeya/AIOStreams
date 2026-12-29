@@ -1,6 +1,12 @@
 import React from 'react';
+import { flushSync } from 'react-dom';
 import { t } from '@lingui/core/macro';
-import { LuCheck, LuSearch } from 'react-icons/lu';
+import {
+  LuCheck,
+  LuChevronLeft,
+  LuChevronRight,
+  LuSearch,
+} from 'react-icons/lu';
 import { cn } from '@aiostreams/ui/core/styling';
 import { haptic } from '@/lib/hosts';
 import { GrowMenu } from './grow-menu';
@@ -9,6 +15,8 @@ export interface MenuOption<T> {
   value: T;
   label: string;
   note?: string;
+  /** Fork: opens these in the menu's place, rather than being picked. */
+  into?: MenuSection<T>[];
 }
 
 export interface MenuSection<T> {
@@ -33,6 +41,20 @@ const folded = (text: string) =>
     .replace(/\p{Diacritic}/gu, '')
     .toLowerCase();
 
+/** Fork: every option, with those inside others, once by its label. */
+function allOf<T>(sections: MenuSection<T>[]): MenuOption<T>[] {
+  const found = new Map<string, MenuOption<T>>();
+  const read = (list: MenuSection<T>[]) => {
+    for (const { options } of list)
+      for (const option of options) {
+        if (!found.has(option.label)) found.set(option.label, option);
+        if (option.into) read(option.into);
+      }
+  };
+  read(sections);
+  return [...found.values()];
+}
+
 const heightOf = <T,>(row: Row<T>) => ('title' in row ? TITLE_REM : OPTION_REM);
 
 export function OptionMenu<T>({
@@ -41,7 +63,7 @@ export function OptionMenu<T>({
   onClose,
   label,
   head,
-  sections,
+  sections: top,
   value,
   onPick,
 }: {
@@ -57,14 +79,34 @@ export function OptionMenu<T>({
   const [query, setQuery] = React.useState('');
   const field = React.useRef<HTMLInputElement>(null);
   React.useEffect(() => {
-    if (!open) setQuery('');
+    if (!open) {
+      setQuery('');
+      setPath([]);
+    }
   }, [open]);
+  const [path, setPath] = React.useState<MenuOption<T>[]>([]);
+  const body = React.useRef<HTMLDivElement>(null);
+  const sections = path.at(-1)?.into ?? top;
+  const nested = top.some((s) => s.options.some((o) => o.into));
+  const follow = (next: MenuOption<T>[]) => {
+    flushSync(() => {
+      setPath(next);
+      setQuery('');
+    });
+    body.current
+      ?.querySelector<HTMLElement>('[data-ui=menu-option]')
+      ?.focus({ preventScroll: true });
+  };
   const searchable =
-    sections.reduce((n, s) => n + s.options.length, 0) > SEARCH_FROM;
+    nested || sections.reduce((n, s) => n + s.options.length, 0) > SEARCH_FROM;
   const wanted = folded(query.trim());
+  const everything = React.useMemo(
+    (): MenuSection<T>[] | null => (nested ? [{ options: allOf(top) }] : null),
+    [nested, top]
+  );
   const rows = React.useMemo(
     () =>
-      sections.flatMap((s): Row<T>[] => {
+      ((wanted && everything) || sections).flatMap((s): Row<T>[] => {
         const options = wanted
           ? s.options.filter((o) => folded(o.label).includes(wanted))
           : s.options;
@@ -74,7 +116,7 @@ export function OptionMenu<T>({
           ...options.map((option) => ({ option })),
         ];
       }),
-    [sections, wanted]
+    [sections, everything, wanted]
   );
   return (
     <GrowMenu
@@ -85,6 +127,7 @@ export function OptionMenu<T>({
       head={head}
     >
       <div
+        ref={body}
         className="flex min-h-0 flex-col"
         onKeyDown={(e) => {
           const typed =
@@ -113,13 +156,26 @@ export function OptionMenu<T>({
             <div className="mx-3 my-1 h-px flex-none bg-white/10" />
           </>
         )}
+        {!wanted && path.length > 0 && (
+          <button
+            type="button"
+            data-ui="menu-back"
+            data-focus="own"
+            onClick={() => follow(path.slice(0, -1))}
+            className="flex h-10 flex-none items-center gap-3 rounded-full pe-5 ps-3 text-start font-semibold transition-colors hover:bg-white/10 focus-visible:bg-white/20"
+          >
+            <LuChevronLeft className="size-4 flex-none rtl:-scale-x-100" />
+            <span className="truncate">{path.at(-1)!.label}</span>
+          </button>
+        )}
         <MenuRows
-          key={wanted}
+          key={`${path.length}:${path.at(-1)?.label}:${wanted}`}
           rows={rows}
           value={value}
-          onPick={(picked) => {
+          onPick={(option) => {
             haptic('selection');
-            onPick(picked);
+            if (option.into) return follow([...(wanted ? [] : path), option]);
+            onPick(option.value);
             onClose();
           }}
         />
@@ -140,7 +196,7 @@ function MenuRows<T>({
 }: {
   rows: Row<T>[];
   value: T;
-  onPick(value: T): void;
+  onPick(option: MenuOption<T>): void;
 }) {
   const windowed = rows.length > WINDOW_FROM;
   const scroller = React.useRef<HTMLDivElement>(null);
@@ -238,7 +294,7 @@ function MenuButton<T>({
 }: {
   option: MenuOption<T>;
   picked: boolean;
-  onPick(value: T): void;
+  onPick(option: MenuOption<T>): void;
 }) {
   return (
     <button
@@ -246,7 +302,7 @@ function MenuButton<T>({
       data-ui="menu-option"
       data-focus="own"
       aria-current={picked || undefined}
-      onClick={() => onPick(option.value)}
+      onClick={() => onPick(option)}
       className={cn(
         'flex w-full items-center gap-3 rounded-full pe-5 ps-3 text-start transition-colors hover:bg-white/10 focus-visible:bg-white/20',
         picked && 'font-semibold'
@@ -257,6 +313,9 @@ function MenuButton<T>({
       <span className="min-w-0 flex-1 truncate">{option.label}</span>
       {option.note && (
         <span className="text-sm text-[--muted]">{option.note}</span>
+      )}
+      {option.into && (
+        <LuChevronRight className="size-4 flex-none text-[--muted] rtl:-scale-x-100" />
       )}
     </button>
   );

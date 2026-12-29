@@ -27,6 +27,7 @@ import {
   rememberView,
   setLineup,
   startOf,
+  totalOf,
   caughtUp,
   channelsOf,
   useChannelByNumber,
@@ -38,11 +39,12 @@ import {
   type LiveView,
 } from '@/features/live-tv/live-tv';
 import {
-  categoryOf,
-  sortedSections,
+  placeOf,
+  placeText,
   useCategories,
+  type Entry,
+  type Place,
 } from '@/features/live-tv/categories';
-import { settings, useSetting } from '@/lib/settings';
 import { airTime, dayLabel } from '@/lib/format';
 import { toast } from '@/lib/toast';
 import { lastVersions } from '@/lib/playback/sources';
@@ -65,7 +67,7 @@ import {
 } from '@/components/shell/page';
 import { FilterChip } from '@/components/filter-bar';
 import { PillTabs } from '@/components/pill-tabs';
-import type { MenuSection } from '@/components/option-menu';
+import type { MenuOption, MenuSection } from '@/components/option-menu';
 import { TitlePicker } from '@/components/shell/title-picker';
 import { useVersionPicker } from '@/features/versions/version-picker';
 import {
@@ -100,6 +102,12 @@ const PAGE = cn(
   PAGE_TOP,
   FIT_WINDOW
 );
+
+const entryOption = (e: Entry): MenuOption<string> => ({
+  value: e.id,
+  label: e.title,
+  into: e.inside && [{ options: e.inside.map(entryOption) }],
+});
 
 const midnight = (at: number) => new Date(at).setHours(0, 0, 0, 0);
 
@@ -161,26 +169,23 @@ export function LiveTvPage({
     setSearchedFor(sought);
     if (!sought && settled.length >= SEARCH_FROM) setTyped('');
   }
-  const pages = useChannelPages(group, {
-    // A sorted entry, whose id no group has the like of, waits for its sources.
-    enabled:
-      !!view.data && (!!sought || !chosen.includes(':') || !groupsLoading),
-    sources: categories?.find(group)?.sources,
-  });
-  const [pins] = useSetting(settings.interface.livePins);
+  const pages = useChannelPages(group, { enabled: !!view.data });
+  const sortedOptions = React.useMemo(
+    () =>
+      categories?.list.filter((e) => !OWN_GROUPS.has(e.id)).map(entryOption),
+    [categories]
+  );
   const [openedFrom, setOpenedFrom] = React.useState(lastCategory);
-  /** The category the keys are on, before anything in it is opened. */
-  const [browsed, setBrowsed] = React.useState<string | null>(null);
-  const category =
-    categories &&
-    (categories.list.find((c) => c.id === browsed) ??
-      categoryOf(categories, chosen, openedFrom));
+  /** What the keys opened in the columns, before a group is chosen there. */
+  const [browsed, setBrowsed] = React.useState<Place | null>(null);
+  const opened =
+    categories && (browsed ?? placeOf(categories, chosen, openedFrom));
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = pages;
   const channels = React.useMemo(
     () => channelsOf(pages.data?.pages),
     [pages.data]
   );
-  const total = pages.data?.pages.at(-1)?.TotalRecordCount ?? channels.length;
+  const total = totalOf(pages.data?.pages);
   React.useEffect(() => setLineup(channels), [channels]);
   const now = useNow();
   const playback = titleOf(usePlayback());
@@ -427,13 +432,11 @@ export function LiveTvPage({
   const addonGroups = groups.filter((g) => !OWN_GROUPS.has(g.id));
   const groupSections: MenuSection<string>[] = [
     { options: groups.filter((g) => OWN_GROUPS.has(g.id)).map(option) },
-    ...sortedSections(categories, pins).map((s) => ({
-      title: s.title,
-      options: s.entries.map((e) => ({ value: e.id, label: e.title })),
-    })),
-    ...(addonGroups.length
-      ? [{ title: t`Groups`, options: addonGroups.map(option) }]
-      : []),
+    ...(sortedOptions
+      ? [{ options: sortedOptions }]
+      : addonGroups.length
+        ? [{ title: t`Groups`, options: addonGroups.map(option) }]
+        : []),
   ];
   const shownGroup = sought ? ALL : group;
   const groupName =
@@ -447,9 +450,9 @@ export function LiveTvPage({
       replace: true,
     });
   };
-  const enter = (next: string, from: string) => {
-    rememberCategory(from);
-    setOpenedFrom(from);
+  const enter = (next: string, from: Place) => {
+    rememberCategory(placeText(from));
+    setOpenedFrom(placeText(from));
     if (next === group) {
       setBrowsed(null);
       focusChannels();
@@ -458,7 +461,7 @@ export function LiveTvPage({
     entering.current = next;
     chooseGroup(next);
   };
-  const columns = wide && !!category;
+  const columns = wide && !!opened;
   const empty = !loading && !channels.length && !pages.hasNextPage && (
     <p className="p-4 text-[--muted]">
       {sought ? (
@@ -668,9 +671,9 @@ export function LiveTvPage({
         {columns && (
           <CategoryColumns
             categories={categories}
-            category={category}
+            place={opened}
             group={group}
-            onCategory={setBrowsed}
+            onPlace={setBrowsed}
             onGroup={enter}
             onChannels={focusChannels}
             onLeaveUp={leaveUp}
