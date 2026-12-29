@@ -81,6 +81,18 @@ desktop-app changes, built on GitHub Actions.
   Dockhand; print and deploy it again after changing `server.py`. The proxy sends the path prefix
   `/jellyfin/imdb-ratings` of AIOMetadata's address to `imdb-ratings:8080`. It answers only those
   signed in to that AIOMetadata, as IMDb's files are for personal use and not for publishing.
+- **Channel search.** Live TV has a search box, which narrows the guide or the list to the channels
+  of every group whose name matches (`foundGroup` in `features/live-tv/live-tv.ts` in
+  `packages/web/src`). The server does the searching, and AIOMetadata answers with 100 at most.
+- **Live TV categories.** A server with 30 groups or more gets them sorted by their names, as IPTV
+  providers write them (`CA| TSN SPORT`), in `features/live-tv/categories.ts`: sports by kind, events,
+  films, kids, news, music, documentaries, 24/7 and countries. The channel list shows them in two
+  columns before the channels (`app/live-tv/_components/categories.tsx`); the guide and phones have
+  them in the group menu. A group can be in several, and all stay in All groups. A sport also gets the
+  channels a search for its name finds. Lists leave out event channels with nothing on and put those
+  whose match is over last. Holding OK, or a right click, pins an entry to the first column, and the
+  pinned countries (Canada, US, UK and Asia to begin with) come first in each list; pins follow the
+  profile (`livePins`).
 - **Favourites, Watchlist and Watched.** Three pages, each with its own button. Watchlist is what
   was added to it (the server's favourites, with any a tracker's watchlist lists) and not started
   yet; its second tab, Watching, is what was started, added or not, without dropped shows; Watched

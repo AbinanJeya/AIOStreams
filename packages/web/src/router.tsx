@@ -110,10 +110,11 @@ const liveRoute = createRoute({
   validateSearch: (search: Record<string, unknown>) => ({
     group: search.group == null ? undefined : String(search.group),
     view: search.view == null ? undefined : String(search.view),
+    find: search.find == null ? undefined : String(search.find),
   }),
   staticData: {
     page: ({ search }) => (
-      <LiveTvPage group={search.group} view={search.view} />
+      <LiveTvPage group={search.group} view={search.view} find={search.find} />
     ),
   },
 });

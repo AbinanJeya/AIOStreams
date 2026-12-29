@@ -1,9 +1,12 @@
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import React from 'react';
+import { BiSearch } from 'react-icons/bi';
 import { cn } from '@aiostreams/ui/core/styling';
+import { useDebounce } from '@aiostreams/ui/hooks/debounce';
 import { useMediaQuery } from '@aiostreams/ui/hooks/media-query';
 import { Skeleton } from '@aiostreams/ui/skeleton';
+import { TextInput } from '@aiostreams/ui/text-input';
 import { LuffyError } from '@aiostreams/ui/shared/luffy-error';
 import { tvLayout } from '@/lib/device';
 import { useLiveTvView } from '@/lib/jellyfin/queries';
@@ -13,15 +16,19 @@ import {
   RECENT,
   airingAt,
   endOf,
+  foundGroup,
+  lastCategory,
   lastGroup,
   lastChannelId,
   lastView,
   rememberChannel,
+  rememberCategory,
   rememberGroup,
   rememberView,
   setLineup,
   startOf,
   caughtUp,
+  channelsOf,
   useChannelByNumber,
   useChannelGroups,
   useGuideRange,
@@ -30,6 +37,12 @@ import {
   useNow,
   type LiveView,
 } from '@/features/live-tv/live-tv';
+import {
+  categoryOf,
+  sortedSections,
+  useCategories,
+} from '@/features/live-tv/categories';
+import { settings, useSetting } from '@/lib/settings';
 import { airTime, dayLabel } from '@/lib/format';
 import { toast } from '@/lib/toast';
 import { lastVersions } from '@/lib/playback/sources';
@@ -65,9 +78,12 @@ import {
   Preview,
   ProgrammeDetails,
 } from './_components/channel-details';
+import { CategoryColumns } from './_components/categories';
 import { Guide, GuidePlaceholder, programmeAt } from './_components/guide';
 
 const WIDE = '(min-width: 1024px)';
+/** Room for the categories' columns, the channels and what is on one. */
+const ROOMY = '(min-width: 1280px)';
 const OWN_GROUPS = new Set([FAVOURITES, RECENT, ALL]);
 /** How many more pages a typed number, or a return, loads to find its channel. */
 const NUMBER_PAGES = 20;
@@ -76,6 +92,8 @@ const DAY_MS = 86_400_000;
 const GUIDE_DAYS = 7;
 /** Moving through the list waits this long before the details follow. */
 const DETAILS_DELAY_MS = 150;
+const SEARCH_AFTER_MS = 300;
+const SEARCH_FROM = 2;
 
 const PAGE = cn(
   'relative z-[1] flex flex-col gap-4 px-4 lg:ps-0 lg:pe-10',
@@ -107,22 +125,59 @@ function dayOffsets(
 export function LiveTvPage({
   group: requested,
   view: requestedView,
+  find: sought = '',
 }: {
   group?: string;
   view?: string;
+  /** Fork: what the channels of every group are searched for. */
+  find?: string;
 }) {
   const view = useLiveTvView();
   const { groups, isLoading: groupsLoading } = useChannelGroups();
+  // Fork: the groups sorted by name, whose entries stand in for groups.
+  const categories = useCategories(groups);
   const wanted = requested ?? lastGroup();
-  const group = groups.some((g) => g.id === wanted)
-    ? wanted
-    : groupsLoading
+  const chosen =
+    groups.some((g) => g.id === wanted) || categories?.find(wanted)
       ? wanted
-      : ALL;
-  const pages = useChannelPages(group, { enabled: !!view.data });
+      : groupsLoading
+        ? wanted
+        : ALL;
+  // Fork: a search shows as a group of its own, and leaves the chosen one alone.
+  const group = sought ? foundGroup(sought) : chosen;
+  const [typed, setTyped] = React.useState(sought);
+  const settled = useDebounce(typed.trim(), SEARCH_AFTER_MS);
+  React.useEffect(() => {
+    const next = settled.length < SEARCH_FROM ? '' : settled;
+    if (next !== sought)
+      navigate(to.live({ group: requested, view: requestedView, find: next }), {
+        replace: true,
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only as the typing settles
+  }, [settled]);
+  // The page opened again without the search, as from the navigation, empties the field.
+  const [searchedFor, setSearchedFor] = React.useState(sought);
+  if (sought !== searchedFor) {
+    setSearchedFor(sought);
+    if (!sought && settled.length >= SEARCH_FROM) setTyped('');
+  }
+  const pages = useChannelPages(group, {
+    // A sorted entry, whose id no group has the like of, waits for its sources.
+    enabled:
+      !!view.data && (!!sought || !chosen.includes(':') || !groupsLoading),
+    sources: categories?.find(group)?.sources,
+  });
+  const [pins] = useSetting(settings.interface.livePins);
+  const [openedFrom, setOpenedFrom] = React.useState(lastCategory);
+  /** The category the keys are on, before anything in it is opened. */
+  const [browsed, setBrowsed] = React.useState<string | null>(null);
+  const category =
+    categories &&
+    (categories.list.find((c) => c.id === browsed) ??
+      categoryOf(categories, chosen, openedFrom));
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = pages;
   const channels = React.useMemo(
-    () => pages.data?.pages.flatMap((p) => p.Items ?? []) ?? [],
+    () => channelsOf(pages.data?.pages),
     [pages.data]
   );
   const total = pages.data?.pages.at(-1)?.TotalRecordCount ?? channels.length;
@@ -132,6 +187,7 @@ export function LiveTvPage({
   const docked = !!playback?.mini;
   const playingId = docked ? playback.itemId : undefined;
   const wide = useMediaQuery(WIDE);
+  const roomy = useMediaQuery(ROOMY);
   const picker = useVersionPicker();
 
   // The grid wants a wide screen, and is a TV's only once measured on one.
@@ -192,7 +248,7 @@ export function LiveTvPage({
     let index = list.findIndex(match);
     for (let page = 0; index < 0 && more && page < pages; page++) {
       const next = await fetchNextPage();
-      list = next.data?.pages.flatMap((p) => p.Items ?? []) ?? list;
+      list = next.data ? channelsOf(next.data.pages) : list;
       more = next.hasNextPage;
       index = list.findIndex(match);
     }
@@ -211,17 +267,25 @@ export function LiveTvPage({
   // on to it; another group looks among what it has, unless a number sent it there.
   const placed = React.useRef<string | null>(null);
   const seeking = React.useRef(false);
+  /** A group just opened from the columns, whose channels take the keys once there. */
+  const entering = React.useRef<string | null>(null);
   React.useEffect(() => {
     if (!pages.data || placed.current === group) return;
     const far = placed.current === null || seeking.current;
-    const typed = seeking.current;
+    const byNumber = seeking.current;
     placed.current = group;
     seeking.current = false;
     const id = lastChannelId() ?? playingId;
     void indexOf((c) => c.Id === id, id && far ? NUMBER_PAGES : 0).then(
       (index) => {
         place(Math.max(0, index));
-        if (typed) focusChannels();
+        const entered = entering.current === group;
+        entering.current = null;
+        if (
+          byNumber ||
+          (entered && document.activeElement?.matches('[data-ui=live-column]'))
+        )
+          focusChannels();
       }
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per group
@@ -269,6 +333,7 @@ export function LiveTvPage({
       find('[data-ui=programme-details] button') ??
       find('[data-ui=filter-bar] [aria-checked=true]') ??
       find('[data-ui=filter-bar] button') ??
+      find('[data-ui=filter-bar] input') ??
       find('[data-ui=title-picker]');
     if (target) focusOn(target);
     else move('up');
@@ -362,20 +427,45 @@ export function LiveTvPage({
   const addonGroups = groups.filter((g) => !OWN_GROUPS.has(g.id));
   const groupSections: MenuSection<string>[] = [
     { options: groups.filter((g) => OWN_GROUPS.has(g.id)).map(option) },
+    ...sortedSections(categories, pins).map((s) => ({
+      title: s.title,
+      options: s.entries.map((e) => ({ value: e.id, label: e.title })),
+    })),
     ...(addonGroups.length
       ? [{ title: t`Groups`, options: addonGroups.map(option) }]
       : []),
   ];
-  const groupName = groups.find((g) => g.id === group)?.name;
+  const shownGroup = sought ? ALL : group;
+  const groupName =
+    groups.find((g) => g.id === shownGroup)?.name ??
+    categories?.find(shownGroup)?.title;
   const chooseGroup = (next: string) => {
+    setTyped('');
+    setBrowsed(null);
     rememberGroup(next);
     navigate(to.live({ group: next, view: requestedView }), {
       replace: true,
     });
   };
-  const empty = !loading && !channels.length && (
+  const enter = (next: string, from: string) => {
+    rememberCategory(from);
+    setOpenedFrom(from);
+    if (next === group) {
+      setBrowsed(null);
+      focusChannels();
+      return;
+    }
+    entering.current = next;
+    chooseGroup(next);
+  };
+  const columns = wide && !!category;
+  const empty = !loading && !channels.length && !pages.hasNextPage && (
     <p className="p-4 text-[--muted]">
-      <Trans>No channels in this group.</Trans>
+      {sought ? (
+        <Trans>Nothing matches.</Trans>
+      ) : (
+        <Trans>No channels in this group.</Trans>
+      )}
     </p>
   );
   const numberShown = numbers.typed && (
@@ -397,7 +487,7 @@ export function LiveTvPage({
         const playingRow = channels.findIndex((c) => c.Id === playingId);
         if (playingRow >= 0) place(playingRow, nowOn(dayOffset));
         rememberView(next);
-        navigate(to.live({ group: requested, view: next }), {
+        navigate(to.live({ group: requested, view: next, find: sought }), {
           replace: true,
         });
       }}
@@ -411,7 +501,7 @@ export function LiveTvPage({
             title={groupName ?? t`Live TV`}
             label={t`Group`}
             sections={groupSections}
-            value={group}
+            value={shownGroup}
             onChange={chooseGroup}
           />
         ) : (
@@ -426,24 +516,36 @@ export function LiveTvPage({
         )
       }
       bar={
-        (viewSwitch || guide) && (
-          <>
-            {viewSwitch}
-            {guide && (
-              <FilterChip
-                name="day"
-                label={t`Day`}
-                bare
-                sections={[{ options: days }]}
-                value={dayOffset}
-                onChange={(offset) => {
-                  setDayOffset(offset);
-                  place(active, nowOn(offset));
-                }}
-              />
-            )}
-          </>
-        )
+        <>
+          {viewSwitch}
+          {guide && (
+            <FilterChip
+              name="day"
+              label={t`Day`}
+              bare
+              sections={[{ options: days }]}
+              value={dayOffset}
+              onChange={(offset) => {
+                setDayOffset(offset);
+                place(active, nowOn(offset));
+              }}
+            />
+          )}
+          <TextInput
+            type="search"
+            size="sm"
+            autoComplete="off"
+            enterKeyHint="search"
+            aria-label={t`Search channels`}
+            placeholder={t`Search channels`}
+            leftIcon={<BiSearch className="text-lg" />}
+            data-ui="live-search"
+            fieldClass="w-64 max-sm:w-full"
+            className="rounded-full"
+            value={typed}
+            onValueChange={setTyped}
+          />
+        </>
       }
     />
   );
@@ -533,6 +635,16 @@ export function LiveTvPage({
         playingId={playingId}
         onActive={follow}
         onLeaveUp={leaveUp}
+        onLeaveLeft={
+          columns
+            ? () => {
+                const column =
+                  find('[data-ui=live-column][data-name=entries]') ??
+                  find('[data-ui=live-column]');
+                if (column) focusOn(column);
+              }
+            : undefined
+        }
         onPlay={watch}
         onRange={onRange}
       />
@@ -552,17 +664,34 @@ export function LiveTvPage({
       {!wide && docked && (
         <Preview playing onPress={expandPlayback} className="flex-none" />
       )}
-      <div className="flex min-h-0 flex-1 gap-8">
+      <div className={cn('flex min-h-0 flex-1', columns ? 'gap-5' : 'gap-8')}>
+        {columns && (
+          <CategoryColumns
+            categories={categories}
+            category={category}
+            group={group}
+            onCategory={setBrowsed}
+            onGroup={enter}
+            onChannels={focusChannels}
+            onLeaveUp={leaveUp}
+          />
+        )}
         <div
           data-nav-start
-          className="flex min-h-0 min-w-0 flex-1 flex-col lg:max-w-md xl:max-w-xl"
+          className={cn(
+            'flex min-h-0 min-w-0 flex-1 flex-col',
+            !columns && 'lg:max-w-md xl:max-w-xl'
+          )}
         >
           {list}
         </div>
-        {wide && (
+        {(columns ? roomy : wide) && (
           <aside
             data-ui="live-side"
-            className="flex min-h-0 min-w-0 flex-1 flex-col gap-5 pb-6"
+            className={cn(
+              'flex min-h-0 min-w-0 flex-col gap-5 pb-6',
+              columns ? 'w-[30%] flex-none' : 'flex-1'
+            )}
           >
             <Preview
               channel={shown}

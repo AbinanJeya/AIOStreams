@@ -20,6 +20,7 @@ export {
   movesFocus,
   noteInput,
   onAction,
+  pressAndHold,
   record,
   runAction,
   startInput,

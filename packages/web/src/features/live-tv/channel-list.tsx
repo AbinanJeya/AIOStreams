@@ -104,6 +104,7 @@ export function ChannelList({
   onPlay,
   onRange,
   onLeaveUp = () => void move('up'),
+  onLeaveLeft = () => void move('left'),
   className,
 }: {
   channels: BaseItemDto[];
@@ -118,6 +119,7 @@ export function ChannelList({
   onRange(first: number, last: number): void;
   /** Up from the first row, which goes to what is above where not given. */
   onLeaveUp?: () => void;
+  onLeaveLeft?: () => void;
   className?: string;
 }) {
   const scroller = React.useRef<HTMLDivElement>(null);
@@ -177,8 +179,10 @@ export function ChannelList({
         else onLeaveUp();
         break;
       case 'ArrowLeft':
+        onLeaveLeft();
+        break;
       case 'ArrowRight':
-        move(e.key === 'ArrowLeft' ? 'left' : 'right');
+        move('right');
         break;
       case 'PageDown':
         go(active + pageRows);

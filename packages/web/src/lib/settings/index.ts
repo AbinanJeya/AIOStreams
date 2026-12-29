@@ -69,6 +69,9 @@ export type Gesture = (typeof GESTURES)[number];
 export const LIVE_TV_PLACES = ['home', 'nav', 'off'] as const;
 export type LiveTvPlace = (typeof LIVE_TV_PLACES)[number];
 
+const LIVE_PINS = 'country:CA|country:US|country:UK|country:ASIA';
+const MAX_LIVE_PINS = 30;
+
 /** Title pages, pages that list titles, and the rest. */
 export const ART_PAGES = ['item', 'browse', 'other'] as const;
 export type ArtPage = (typeof ART_PAGES)[number];
@@ -502,6 +505,15 @@ export const settings = {
     heroMode: syncedChoice<HeroMode>('heroMode', HERO_MODES, 'rotate'),
     heroSeconds: syncedChoice<number>('heroSeconds', HERO_SECONDS, 9),
     liveTv: syncedChoice<LiveTvPlace>('liveTv', LIVE_TV_PLACES, 'home'),
+    /** Fork: Live TV's entries kept in its first column, in order, and the countries every list starts with. */
+    livePins: synced<string[]>(
+      'livePins',
+      (raw = LIVE_PINS) => raw.split('|').filter(Boolean),
+      (value) => {
+        const pins = value.slice(-MAX_LIVE_PINS).join('|');
+        return pins === LIVE_PINS ? undefined : pins;
+      }
+    ),
     episodeLayout: device<EpisodeLayout>(
       'aiostreams-web-interface-episode-layout',
       'auto',

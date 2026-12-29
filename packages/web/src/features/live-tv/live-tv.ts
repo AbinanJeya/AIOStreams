@@ -13,11 +13,16 @@ import type { BaseItemDto, BaseItemDtoQueryResult } from '@/lib/jellyfin/types';
 import { createLive, useLive } from '@/lib/live-value';
 import { settings, useSetting } from '@/lib/settings';
 import { lacksDetails } from '@/lib/format';
+import { standing, suits, type Source } from './categories';
 
 /** Groups of the app's own, before the server's. */
 export const FAVOURITES = 'favourites';
 export const RECENT = 'recent';
 export const ALL = 'all';
+
+const FOUND = 'found:';
+/** Fork: stands in for a group, holding the channels of every group a search finds. */
+export const foundGroup = (term: string) => FOUND + term;
 
 export interface ChannelGroup {
   id: string;
@@ -120,6 +125,15 @@ export function rememberChannel(id: string | null | undefined): void {
   if (id) lastChannel = id;
 }
 
+const CATEGORY_KEY = 'aiostreams-web-live-category';
+
+/** Fork: the category the last group was opened from. */
+export const lastCategory = () => storage.get<string>(CATEGORY_KEY);
+
+export function rememberCategory(id: string): void {
+  storage.set(CATEGORY_KEY, id);
+}
+
 const GROUP_KEY = 'aiostreams-web-live-group';
 
 export const lastGroup = (): string => storage.get<string>(GROUP_KEY) ?? ALL;
@@ -169,17 +183,124 @@ export function useChannelGroups(): {
   };
 }
 
+/** Fork: where in an entry's sources a page starts. */
+interface SourcePlace {
+  source: number;
+  start: number;
+}
+
+interface ChannelPage extends BaseItemDtoQueryResult {
+  /** Fork: event channels whose event is over or not named, which come after all the others. */
+  over?: BaseItemDto[];
+  /** Fork: missing once every source is read. */
+  next?: SourcePlace;
+}
+
+/** Sources asked at once, as many groups are smaller than a page. */
+const SOURCES_AT_ONCE = 6;
+/** Enough to show, while the page asks for more as it needs them. */
+const FIRST_ROWS = 12;
+
+/** The channels of the pages read so far. */
+export function channelsOf(pages: ChannelPage[] | undefined): BaseItemDto[] {
+  if (!pages) return [];
+  const list = pages.flatMap((p) => p.Items ?? []);
+  if (!pages[0]?.over) return list;
+  if (!pages.at(-1)!.next) list.push(...pages.flatMap((p) => p.over ?? []));
+  const seen = new Set<string>();
+  return list.filter((c) => !seen.has(c.Id!) && seen.add(c.Id!));
+}
+
 export function useChannelPages(
   group: string,
-  opts: { pageSize?: number; enabled?: boolean } = {}
+  opts: { pageSize?: number; enabled?: boolean; sources?: Source[] } = {}
 ) {
   const { client, user } = useSession();
   const pageSize = opts.pageSize ?? CHANNEL_PAGE;
   const recent = group === RECENT ? recentChannels(user.Id!) : null;
+  const { sources } = opts;
+  const readSources = async (
+    from: SourcePlace,
+    signal: AbortSignal
+  ): Promise<ChannelPage> => {
+    const page = { Items: [] as BaseItemDto[], over: [] as BaseItemDto[] };
+    let at: SourcePlace | undefined = from;
+    const live: BaseItemDto[] = [];
+    while (at && live.length + page.Items.length < FIRST_ROWS) {
+      const first: SourcePlace = at;
+      const searching = 'find' in sources![first.source];
+      // A server's first search for a word is slow, so groups are shown before it.
+      if (searching && live.length + page.Items.length) break;
+      const rest = sources!.slice(first.source, first.source + SOURCES_AT_ONCE);
+      const turn = rest.findIndex((s) => 'find' in s !== searching);
+      const asked = turn < 0 ? rest : rest.slice(0, turn);
+      const answers = await Promise.all(
+        asked.map((source, i) => {
+          const range = {
+            userId: user.Id,
+            StartIndex: i ? 0 : first.start,
+            Limit: pageSize,
+            EnableTotalRecordCount: true,
+          };
+          return 'group' in source
+            ? client.get<BaseItemDtoQueryResult>(
+                '/LiveTv/Channels',
+                { ...range, GenreIds: source.group, AddCurrentProgram: true },
+                signal
+              )
+            : client.get<BaseItemDtoQueryResult>(
+                '/Items',
+                {
+                  ...range,
+                  SearchTerm: source.find,
+                  Recursive: true,
+                  IncludeItemTypes: 'TvChannel',
+                },
+                signal
+              );
+        })
+      );
+      const now = Date.now();
+      at = undefined;
+      for (const [i, { Items = [], TotalRecordCount }] of answers.entries()) {
+        const source = asked[i];
+        for (const channel of Items ?? []) {
+          const name = channel.Name ?? '';
+          if ('like' in source && !suits(name, source.like)) continue;
+          const state = standing(name, now, 'group' in source && source.events);
+          if (state === 'live') live.push(channel);
+          else if (state === 'on') page.Items.push(channel);
+          else if (state === 'over') page.over.push(channel);
+        }
+        const read = (i ? 0 : first.start) + (Items?.length ?? 0);
+        // The rest of this one comes before the next, which is asked again.
+        if (Items?.length && read < (TotalRecordCount ?? 0)) {
+          at = { source: first.source + i, start: read };
+          break;
+        }
+      }
+      const after = first.source + asked.length;
+      if (!at && after < sources!.length) at = { source: after, start: 0 };
+    }
+    return { Items: [...live, ...page.Items], over: page.over, next: at };
+  };
   return useInfiniteQuery({
-    queryKey: [...useKey(), 'live-channels', group, pageSize, recent?.join()],
-    initialPageParam: 0,
-    queryFn: async ({ pageParam, signal }) => {
+    queryKey: [
+      ...useKey(),
+      'live-channels',
+      group,
+      pageSize,
+      recent?.join(),
+      sources?.map((s) => ('group' in s ? s.group : s.find)).join(),
+    ],
+    initialPageParam: 0 as number | SourcePlace,
+    queryFn: async ({ pageParam, signal }): Promise<ChannelPage> => {
+      if (sources)
+        return readSources(
+          typeof pageParam === 'number' ? { source: 0, start: 0 } : pageParam,
+          signal
+        );
+      const start = typeof pageParam === 'number' ? pageParam : 0;
       if (recent) {
         const ids = recent;
         const found = ids.length
@@ -196,11 +317,25 @@ export function useChannelPages(
           );
         return { Items: items, TotalRecordCount: items.length };
       }
+      if (group.startsWith(FOUND))
+        return client.get<BaseItemDtoQueryResult>(
+          '/Items',
+          {
+            userId: user.Id,
+            SearchTerm: group.slice(FOUND.length),
+            Recursive: true,
+            IncludeItemTypes: 'TvChannel',
+            StartIndex: start,
+            Limit: pageSize,
+            EnableTotalRecordCount: true,
+          },
+          signal
+        );
       return client.get<BaseItemDtoQueryResult>(
         '/LiveTv/Channels',
         {
           userId: user.Id,
-          StartIndex: pageParam,
+          StartIndex: start,
           Limit: pageSize,
           IsFavorite: group === FAVOURITES || undefined,
           GenreIds: group === FAVOURITES || group === ALL ? undefined : group,
@@ -211,6 +346,7 @@ export function useChannelPages(
       );
     },
     getNextPageParam: (last, pages) => {
+      if (last.over) return last.next;
       const loaded = pages.reduce((n, p) => n + (p.Items?.length ?? 0), 0);
       return last.Items?.length && loaded < (last.TotalRecordCount ?? 0)
         ? loaded

@@ -17,10 +17,11 @@ export const to = {
   watchlist: '/watchlist',
   watching: '/watchlist?list=watching',
   watched: '/watched',
-  live: (opts: { group?: string; view?: string } = {}) => {
+  live: (opts: { group?: string; view?: string; find?: string } = {}) => {
     const params = new URLSearchParams();
     if (opts.group) params.set('group', opts.group);
     if (opts.view) params.set('view', opts.view);
+    if (opts.find) params.set('find', opts.find);
     const query = params.toString();
     return `/live${query ? `?${query}` : ''}`;
   },

@@ -328,6 +328,14 @@ msgstr ""
 msgid "{time} watched"
 msgstr ""
 
+#: src/app/live-tv/_components/categories.tsx
+msgid "{title} is no longer pinned"
+msgstr ""
+
+#: src/app/live-tv/_components/categories.tsx
+msgid "{title} is pinned"
+msgstr ""
+
 #: src/lib/party/follow.ts
 msgid "{title} isn't on your server."
 msgstr ""
@@ -427,6 +435,10 @@ msgstr ""
 
 #: src/app/settings/interface.tsx
 msgid "24-hour ({twentyFour})"
+msgstr ""
+
+#: src/features/live-tv/categories.ts
+msgid "24/7"
 msgstr ""
 
 #: src/app/settings/audio.tsx
@@ -684,6 +696,10 @@ msgctxt "genre"
 msgid "Adventure"
 msgstr ""
 
+#: src/features/live-tv/categories.ts
+msgid "Africa"
+msgstr ""
+
 #: src/lib/streams/index.ts
 msgid "Ahead"
 msgstr ""
@@ -713,6 +729,7 @@ msgid "All"
 msgstr ""
 
 #: src/app/home/page.tsx
+#: src/features/live-tv/categories.ts
 #: src/features/live-tv/live-tv.ts
 msgid "All channels"
 msgstr ""
@@ -723,6 +740,10 @@ msgstr ""
 
 #: src/app/settings/_components/version-settings.tsx
 msgid "All fields"
+msgstr ""
+
+#: src/features/live-tv/categories.ts
+msgid "All groups"
 msgstr ""
 
 #: src/app/settings/_components/gesture-settings.tsx
@@ -761,6 +782,10 @@ msgstr ""
 
 #: src/app/settings/subtitles.tsx
 msgid "Always shows subtitles, in your language when the version has them."
+msgstr ""
+
+#: src/features/live-tv/categories.ts
+msgid "American football"
 msgstr ""
 
 #: src/app/settings/audio.tsx
@@ -860,6 +885,10 @@ msgstr ""
 msgid "Approved. Signing in…"
 msgstr ""
 
+#: src/features/live-tv/categories.ts
+msgid "Arabic"
+msgstr ""
+
 #: src/features/player/next-episode.tsx
 msgid "Are you still watching?"
 msgstr ""
@@ -886,6 +915,10 @@ msgstr ""
 
 #: src/components/media/sort-picker.tsx
 msgid "Ascending"
+msgstr ""
+
+#: src/features/live-tv/categories.ts
+msgid "Asia"
 msgstr ""
 
 #: src/app/settings/playback.tsx
@@ -985,6 +1018,14 @@ msgstr ""
 
 #: src/app/settings/interface.tsx
 msgid "Bar"
+msgstr ""
+
+#: src/features/live-tv/categories.ts
+msgid "Baseball"
+msgstr ""
+
+#: src/features/live-tv/categories.ts
+msgid "Basketball"
 msgstr ""
 
 #: src/app/settings/playback.tsx
@@ -1107,6 +1148,10 @@ msgstr ""
 msgid "Buttons, progress bars and highlights."
 msgstr ""
 
+#: src/features/live-tv/categories.ts
+msgid "By sport"
+msgstr ""
+
 #: src/lib/streams/index.ts
 msgid "Bytes already played were wrong"
 msgstr ""
@@ -1156,6 +1201,10 @@ msgstr ""
 msgid "Cards"
 msgstr ""
 
+#: src/features/live-tv/categories.ts
+msgid "Caribbean"
+msgstr ""
+
 #: src/components/media/people.tsx
 msgid "Cast"
 msgstr ""
@@ -1166,6 +1215,10 @@ msgstr ""
 
 #: src/app/discover/page.tsx
 msgid "Catalog"
+msgstr ""
+
+#: src/app/live-tv/_components/categories.tsx
+msgid "Categories"
 msgstr ""
 
 #: src/app/settings/downloads.tsx
@@ -1218,6 +1271,10 @@ msgstr ""
 #: src/features/player/live.tsx
 #: src/features/player/options.tsx
 msgid "Channels"
+msgstr ""
+
+#: src/features/live-tv/categories.ts
+msgid "Channels by country"
 msgstr ""
 
 #: src/app/live-tv/page.tsx
@@ -1654,6 +1711,10 @@ msgstr ""
 msgid "Crew"
 msgstr ""
 
+#: src/features/live-tv/categories.ts
+msgid "Cricket"
+msgstr ""
+
 #: src/lib/format.ts
 msgctxt "genre"
 msgid "Crime"
@@ -1853,6 +1914,10 @@ msgstr ""
 
 #: src/app/settings/interface.tsx
 msgid "Docked keeps it in a column of its own. Floating hovers it over the page, a little in from the edge. Corner button shrinks it to the current page's button in the top corner, which opens into the whole menu."
+msgstr ""
+
+#: src/features/live-tv/categories.ts
+msgid "Documentaries"
 msgstr ""
 
 #: src/lib/format.ts
@@ -2093,6 +2158,10 @@ msgstr ""
 msgid "Evens out loud and quiet scenes, for listening at a low volume. Not for sound passed through."
 msgstr ""
 
+#: src/features/live-tv/categories.ts
+msgid "Events"
+msgstr ""
+
 #: src/app/item/_components/details.tsx
 msgid "Every {list}"
 msgstr ""
@@ -2112,6 +2181,10 @@ msgstr ""
 
 #: src/features/downloads/download-button.tsx
 msgid "Everything unwatched"
+msgstr ""
+
+#: src/features/live-tv/categories.ts
+msgid "Ex-Yugoslavia"
 msgstr ""
 
 #: src/components/shell/window-controls.tsx
@@ -2377,6 +2450,10 @@ msgstr ""
 msgid "Go to show"
 msgstr ""
 
+#: src/features/live-tv/categories.ts
+msgid "Golf"
+msgstr ""
+
 #: src/lib/i18n.ts
 msgid "Green"
 msgstr ""
@@ -2479,6 +2556,10 @@ msgstr ""
 #: src/lib/format.ts
 msgctxt "genre"
 msgid "History"
+msgstr ""
+
+#: src/features/live-tv/categories.ts
+msgid "Hockey"
 msgstr ""
 
 #. Holding the next key down, as in Hold + Enter
@@ -2756,9 +2837,17 @@ msgstr ""
 msgid "Keys, remotes and gamepads"
 msgstr ""
 
+#: src/features/live-tv/categories.ts
+msgid "Kids"
+msgstr ""
+
 #: src/lib/format.ts
 msgctxt "genre"
 msgid "Kids"
+msgstr ""
+
+#: src/features/live-tv/categories.ts
+msgid "Kurdish"
 msgstr ""
 
 #: src/app/settings/_components/version-settings.tsx
@@ -2801,6 +2890,10 @@ msgstr ""
 #: src/components/shell/new-app-notice.tsx
 #: src/components/shell/update-prompt.tsx
 msgid "Later"
+msgstr ""
+
+#: src/features/live-tv/categories.ts
+msgid "Latin America"
 msgstr ""
 
 #: src/app.tsx
@@ -3083,6 +3176,10 @@ msgstr ""
 msgid "More like this"
 msgstr ""
 
+#: src/features/live-tv/categories.ts
+msgid "Motorsport"
+msgstr ""
+
 #: src/app/settings/_components/common.tsx
 msgid "Move {name} down"
 msgstr ""
@@ -3111,6 +3208,7 @@ msgstr ""
 #: src/app/watchlist/page.tsx
 #: src/components/media/kind-tabs.tsx
 #: src/components/media/random-pick.tsx
+#: src/features/live-tv/categories.ts
 #: src/lib/format.ts
 msgid "Movies"
 msgstr ""
@@ -3141,6 +3239,10 @@ msgstr ""
 
 #: src/app/settings/player.tsx
 msgid "mpv.conf, input.conf, scripts and shaders in this folder apply to the built-in mpv."
+msgstr ""
+
+#: src/features/live-tv/categories.ts
+msgid "Music"
 msgstr ""
 
 #: src/lib/format.ts
@@ -3209,6 +3311,10 @@ msgstr ""
 
 #: src/features/upcoming-row.tsx
 msgid "New show"
+msgstr ""
+
+#: src/features/live-tv/categories.ts
+msgid "News"
 msgstr ""
 
 #: src/lib/format.ts
@@ -3491,6 +3597,7 @@ msgstr ""
 msgid "Nothing marked as a favourite yet."
 msgstr ""
 
+#: src/app/live-tv/page.tsx
 #: src/app/settings/_components/licenses.tsx
 #: src/app/settings/_components/version-settings.tsx
 #: src/app/settings/audio.tsx
@@ -3819,8 +3926,16 @@ msgstr ""
 msgid "Original language"
 msgstr ""
 
+#: src/features/live-tv/categories.ts
+msgid "Other"
+msgstr ""
+
 #: src/lib/playback/player-choice.ts
 msgid "Other app"
+msgstr ""
+
+#: src/features/live-tv/categories.ts
+msgid "Other countries"
 msgstr ""
 
 #: src/features/remote/remote-sheet.tsx
@@ -4058,6 +4173,11 @@ msgstr ""
 
 #: src/app/settings/theme.tsx
 msgid "Pink"
+msgstr ""
+
+#: src/app/live-tv/_components/categories.tsx
+#: src/features/live-tv/categories.ts
+msgid "Pinned"
 msgstr ""
 
 #: src/app/item/_components/header.tsx
@@ -4800,6 +4920,10 @@ msgstr ""
 msgid "Rows, catalogs and the calendar."
 msgstr ""
 
+#: src/features/live-tv/categories.ts
+msgid "Rugby"
+msgstr ""
+
 #: src/lib/streams/index.ts
 msgid "Running short of data"
 msgstr ""
@@ -4956,6 +5080,10 @@ msgstr ""
 
 #: src/app/search/page.tsx
 msgid "Search by voice"
+msgstr ""
+
+#: src/app/live-tv/page.tsx
+msgid "Search channels"
 msgstr ""
 
 #: src/features/community/browser.tsx
@@ -5406,6 +5534,10 @@ msgctxt "genre"
 msgid "Soap"
 msgstr ""
 
+#: src/features/live-tv/categories.ts
+msgid "Soccer"
+msgstr ""
+
 #: src/app/settings/theme.tsx
 msgid "Solid"
 msgstr ""
@@ -5469,6 +5601,10 @@ msgstr ""
 #: src/lib/format.ts
 msgctxt "genre"
 msgid "Sport"
+msgstr ""
+
+#: src/features/live-tv/categories.ts
+msgid "Sports"
 msgstr ""
 
 #: src/app/settings/apps.tsx
@@ -5798,6 +5934,10 @@ msgstr ""
 #. An episode whose title is still to be announced
 #: src/lib/format.ts
 msgid "TBA"
+msgstr ""
+
+#: src/features/live-tv/categories.ts
+msgid "Tennis"
 msgstr ""
 
 #: src/app/settings/_components/version-settings.tsx
@@ -6530,6 +6670,10 @@ msgstr ""
 
 #: src/app/settings/subtitles.tsx
 msgid "Typewriter"
+msgstr ""
+
+#: src/features/live-tv/categories.ts
+msgid "UFC and boxing"
 msgstr ""
 
 #: src/components/media/episodes.tsx
