@@ -27,7 +27,6 @@ import {
 } from '@aiostreams/ui/shared/confirmation-dialog';
 import { PhoneCode } from '@/components/phone-code';
 import { UserAvatar } from '@/components/user-avatar';
-import { setPhoneGave } from '@/lib/phone-setup';
 import { tvLayout } from '@/lib/device';
 import { currentHost, haptic } from '@/lib/hosts';
 import { JellyfinClient } from '@/lib/jellyfin/client';
@@ -37,12 +36,14 @@ import {
   checkServer,
   findServer,
   forgetServer,
+  sameServer,
   savedServers,
   serverAddress,
   setOnPicker,
   type SavedServer,
   type ServerStatus,
 } from '@/lib/jellyfin/servers';
+import { setPhoneGave } from '@/lib/phone-setup';
 import {
   AUTH_CARD,
   ErrorLine,
@@ -109,6 +110,12 @@ function AddServer({
           </Trans>
         </p>
       </div>
+      <FoundServers
+        onPick={(found) => {
+          setAddress(found);
+          void add(found, false);
+        }}
+      />
       <TextInput
         label={t`Server address`}
         placeholder="https://aiostreams.example.com"
@@ -142,6 +149,45 @@ function AddServer({
           void add(sent, true);
         }}
       />
+    </div>
+  );
+}
+
+function FoundServers({ onPick }: { onPick(address: string): void }) {
+  const find = currentHost().findServers;
+  const found = useQuery({
+    queryKey: ['found-servers'],
+    queryFn: () => find!(),
+    enabled: !!find,
+    staleTime: 0,
+    refetchOnWindowFocus: false,
+  });
+  const saved = savedServers();
+  const servers = (found.data ?? []).filter(
+    (server) => !saved.some((own) => sameServer(own.base, server.address))
+  );
+  if (!servers.length) return null;
+  return (
+    <div data-ui="found-servers" className="space-y-2">
+      <p className="text-sm text-[--muted]">
+        <Trans>On your network</Trans>
+      </p>
+      <ul className="space-y-2">
+        {servers.map((server) => (
+          <li key={server.id || server.address}>
+            <button
+              type="button"
+              onClick={() => onPick(server.address)}
+              className="block w-full rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-start transition-colors hover:border-white/25 focus-visible:border-white/25"
+            >
+              <span className="block truncate font-semibold">
+                {server.name}
+              </span>
+              <Address base={server.address} />
+            </button>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

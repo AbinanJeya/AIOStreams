@@ -52,6 +52,7 @@ pub enum UserEvent {
     LinksReady,
     ChoosePlayer(external::Kind),
     ChooseDownloadFolder,
+    FindServers,
 }
 
 /// The window edges the page resizes from; the system handles the others.
@@ -926,6 +927,7 @@ pub fn handle(
                 updater.send(Command::Switch(channel));
             }
         }
+        Inbound::FindServers => send(UserEvent::FindServers),
         Inbound::UpdateApply => {
             if let Some(updater) = updater {
                 tv_upscaling::store(&paths.data).hold();
