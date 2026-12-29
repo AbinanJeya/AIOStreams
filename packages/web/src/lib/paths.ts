@@ -11,8 +11,7 @@ export const to = {
   home: '/',
   history: '/history',
   downloads: '/downloads',
-  calendar: (month?: string) =>
-    month ? `/calendar?month=${month}` : '/calendar',
+  calendar: (from?: string) => (from ? `/calendar?from=${from}` : '/calendar'),
   favourites: '/favourites',
   watchlist: '/watchlist',
   watching: '/watchlist?list=watching',

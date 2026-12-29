@@ -16,6 +16,11 @@ msgstr "(you)"
 msgid "{0, plural, one {# badge of your own} other {# badges of your own}}"
 msgstr "{0, plural, one {# badge of your own} other {# badges of your own}}"
 
+#. placeholder {0}: items.length
+#: src/app/calendar/page.tsx
+msgid "{0, plural, one {# episode} other {# episodes}}"
+msgstr "{0, plural, one {# episode} other {# episodes}}"
+
 #: src/app/sign-in/page.tsx
 msgid "{address} did not answer. Check that it is running, then try again."
 msgstr "{address} did not answer. Check that it is running, then try again."
@@ -3372,11 +3377,11 @@ msgstr "New code"
 msgid "New playlist"
 msgstr "New playlist"
 
-#: src/features/upcoming-row.tsx
+#: src/features/airing.tsx
 msgid "New season"
 msgstr "New season"
 
-#: src/features/upcoming-row.tsx
+#: src/features/airing.tsx
 msgid "New show"
 msgstr "New show"
 
@@ -3424,10 +3429,6 @@ msgstr "Next episode"
 msgid "Next in {playlistName}"
 msgstr "Next in {playlistName}"
 
-#: src/app/calendar/page.tsx
-msgid "Next month"
-msgstr "Next month"
-
 #: src/lib/input/actions.ts
 msgid "Next subtitles"
 msgstr "Next subtitles"
@@ -3446,6 +3447,10 @@ msgstr "Next trailer"
 #: src/components/shell/watch-next.tsx
 msgid "Next up"
 msgstr "Next up"
+
+#: src/app/calendar/page.tsx
+msgid "Next weeks"
+msgstr "Next weeks"
 
 #: src/app/settings/audio.tsx
 #: src/features/player/options.tsx
@@ -3624,8 +3629,8 @@ msgid "Nothing"
 msgstr "Nothing"
 
 #: src/app/calendar/page.tsx
-msgid "Nothing airs this month from your shows or watchlist."
-msgstr "Nothing airs this month from your shows or watchlist."
+msgid "Nothing airs in these weeks from your shows or watchlist."
+msgstr "Nothing airs in these weeks from your shows or watchlist."
 
 #: src/app/downloads/page.tsx
 msgid "Nothing downloaded yet. Download a movie or episode from its page, or a whole season from the show's."
@@ -4045,7 +4050,7 @@ msgstr "Otherwise the next episode's version list opens when it has more than on
 msgid "Otherwise the next episode's version list opens when none is like the one you watched."
 msgstr "Otherwise the next episode's version list opens when none is like the one you watched."
 
-#: src/features/upcoming-row.tsx
+#: src/features/airing.tsx
 msgid "Out now"
 msgstr "Out now"
 
@@ -4266,6 +4271,7 @@ msgstr "Pink"
 msgid "Pinned"
 msgstr "Pinned"
 
+#: src/app/calendar/page.tsx
 #: src/app/item/_components/header.tsx
 #: src/app/item/_components/no-details.tsx
 #: src/app/live-tv/_components/channel-details.tsx
@@ -4580,10 +4586,6 @@ msgstr "Previous chapter"
 msgid "Previous episode"
 msgstr "Previous episode"
 
-#: src/app/calendar/page.tsx
-msgid "Previous month"
-msgstr "Previous month"
-
 #: src/lib/input/keys.ts
 msgid "Previous track"
 msgstr "Previous track"
@@ -4592,6 +4594,10 @@ msgstr "Previous track"
 #: src/features/player/controls.tsx
 msgid "Previous trailer"
 msgstr "Previous trailer"
+
+#: src/app/calendar/page.tsx
+msgid "Previous weeks"
+msgstr "Previous weeks"
 
 #: src/lib/streams/index.ts
 msgid "Problem"
@@ -7131,6 +7137,7 @@ msgstr "Watch party"
 msgid "Watch together"
 msgstr "Watch together"
 
+#: src/app/calendar/page.tsx
 #: src/app/discover/page.tsx
 #: src/app/history/page.tsx
 #: src/app/item/_components/actions.tsx

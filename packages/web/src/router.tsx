@@ -123,10 +123,10 @@ const calendarRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/calendar',
   validateSearch: (search: Record<string, unknown>) => ({
-    month: search.month == null ? undefined : String(search.month),
+    from: search.from == null ? undefined : String(search.from),
   }),
   staticData: {
-    page: ({ search }) => <CalendarPage month={search.month} />,
+    page: ({ search }) => <CalendarPage from={search.from} />,
   },
 });
 

@@ -89,6 +89,11 @@ desktop-app changes, built on GitHub Actions.
   gained the most votes over the last week, for which it keeps each day's votes. Without the service,
   or with one from before this, Discover is as it is upstream. Code: `features/finder.ts` and
   `app/discover/finder.tsx` in `packages/web/src`.
+- **Calendar.** Opens on this week and the four after it, where upstream shows the month, and fits the
+  window without scrolling (three or four weeks on a short one, such as a TV); the arrows move by as
+  many weeks as it shows (`/calendar?from=2026-12-27`). A show's episodes of one day are one entry. What
+  aired and wasn't watched says "Out Now", and a day's list has a Play button for it
+  (`features/airing.tsx`, shared with the Upcoming row).
 - **Channel search.** Live TV has a search box, which narrows the guide or the list to the channels
   of every group whose name matches (`foundGroup` in `features/live-tv/live-tv.ts` in
   `packages/web/src`). The server does the searching, and AIOMetadata answers with 100 at most.

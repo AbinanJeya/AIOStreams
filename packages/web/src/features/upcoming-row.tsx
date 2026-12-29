@@ -20,17 +20,19 @@ import {
   itemSubtitle,
   itemTitle,
   progressOf,
-  ticksToMs,
   untilLabel,
 } from '@/lib/format';
-import { href, itemPath, navigate, to, versionsPath } from '@/lib/paths';
+import { href, itemPath, navigate, to } from '@/lib/paths';
 import { MediaRow } from '@/components/media/media-row';
 import { WideCard } from '@/components/media/cards';
 import { ItemMenu } from '@/components/media/item-menu';
 import {
-  useStraightPlay,
-  useVersionPicker,
-} from '@/features/versions/version-picker';
+  OutNowBadge,
+  PremiereBadge,
+  isOut,
+  outAt,
+  usePlayOut,
+} from '@/features/airing';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
 
 const DAY_MS = 24 * 60 * 60_000;
@@ -43,13 +45,6 @@ function daysFromToday(days: number): Date {
   const now = new Date();
   return new Date(now.getFullYear(), now.getMonth(), now.getDate() + days);
 }
-
-/** When it is out; a date without a time counts from the start of its day. */
-const outAt = (iso: string) =>
-  airTime(iso) ? Date.parse(iso) : airDay(iso).getTime();
-
-const isOut = (item: BaseItemDto) =>
-  !!item.PremiereDate && outAt(item.PremiereDate) <= Date.now();
 
 const justOut = (item: BaseItemDto) =>
   item.Type === 'Episode' &&
@@ -142,19 +137,12 @@ function subtitleOf(item: BaseItemDto): string {
     : itemSubtitle(item);
 }
 
-function premiere(item: BaseItemDto): string | undefined {
-  if (item.Type !== 'Episode' || item.IndexNumber !== 1) return;
-  if (item.ParentIndexNumber === 1) return t`New show`;
-  return item.ParentIndexNumber ? t`New season` : undefined;
-}
-
 /** Fork: episodes just out, then those airing soon, which open their show. */
 export function UpcomingRow() {
   const { client } = useSession();
   const upcoming = useUpcoming();
   const outNow = useOutNow();
-  const picker = useVersionPicker();
-  const straight = useStraightPlay();
+  const play = usePlayOut();
   const shown = new Set(outNow.items.map((i) => i.Id));
   // What came out today stays until the day is over, even where it isn't next.
   const today = daysFromToday(0);
@@ -169,18 +157,13 @@ export function UpcomingRow() {
         (!isOut(i) || airDay(i.PremiereDate!).getTime() >= today.getTime())
     ) ?? [];
   const card = (item: BaseItemDto, out: boolean) => {
-    const label = premiere(item);
     const date = item.PremiereDate;
-    const startMs = ticksToMs(item.UserData?.PlaybackPositionTicks);
     return (
       <ItemMenu key={item.Id} item={item}>
         <WideCard
           {...(out
             ? {
-                onClick: () =>
-                  straight(item, startMs)
-                    ? picker.play(item, { startMs })
-                    : navigate(versionsPath(item)),
+                onClick: () => play(item),
               }
             : { href: href(itemPath(item)), unavailable: true })}
           image={(width) => landscapeUrls(client, item, { maxWidth: width })}
@@ -189,14 +172,7 @@ export function UpcomingRow() {
           badge={
             <span className="flex gap-1.5">
               {out ? (
-                <Badge
-                  data-name="out-now"
-                  size="sm"
-                  intent="gray-solid"
-                  className="bg-brand-500"
-                >
-                  <Trans>Out now</Trans>
-                </Badge>
+                <OutNowBadge />
               ) : (
                 date && (
                   <Badge size="sm" intent="gray-solid">
@@ -204,11 +180,7 @@ export function UpcomingRow() {
                   </Badge>
                 )
               )}
-              {label && (
-                <Badge data-name="premiere" size="sm" intent="white-solid">
-                  {label}
-                </Badge>
-              )}
+              <PremiereBadge item={item} />
             </span>
           }
           progress={out ? progressOf(item) : undefined}

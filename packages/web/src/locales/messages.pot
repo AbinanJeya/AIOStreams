@@ -15,6 +15,11 @@ msgstr ""
 msgid "{0, plural, one {# badge of your own} other {# badges of your own}}"
 msgstr ""
 
+#. placeholder {0}: items.length
+#: src/app/calendar/page.tsx
+msgid "{0, plural, one {# episode} other {# episodes}}"
+msgstr ""
+
 #: src/app/sign-in/page.tsx
 msgid "{address} did not answer. Check that it is running, then try again."
 msgstr ""
@@ -3371,11 +3376,11 @@ msgstr ""
 msgid "New playlist"
 msgstr ""
 
-#: src/features/upcoming-row.tsx
+#: src/features/airing.tsx
 msgid "New season"
 msgstr ""
 
-#: src/features/upcoming-row.tsx
+#: src/features/airing.tsx
 msgid "New show"
 msgstr ""
 
@@ -3423,10 +3428,6 @@ msgstr ""
 msgid "Next in {playlistName}"
 msgstr ""
 
-#: src/app/calendar/page.tsx
-msgid "Next month"
-msgstr ""
-
 #: src/lib/input/actions.ts
 msgid "Next subtitles"
 msgstr ""
@@ -3444,6 +3445,10 @@ msgstr ""
 #: src/app/settings/browsing.tsx
 #: src/components/shell/watch-next.tsx
 msgid "Next up"
+msgstr ""
+
+#: src/app/calendar/page.tsx
+msgid "Next weeks"
 msgstr ""
 
 #: src/app/settings/audio.tsx
@@ -3623,7 +3628,7 @@ msgid "Nothing"
 msgstr ""
 
 #: src/app/calendar/page.tsx
-msgid "Nothing airs this month from your shows or watchlist."
+msgid "Nothing airs in these weeks from your shows or watchlist."
 msgstr ""
 
 #: src/app/downloads/page.tsx
@@ -4044,7 +4049,7 @@ msgstr ""
 msgid "Otherwise the next episode's version list opens when none is like the one you watched."
 msgstr ""
 
-#: src/features/upcoming-row.tsx
+#: src/features/airing.tsx
 msgid "Out now"
 msgstr ""
 
@@ -4265,6 +4270,7 @@ msgstr ""
 msgid "Pinned"
 msgstr ""
 
+#: src/app/calendar/page.tsx
 #: src/app/item/_components/header.tsx
 #: src/app/item/_components/no-details.tsx
 #: src/app/live-tv/_components/channel-details.tsx
@@ -4579,10 +4585,6 @@ msgstr ""
 msgid "Previous episode"
 msgstr ""
 
-#: src/app/calendar/page.tsx
-msgid "Previous month"
-msgstr ""
-
 #: src/lib/input/keys.ts
 msgid "Previous track"
 msgstr ""
@@ -4590,6 +4592,10 @@ msgstr ""
 #: src/app/trailer/page.tsx
 #: src/features/player/controls.tsx
 msgid "Previous trailer"
+msgstr ""
+
+#: src/app/calendar/page.tsx
+msgid "Previous weeks"
 msgstr ""
 
 #: src/lib/streams/index.ts
@@ -7130,6 +7136,7 @@ msgstr ""
 msgid "Watch together"
 msgstr ""
 
+#: src/app/calendar/page.tsx
 #: src/app/discover/page.tsx
 #: src/app/history/page.tsx
 #: src/app/item/_components/actions.tsx
