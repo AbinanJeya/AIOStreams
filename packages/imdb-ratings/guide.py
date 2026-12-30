@@ -169,7 +169,7 @@ def found(name, group):
     network = NETWORK.search(text)
     if country == 'US' and (network or '(' in text):
         # The station a name gives in brackets, or after a network: never another's guide.
-        bracketed = re.search(r'\(([KW][A-Z]{2,3})(?:-(?:DT|CD|LD)(\d*))?(?:/[KW][A-Z/]+)?\)', text)
+        bracketed = re.search(r'\((?!WEST\b)([KW][A-Z]{2,3})(?:-(?:DT|CD|LD)(\d*))?(?:/[KW][A-Z/]+)?\)', text)
         calls = [bracketed[1]] if bracketed else CALL.findall(text) if network else []
         for call in calls:
             if call not in NOT_CALLS or bracketed:
