@@ -14,6 +14,7 @@ import type { BaseItemDto, BaseItemDtoQueryResult } from '@/lib/jellyfin/types';
 import { createLive, useLive } from '@/lib/live-value';
 import { settings, useSetting } from '@/lib/settings';
 import { lacksDetails } from '@/lib/format';
+import { useLatest } from '@/hooks/use-latest';
 import { ranking, themeChannels } from './categories';
 import {
   eventsFor,
@@ -73,7 +74,11 @@ export function useLiveTvWarmUp(shown: boolean): void {
     const timer = setTimeout(
       () =>
         void client
-          .get('/LiveTv/Channels', { userId: user.Id, Limit: 1 })
+          .get('/LiveTv/Channels', {
+            userId: user.Id,
+            Limit: 1,
+            AddCurrentProgram: false,
+          })
           .catch(() => {}),
       WARM_UP_AFTER_MS
     );
@@ -273,6 +278,64 @@ export const totalOf = (pages: ChannelPage[] | undefined): number =>
   (pages?.at(-1)?.read === undefined && pages?.at(-1)?.TotalRecordCount) ||
   channelsOf(pages).length;
 
+/** Fork: how long the events read are given out without asking again. */
+const EVENTS_FRESH_MS = 10 * 60_000;
+/** And after that, how long they still are while they're read again. */
+const EVENTS_KEPT_MS = 2 * 60 * 60_000;
+
+/**
+ * Fork: every event in the groups, which takes some seconds the first time.
+ * Later ones get what was read before, and it is read again behind them.
+ */
+function useEventIndex(
+  sources: EventSource[] | undefined
+): () => Promise<EventIndex> {
+  const { client, user } = useSession();
+  const queryClient = useQueryClient();
+  const key = useKey();
+  const [pins] = useSetting(settings.interface.livePins);
+  return async () => {
+    const options = {
+      queryKey: [...key, 'live-events', pins.join()],
+      queryFn: () =>
+        readEvents(sources ?? [], (id, start, limit) =>
+          client.get<BaseItemDtoQueryResult>('/LiveTv/Channels', {
+            userId: user.Id,
+            GenreIds: id,
+            StartIndex: start,
+            Limit: limit,
+            // Servers otherwise wait for a guide these don't have.
+            AddCurrentProgram: false,
+          })
+        ),
+      staleTime: EVENTS_FRESH_MS,
+      gcTime: EVENTS_KEPT_MS,
+    };
+    const held = queryClient.getQueryData<EventIndex>(options.queryKey);
+    if (!held) return queryClient.fetchQuery<EventIndex>(options);
+    void queryClient.prefetchQuery(options);
+    return held;
+  };
+}
+
+/** After the page has drawn, which reading them would hold up on a TV. */
+const EVENTS_AHEAD_MS = 1000;
+
+/** Fork: reads the events as Live TV opens, so their lists are ready once opened. */
+export function useEventsAhead(sources: EventSource[] | undefined): void {
+  const eventIndex = useEventIndex(sources);
+  const latest = useLatest(eventIndex);
+  const some = !!sources?.length;
+  React.useEffect(() => {
+    if (!some) return;
+    const timer = setTimeout(
+      () => void latest.current().catch(() => {}),
+      EVENTS_AHEAD_MS
+    );
+    return () => clearTimeout(timer);
+  }, [some, latest]);
+}
+
 export function useChannelPages(
   group: string,
   opts: {
@@ -290,7 +353,8 @@ export function useChannelPages(
   const [pins] = useSetting(settings.interface.livePins);
   const theme = group.startsWith(THEME) ? group.slice(THEME.length) : null;
   const events = eventsOf(group);
-  const sources = opts.sources;
+  const { sources } = opts;
+  const eventIndex = useEventIndex(sources);
   return useInfiniteQuery({
     queryKey: [
       ...key,
@@ -319,19 +383,7 @@ export function useChannelPages(
       }
       if (events) {
         const now = Date.now();
-        const index = await queryClient.fetchQuery<EventIndex>({
-          queryKey: [...key, 'live-events', pins.join()],
-          queryFn: () =>
-            readEvents(sources ?? [], (id, start, limit) =>
-              client.get<BaseItemDtoQueryResult>('/LiveTv/Channels', {
-                userId: user.Id,
-                GenreIds: id,
-                StartIndex: start,
-                Limit: limit,
-              })
-            ),
-          staleTime: 10 * 60_000,
-        });
+        const index = await eventIndex();
         const items = eventsFor(events, index, ranking(pins).rank, now);
         return {
           Items: items,
@@ -391,7 +443,7 @@ export function useChannelPages(
               : event
                 ? group.slice(EVENT.length)
                 : group,
-          AddCurrentProgram: true,
+          AddCurrentProgram: !event,
           EnableTotalRecordCount: true,
         },
         signal

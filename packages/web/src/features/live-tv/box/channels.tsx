@@ -26,7 +26,8 @@ import {
 import { lastVersions } from '@/lib/playback/sources';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
 import { useVersionPicker } from '@/features/versions/version-picker';
-import type { EventSource } from '../events';
+import { eventsOf, type EventSource } from '../events';
+import { FindingEvents } from '../finding-events';
 import {
   ALL,
   airingAt,
@@ -388,7 +389,7 @@ export function BoxChannels({
       </div>
       <div className="flex min-h-0 flex-1 gap-8">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          {!listed && (pages.isLoading || !hasNextPage) ? (
+          {!listed && (pages.isPending || !hasNextPage) ? (
             // Takes the keys meanwhile, so the page left behind doesn't.
             <div
               role="listbox"
@@ -403,8 +404,9 @@ export function BoxChannels({
                 e.preventDefault();
               }}
             >
-              {pages.isLoading ? (
+              {pages.isPending ? (
                 <div className="space-y-2 p-1">
+                  {eventsOf(group) !== undefined && <FindingEvents />}
                   {Array.from({ length: 7 }, (_, i) => (
                     <Skeleton key={i} className="h-[68px] w-full rounded-xl" />
                   ))}

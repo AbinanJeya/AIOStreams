@@ -114,7 +114,9 @@ desktop-app changes, built on GitHub Actions.
   into a title, a time in the viewer's own zone and a sport, for the lists On now, Today, Tomorrow,
   Later this week and one of each sport. A name with no zone is in its country's time, and Eastern for
   the Americas. The servers behind hand out the list they have and fetch a new one after, so the app
-  takes a small look as it opens (`useLiveTvWarmUp`), and a list over 12 hours old says so. An event
+  takes a small look as it opens (`useLiveTvWarmUp`), and a list over 12 hours old says so. The events are read as
+  Live TV opens (`useEventsAhead`), without asking what is on now, which the server would look up for
+  seconds for channels that have no guide. An event
   group opened by itself leaves out channels with nothing on and puts those that are over last.
 - **Live TV on a TV** moves as the set-top boxes of IPTV providers do, in the app's own look
   (`features/live-tv/box/`): the categories are cards, left and right, with the groups of the one the

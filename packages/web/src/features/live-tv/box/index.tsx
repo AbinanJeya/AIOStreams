@@ -1,6 +1,11 @@
 import React from 'react';
 import { LoadingSpinner } from '@aiostreams/ui/loading-spinner';
-import { lastCategory, useChannelGroups } from '../live-tv';
+import {
+  ALL,
+  lastCategory,
+  useChannelGroups,
+  useEventsAhead,
+} from '../live-tv';
 import { openedAt, placeOf, useCategories } from '../categories';
 import { BoxChannels } from './channels';
 import { BoxMenu } from './menu';
@@ -8,9 +13,24 @@ import { BoxMenu } from './menu';
 export { useBoxLook } from './look';
 
 /** Fork only. Live TV's page as a set-top box has it: the menu, or a group's channels. */
-export function LiveBox({ group, find }: { group?: string; find: string }) {
+export function LiveBox({
+  group: asked,
+  find,
+}: {
+  group?: string;
+  find: string;
+}) {
   const { groups, isLoading } = useChannelGroups();
   const categories = useCategories(groups);
+  useEventsAhead(categories?.sources);
+  // One the server no longer has shows all channels instead.
+  const group =
+    !asked ||
+    isLoading ||
+    groups.some((g) => g.id === asked) ||
+    categories?.find(asked)
+      ? asked
+      : ALL;
   const title = React.useMemo(() => {
     if (find) return [`“${find}”`];
     if (!group) return [];

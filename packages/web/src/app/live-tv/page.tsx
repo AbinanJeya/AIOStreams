@@ -35,6 +35,7 @@ import {
   useGuideRange,
   useReminders,
   useChannelPages,
+  useEventsAhead,
   useNow,
   type LiveView,
 } from '@/features/live-tv/live-tv';
@@ -46,6 +47,7 @@ import {
   type Place,
 } from '@/features/live-tv/categories';
 import { eventsOf } from '@/features/live-tv/events';
+import { FindingEvents } from '@/features/live-tv/finding-events';
 import { airTime, dayLabel } from '@/lib/format';
 import { toast } from '@/lib/toast';
 import { lastVersions } from '@/lib/playback/sources';
@@ -164,6 +166,7 @@ function LiveTv({
   const { groups, isLoading: groupsLoading } = useChannelGroups();
   // Fork: the groups sorted by name, whose entries stand in for groups.
   const categories = useCategories(groups);
+  useEventsAhead(categories?.sources);
   const wanted = requested ?? lastGroup();
   const chosen =
     groups.some((g) => g.id === wanted) || categories?.find(wanted)
@@ -442,7 +445,8 @@ function LiveTv({
       </PageMessage>
     );
 
-  const loading = pages.isLoading || view.isLoading;
+  // Until it is known what the events are read from, too.
+  const loading = pages.isPending || view.isLoading;
   const days = dayOffsets(today, guideRange).map((offset) => ({
     value: offset,
     label: dayName(
@@ -664,6 +668,7 @@ function LiveTv({
   );
   const list = loading ? (
     <div className="space-y-2 p-1">
+      {events && <FindingEvents />}
       {Array.from({ length: 8 }, (_, i) => (
         <Skeleton key={i} className="h-[68px] w-full rounded-xl" />
       ))}

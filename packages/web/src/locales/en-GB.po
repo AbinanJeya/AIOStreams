@@ -2415,6 +2415,10 @@ msgstr "Finding a version to download"
 msgid "Finding a version…"
 msgstr "Finding a version…"
 
+#: src/features/live-tv/finding-events.tsx
+msgid "Finding events in all your groups…"
+msgstr "Finding events in all your groups…"
+
 #: src/lib/streams/index.ts
 msgid "Finding peers…"
 msgstr "Finding peers…"
