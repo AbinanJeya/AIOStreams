@@ -365,38 +365,43 @@ export function BoxMenu({
           >
             {folder?.name ?? '-'}
           </p>
-          <LuChevronUp className="flex-none text-2xl text-[--muted]" />
-          <div className="w-full">
-            {Array.from({ length: ROWS }, (_, i) => {
-              const at = row + i - AT;
-              const entry = around
-                ? list[(at + list.length) % list.length]
-                : list[at];
-              return (
-                <div key={i} className="h-12 p-1">
-                  {entry && (
-                    <div
-                      role="option"
-                      aria-selected={i === AT}
-                      data-ui="live-menu-row"
-                      data-active={i === AT || undefined}
-                      data-focus-frame={i === AT || undefined}
-                      className={cn(rowLook(i === AT), 'h-full')}
-                      onClick={() => (i === AT ? pick() : step(i - AT))}
-                    >
-                      <span className="min-w-0 flex-1 truncate">
-                        {entry.name}
-                      </span>
-                      {entry.inside && (
-                        <LuChevronRight className="flex-none text-[--muted] rtl:-scale-x-100" />
-                      )}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
+          <div
+            data-ui="live-menu-list"
+            className="flex w-full flex-col items-center rounded-3xl bg-black/50 px-2 py-1.5"
+          >
+            <LuChevronUp className="flex-none text-2xl text-[--muted]" />
+            <div className="w-full">
+              {Array.from({ length: ROWS }, (_, i) => {
+                const at = row + i - AT;
+                const entry = around
+                  ? list[(at + list.length) % list.length]
+                  : list[at];
+                return (
+                  <div key={i} className="h-12 p-1">
+                    {entry && (
+                      <div
+                        role="option"
+                        aria-selected={i === AT}
+                        data-ui="live-menu-row"
+                        data-active={i === AT || undefined}
+                        data-focus-frame={i === AT || undefined}
+                        className={cn(rowLook(i === AT), 'h-full')}
+                        onClick={() => (i === AT ? pick() : step(i - AT))}
+                      >
+                        <span className="min-w-0 flex-1 truncate">
+                          {entry.name}
+                        </span>
+                        {entry.inside && (
+                          <LuChevronRight className="flex-none text-[--muted] rtl:-scale-x-100" />
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            <LuChevronDown className="flex-none text-2xl text-[--muted]" />
           </div>
-          <LuChevronDown className="flex-none text-2xl text-[--muted]" />
         </div>
         {recent ? <LastChannel channel={recent} /> : <span />}
       </div>
