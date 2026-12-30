@@ -813,16 +813,6 @@ export function PlayerControls({
           onClose={() => setChannels(false)}
         />
       )}
-      {box && channel && (
-        <BoxWatching
-          item={item}
-          lineup={channel.lineup}
-          controls={shown}
-          open={boxOpen}
-          onOpen={setBoxOpen}
-          onPlay={channel.play}
-        />
-      )}
 
       {listsChapters && (
         <ChaptersSheet
@@ -858,7 +848,22 @@ export function PlayerControls({
       )}
     </ControlsLayer>
   );
-  return controls;
+  // Beside the controls rather than in them, which any key inside brings up.
+  return (
+    <>
+      {controls}
+      {box && channel && (
+        <BoxWatching
+          item={item}
+          lineup={channel.lineup}
+          controls={shown}
+          open={boxOpen}
+          onOpen={setBoxOpen}
+          onPlay={channel.play}
+        />
+      )}
+    </>
+  );
 }
 
 /** Its children come from the controls, so resting draws again only what follows it. */

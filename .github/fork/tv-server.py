@@ -27,6 +27,8 @@ for episode in EPISODES[:3]:
 SOURCE = {"Id": "%032x" % 900, "Name": "anime", "Type": "Default", "Protocol": "Http", "Container": "mkv",
           "Path": "http://10.0.2.2:8080/anime.mkv", "IsRemote": True, "RunTimeTicks": 2400000000,
           "SupportsDirectPlay": True, "SupportsDirectStream": True, "SupportsTranscoding": False, "MediaStreams": []}
+# A channel's has no end, which is what the app knows one by.
+LIVE_SOURCE = {k: v for k, v in SOURCE.items() if k != "RunTimeTicks"} | {"Id": "%032x" % 901, "IsInfiniteStream": True}
 # One sign-in to approve at a time.
 CODE = {"Code": "123456", "Secret": "quick", "Authenticated": False}
 RATINGS = [[1, n, 8 + n / 10, 2020] for n in range(1, 7)]
@@ -79,7 +81,8 @@ class Handler(BaseHTTPRequestHandler):
         if "/LiveTv/Programs" in self.path:
             return self.answer(programmes([i.replace("-", "") for i in body.get("ChannelIds", [])]))
         if "/PlaybackInfo" in self.path:
-            return self.answer({"MediaSources": [SOURCE], "PlaySessionId": "test"})
+            source = LIVE_SOURCE if any(c["Id"] in self.path.replace("-", "") for c in CHANNELS) else SOURCE
+            return self.answer({"MediaSources": [source], "PlaySessionId": "test"})
         if "AuthenticateByName" in self.path:
             # Only the phone's page is asked for the password.
             if phone and body.get("Pw") != "made-up":

@@ -261,6 +261,13 @@ export function BoxChannels({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once a group
   }, [pages.data, group]);
 
+  // Another one picked while watching is the one to come back to.
+  React.useEffect(() => {
+    const at = channels.findIndex((c) => c.Id === playingId);
+    if (at >= 0) place(at);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- as the channel changes
+  }, [playingId]);
+
   React.useEffect(() => {
     if (
       hasNextPage &&
@@ -315,8 +322,14 @@ export function BoxChannels({
       )
     );
   };
+  const showGuide = () => {
+    if (!channel) return;
+    // The list comes back on the row it was left on.
+    place(active);
+    setOpen('guide');
+  };
   const press = {
-    red: () => channel && setOpen('guide'),
+    red: showGuide,
     green: sort,
     yellow: favourite,
     blue: () => setOpen('search'),
@@ -335,10 +348,21 @@ export function BoxChannels({
     return true;
   };
 
+  // In the guide too, as what plays in the corner stops without its place.
+  const picture = (
+    <Preview
+      channel={channel}
+      programme={programmes ? airingAt(programmes, now) : undefined}
+      playing={docked}
+      onPress={() => channel && watch(channel)}
+      className="w-[min(100%,72dvh)] flex-none"
+    />
+  );
   if (open === 'guide' && channel)
     return (
       <BoxGuide
         channel={channel}
+        picture={picture}
         onWatch={() => {
           setOpen(undefined);
           watch(channel);
@@ -415,13 +439,7 @@ export function BoxChannels({
           data-ui="live-side"
           className="flex min-h-0 w-[45%] flex-none flex-col gap-5"
         >
-          <Preview
-            channel={channel}
-            programme={programmes ? airingAt(programmes, now) : undefined}
-            playing={docked}
-            onPress={() => channel && watch(channel)}
-            className="w-[min(100%,72dvh)] flex-none"
-          />
+          {picture}
           {channel && (
             <ChannelDetails
               channel={channel}
@@ -478,10 +496,12 @@ const dayAfter = (start: number, days: number) =>
 /** One channel's programmes, a day at a time. */
 function BoxGuide({
   channel,
+  picture,
   onWatch,
   onClose,
 }: {
   channel: BaseItemDto;
+  picture: React.ReactNode;
   onWatch(): void;
   onClose(): void;
 }) {
@@ -605,7 +625,7 @@ function BoxGuide({
         </h1>
       </div>
       <div className="flex min-h-0 flex-1 gap-6">
-        <div className="w-48 flex-none">
+        <div className="w-40 flex-none">
           {Array.from({ length: days }, (_, i) => (
             <div key={i} className="h-12 p-1">
               <div
@@ -662,7 +682,8 @@ function BoxGuide({
             </p>
           )}
         </div>
-        <div className="w-[34%] flex-none space-y-2">
+        <div className="w-[36%] flex-none space-y-2">
+          <div className="!mb-5">{picture}</div>
           {programme && (
             <>
               <p className="text-sm font-semibold tabular-nums text-[--muted]">
