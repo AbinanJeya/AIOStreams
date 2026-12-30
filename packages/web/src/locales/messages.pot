@@ -242,6 +242,10 @@ msgstr ""
 msgid "{name} airs {day} ({until}). Play it anyway?"
 msgstr ""
 
+#: src/features/live-tv/categories.ts
+msgid "{name} events"
+msgstr ""
+
 #: src/features/party/party-host.tsx
 msgid "{name} joined the party"
 msgstr ""
@@ -460,7 +464,12 @@ msgid "24-hour ({twentyFour})"
 msgstr ""
 
 #: src/features/live-tv/categories.ts
+#: src/features/live-tv/words.ts
 msgid "24/7"
+msgstr ""
+
+#: src/features/live-tv/words.ts
+msgid "4K and 8K"
 msgstr ""
 
 #: src/app/settings/audio.tsx
@@ -718,7 +727,7 @@ msgctxt "genre"
 msgid "Adventure"
 msgstr ""
 
-#: src/features/live-tv/categories.ts
+#: src/features/live-tv/words.ts
 msgid "Africa"
 msgstr ""
 
@@ -806,7 +815,7 @@ msgstr ""
 msgid "Always shows subtitles, in your language when the version has them."
 msgstr ""
 
-#: src/features/live-tv/categories.ts
+#: src/features/live-tv/words.ts
 msgid "American football"
 msgstr ""
 
@@ -927,7 +936,7 @@ msgstr ""
 msgid "Approved. Signing in…"
 msgstr ""
 
-#: src/features/live-tv/categories.ts
+#: src/features/live-tv/words.ts
 msgid "Arabic"
 msgstr ""
 
@@ -959,7 +968,7 @@ msgstr ""
 msgid "Ascending"
 msgstr ""
 
-#: src/features/live-tv/categories.ts
+#: src/features/live-tv/words.ts
 msgid "Asia"
 msgstr ""
 
@@ -1062,11 +1071,11 @@ msgstr ""
 msgid "Bar"
 msgstr ""
 
-#: src/features/live-tv/categories.ts
+#: src/features/live-tv/words.ts
 msgid "Baseball"
 msgstr ""
 
-#: src/features/live-tv/categories.ts
+#: src/features/live-tv/words.ts
 msgid "Basketball"
 msgstr ""
 
@@ -1154,6 +1163,10 @@ msgstr ""
 
 #: src/app/settings/interface.tsx
 msgid "Bottom bar"
+msgstr ""
+
+#: src/features/live-tv/words.ts
+msgid "Boxing"
 msgstr ""
 
 #: src/features/player/gestures.ts
@@ -1247,7 +1260,7 @@ msgstr ""
 msgid "Cards"
 msgstr ""
 
-#: src/features/live-tv/categories.ts
+#: src/features/live-tv/words.ts
 msgid "Caribbean"
 msgstr ""
 
@@ -1766,7 +1779,7 @@ msgstr ""
 msgid "Crew"
 msgstr ""
 
-#: src/features/live-tv/categories.ts
+#: src/features/live-tv/words.ts
 msgid "Cricket"
 msgstr ""
 
@@ -1817,6 +1830,14 @@ msgstr ""
 
 #: src/lib/i18n.ts
 msgid "Cyan"
+msgstr ""
+
+#: src/features/live-tv/words.ts
+msgid "Cycling"
+msgstr ""
+
+#: src/features/live-tv/words.ts
+msgid "Darts, snooker and pool"
 msgstr ""
 
 #: src/components/media/sort-picker.tsx
@@ -1972,7 +1993,7 @@ msgstr ""
 msgid "Docked keeps it in a column of its own. Floating hovers it over the page, a little in from the edge. Corner button shrinks it to the current page's button in the top corner, which opens into the whole menu."
 msgstr ""
 
-#: src/features/live-tv/categories.ts
+#: src/features/live-tv/words.ts
 msgid "Documentaries"
 msgstr ""
 
@@ -2214,6 +2235,23 @@ msgstr ""
 msgid "Evens out loud and quiet scenes, for listening at a low volume. Not for sound passed through."
 msgstr ""
 
+#: src/features/live-tv/categories.ts
+msgid "Event groups"
+msgstr ""
+
+#: src/features/live-tv/categories.ts
+#: src/features/live-tv/words.ts
+msgid "Events"
+msgstr ""
+
+#: src/features/live-tv/categories.ts
+msgid "Events today"
+msgstr ""
+
+#: src/features/live-tv/categories.ts
+msgid "Events tomorrow"
+msgstr ""
+
 #: src/app/item/_components/details.tsx
 msgid "Every {list}"
 msgstr ""
@@ -2231,11 +2269,15 @@ msgstr ""
 msgid "Everything"
 msgstr ""
 
+#: src/features/live-tv/categories.ts
+msgid "Everything else"
+msgstr ""
+
 #: src/features/downloads/download-button.tsx
 msgid "Everything unwatched"
 msgstr ""
 
-#: src/features/live-tv/categories.ts
+#: src/features/live-tv/words.ts
 msgid "Ex-Yugoslavia"
 msgstr ""
 
@@ -2453,11 +2495,16 @@ msgstr ""
 msgid "Full screen"
 msgstr ""
 
+#: src/features/live-tv/words.ts
+msgid "Gaelic games"
+msgstr ""
+
 #: src/lib/format.ts
 msgctxt "genre"
 msgid "Game Show"
 msgstr ""
 
+#: src/features/live-tv/words.ts
 #: src/lib/input/actions.ts
 msgid "General"
 msgstr ""
@@ -2506,7 +2553,7 @@ msgstr ""
 msgid "Go to show"
 msgstr ""
 
-#: src/features/live-tv/categories.ts
+#: src/features/live-tv/words.ts
 msgid "Golf"
 msgstr ""
 
@@ -2614,7 +2661,7 @@ msgctxt "genre"
 msgid "History"
 msgstr ""
 
-#: src/features/live-tv/categories.ts
+#: src/features/live-tv/words.ts
 msgid "Hockey"
 msgstr ""
 
@@ -2650,6 +2697,10 @@ msgstr ""
 #: src/lib/format.ts
 msgctxt "genre"
 msgid "Horror"
+msgstr ""
+
+#: src/features/live-tv/words.ts
+msgid "Horse racing and riding"
 msgstr ""
 
 #: src/features/party/in-party.tsx
@@ -2897,7 +2948,7 @@ msgstr ""
 msgid "Keys, remotes and gamepads"
 msgstr ""
 
-#: src/features/live-tv/categories.ts
+#: src/features/live-tv/words.ts
 msgid "Kids"
 msgstr ""
 
@@ -2906,7 +2957,7 @@ msgctxt "genre"
 msgid "Kids"
 msgstr ""
 
-#: src/features/live-tv/categories.ts
+#: src/features/live-tv/words.ts
 msgid "Kurdish"
 msgstr ""
 
@@ -2934,6 +2985,10 @@ msgstr ""
 msgid "Language and output"
 msgstr ""
 
+#: src/features/live-tv/categories.ts
+msgid "Languages"
+msgstr ""
+
 #: src/app/settings/browsing.tsx
 #: src/lib/subtitles/style.ts
 msgid "Large"
@@ -2954,6 +3009,10 @@ msgid "Later"
 msgstr ""
 
 #: src/features/live-tv/categories.ts
+msgid "Later this week"
+msgstr ""
+
+#: src/features/live-tv/words.ts
 msgid "Latin America"
 msgstr ""
 
@@ -3221,6 +3280,10 @@ msgstr ""
 msgid "More"
 msgstr ""
 
+#: src/features/live-tv/categories.ts
+msgid "More {name}"
+msgstr ""
+
 #: src/features/party/chat.tsx
 msgid "More can be sent once the party is back."
 msgstr ""
@@ -3245,7 +3308,7 @@ msgstr ""
 msgid "Most rated"
 msgstr ""
 
-#: src/features/live-tv/categories.ts
+#: src/features/live-tv/words.ts
 msgid "Motorsport"
 msgstr ""
 
@@ -3279,7 +3342,7 @@ msgstr ""
 #: src/components/media/kind-tabs.tsx
 #: src/components/media/random-pick.tsx
 #: src/features/finder.ts
-#: src/features/live-tv/categories.ts
+#: src/features/live-tv/words.ts
 #: src/lib/format.ts
 msgid "Movies"
 msgstr ""
@@ -3312,7 +3375,7 @@ msgstr ""
 msgid "mpv.conf, input.conf, scripts and shaders in this folder apply to the built-in mpv."
 msgstr ""
 
-#: src/features/live-tv/categories.ts
+#: src/features/live-tv/words.ts
 msgid "Music"
 msgstr ""
 
@@ -3388,7 +3451,7 @@ msgstr ""
 msgid "Newest"
 msgstr ""
 
-#: src/features/live-tv/categories.ts
+#: src/features/live-tv/words.ts
 msgid "News"
 msgstr ""
 
@@ -3647,6 +3710,10 @@ msgstr ""
 msgid "Nothing found."
 msgstr ""
 
+#: src/app/live-tv/page.tsx
+msgid "Nothing here right now."
+msgstr ""
+
 #: src/features/community/browser.tsx
 msgid "Nothing here runs on this version of the app yet."
 msgstr ""
@@ -3820,6 +3887,14 @@ msgstr ""
 
 #: src/app/settings/browsing.tsx
 msgid "On home while the hero rotates, in search and in grids. Under a mouse a card pops out; with a keyboard or remote it opens out to its details."
+msgstr ""
+
+#: src/features/live-tv/categories.ts
+msgid "On now"
+msgstr ""
+
+#: src/features/live-tv/events.ts
+msgid "On now, since {time}"
 msgstr ""
 
 #: src/lib/discord.ts
@@ -4023,10 +4098,6 @@ msgstr ""
 
 #: src/features/remote/remote-sheet.tsx
 msgid "Other devices"
-msgstr ""
-
-#: src/features/live-tv/categories.ts
-msgid "Other events"
 msgstr ""
 
 #: src/app/settings/theme.tsx
@@ -4657,6 +4728,10 @@ msgstr ""
 msgid "Quick filters from the community"
 msgstr ""
 
+#: src/features/live-tv/words.ts
+msgid "Radio"
+msgstr ""
+
 #: src/app/settings/interface.tsx
 msgid "Rail"
 msgstr ""
@@ -4778,6 +4853,10 @@ msgstr ""
 msgid "refused"
 msgstr ""
 
+#: src/features/live-tv/words.ts
+msgid "Relaxing and seasonal"
+msgstr ""
+
 #: src/features/party/not-in-party.tsx
 msgid "Relay"
 msgstr ""
@@ -4792,6 +4871,10 @@ msgstr ""
 
 #: src/app/item/_components/details.tsx
 msgid "Released"
+msgstr ""
+
+#: src/features/live-tv/words.ts
+msgid "Religion"
 msgstr ""
 
 #: src/app/settings/audio.tsx
@@ -5015,8 +5098,8 @@ msgstr ""
 msgid "Rows, catalogs and the calendar."
 msgstr ""
 
-#: src/features/live-tv/categories.ts
-msgid "Rugby"
+#: src/features/live-tv/words.ts
+msgid "Rugby and Aussie rules"
 msgstr ""
 
 #: src/lib/streams/index.ts
@@ -5298,6 +5381,10 @@ msgstr ""
 
 #: src/app/watchlist/page.tsx
 msgid "Series"
+msgstr ""
+
+#: src/features/live-tv/words.ts
+msgid "Series and shows"
 msgstr ""
 
 #: src/app/settings/subtitles.tsx
@@ -5637,7 +5724,7 @@ msgctxt "genre"
 msgid "Soap"
 msgstr ""
 
-#: src/features/live-tv/categories.ts
+#: src/features/live-tv/words.ts
 msgid "Soccer"
 msgstr ""
 
@@ -5708,6 +5795,7 @@ msgid "Sport"
 msgstr ""
 
 #: src/features/live-tv/categories.ts
+#: src/features/live-tv/words.ts
 msgid "Sports"
 msgstr ""
 
@@ -5803,6 +5891,10 @@ msgstr ""
 
 #: src/app/settings/streaming.tsx
 msgid "Streaming on this device"
+msgstr ""
+
+#: src/features/live-tv/categories.ts
+msgid "Streaming services"
 msgstr ""
 
 #: src/features/player/options.tsx
@@ -6048,7 +6140,7 @@ msgstr ""
 msgid "TBA"
 msgstr ""
 
-#: src/features/live-tv/categories.ts
+#: src/features/live-tv/words.ts
 msgid "Tennis"
 msgstr ""
 
@@ -6641,6 +6733,7 @@ msgstr ""
 
 #: src/app/calendar/page.tsx
 #: src/app/live-tv/page.tsx
+#: src/features/live-tv/categories.ts
 msgid "Today"
 msgstr ""
 
@@ -6649,6 +6742,7 @@ msgid "Today {time}"
 msgstr ""
 
 #: src/app/live-tv/page.tsx
+#: src/features/live-tv/categories.ts
 msgid "Tomorrow"
 msgstr ""
 
@@ -6784,8 +6878,8 @@ msgstr ""
 msgid "Typewriter"
 msgstr ""
 
-#: src/features/live-tv/categories.ts
-msgid "UFC and boxing"
+#: src/features/live-tv/words.ts
+msgid "UFC and MMA"
 msgstr ""
 
 #: src/components/media/episodes.tsx
@@ -7031,6 +7125,10 @@ msgstr ""
 
 #: src/lib/hosts/shell/mobile.ts
 msgid "Voice search failed"
+msgstr ""
+
+#: src/features/live-tv/words.ts
+msgid "Volleyball and handball"
 msgstr ""
 
 #: src/features/player/volume.tsx
@@ -7362,6 +7460,10 @@ msgstr ""
 msgid "Win"
 msgstr ""
 
+#: src/features/live-tv/words.ts
+msgid "Winter sports"
+msgstr ""
+
 #: src/app/settings/streaming.tsx
 msgid "WireGuard file"
 msgstr ""
@@ -7376,6 +7478,10 @@ msgstr ""
 
 #: src/app/settings/_components/version-settings.tsx
 msgid "Words or /pattern/"
+msgstr ""
+
+#: src/features/live-tv/words.ts
+msgid "Wrestling"
 msgstr ""
 
 #: src/components/media/people.tsx
@@ -7464,6 +7570,10 @@ msgstr ""
 
 #: src/components/shell/new-app-notice.tsx
 msgid "Your server: <0>{server}</0>"
+msgstr ""
+
+#: src/app/live-tv/page.tsx
+msgid "Your server's channel list is from {listDay}, {listTime}, so newer events may be missing."
 msgstr ""
 
 #: src/app/settings/cache.tsx

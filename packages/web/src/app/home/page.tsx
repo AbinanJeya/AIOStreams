@@ -312,7 +312,7 @@ function LiveRow() {
       .filter((c) => !seen.has(c.Id!) && !!seen.add(c.Id!))
       .slice(0, ROW_PAGE);
   }, [favourites.data, recent.data]);
-  const schedules = useSchedules([channels.map((c) => c.Id!)]);
+  const schedules = useSchedules([channels]);
   const now = useNow();
   if (!enabled) return null;
   return (

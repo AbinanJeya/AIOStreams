@@ -1,8 +1,9 @@
 """Fork only: IMDb's rating of each episode of a show, and a search of its films and shows, from
-IMDb's data files.
+IMDb's data files. And a TV guide for channels without one, see guide.py.
 
 GET /jellyfin/imdb-ratings/<configuration>/<tt id> has a show's episodes, /titles the films and
-shows that fit what is asked (see `matching`), and /titles/languages the languages to ask for.
+shows that fit what is asked (see `matching`), and /titles/languages the languages to ask for. POST to /guide
+with `{"from", "to", "channels": [[name, group], ...]}` has those channels' programmes.
 Each takes the Authorization header the app sends its server. Only someone signed in to that
 configuration gets an answer: IMDb gives the files for personal use, not for publishing again.
 """
@@ -24,6 +25,8 @@ from contextlib import closing
 from datetime import date as Date
 from email.utils import formatdate, parsedate_to_datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import guide
 
 DATA = os.environ.get('DATA_DIR', '/data')
 UPSTREAM = os.environ.get('JELLYFIN_URL', 'http://aiometadata:3232/jellyfin').rstrip('/')
@@ -100,8 +103,12 @@ LANGUAGES = {
 ROUTE = re.compile(
     r'^/jellyfin/imdb-ratings/([0-9a-fA-F-]{36})/(?:tt(\d{5,10})|(titles)(/languages)?)$'
 )
+GUIDE = re.compile(r'^/jellyfin/imdb-ratings/([0-9a-fA-F-]{36})/guide$')
+MOST_ASKED = 32 << 10
 known = {}
 lock = threading.Lock()
+# Held while a file is read into a database, as memory is short for two at once.
+busy = threading.Lock()
 
 
 def log(message):
@@ -465,7 +472,8 @@ def keep_fresh():
             fetch('basics')
             stamp = published()
             if stamp != current():
-                build(stamp)
+                with busy:
+                    build(stamp)
         except Exception as error:  # the copy there is keeps answering
             log(f'update failed: {error!r}')
             wait = RETRY_AFTER
@@ -509,6 +517,9 @@ class Handler(BaseHTTPRequestHandler):
     def answer(self, status, body=None):
         data = b'' if body is None else json.dumps(body, separators=(',', ':')).encode()
         self.send_response(status)
+        if len(data) > 2000 and 'gzip' in self.headers.get('Accept-Encoding', ''):
+            data = gzip.compress(data, 5)
+            self.send_header('Content-Encoding', 'gzip')
         self.send_header('Access-Control-Allow-Origin', '*')
         self.send_header('Access-Control-Allow-Headers', 'Authorization')
         self.send_header('Access-Control-Max-Age', '86400')
@@ -520,6 +531,26 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_OPTIONS(self):
         self.answer(204)
+
+    def do_POST(self):
+        match = GUIDE.match(self.path)
+        try:
+            size = int(self.headers.get('Content-Length', ''))
+        except ValueError:
+            size = 0
+        if not match or not 0 < size <= MOST_ASKED:
+            self.close_connection = True
+            return self.answer(400 if match else 404, {'error': 'Bad question'})
+        body = self.rfile.read(size)
+        allowed = signed_in(match[1], self.headers.get('Authorization'))
+        if not allowed:
+            return self.answer(503 if allowed is None else 401, {'error': 'Not signed in'})
+        try:
+            return self.answer(200, guide.answered(json.loads(body)))
+        except (KeyError, ValueError, TypeError):
+            return self.answer(400, {'error': 'Bad question'})
+        except sqlite3.Error:
+            return self.answer(503, {'error': 'Still loading'})
 
     def do_GET(self):
         path, _, query = self.path.partition('?')
@@ -557,5 +588,6 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == '__main__':
     os.makedirs(DATA, exist_ok=True)
     threading.Thread(target=keep_fresh, daemon=True).start()
+    threading.Thread(target=guide.keep_fresh, args=(DATA, log, busy), daemon=True).start()
     log(f'listening on {PORT}')
     ThreadingHTTPServer(('', PORT), Handler).serve_forever()

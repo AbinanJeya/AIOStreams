@@ -10,6 +10,7 @@ import {
   openedAt,
   placeText,
   type Categories,
+  type Entry,
   type Place,
 } from '@/features/live-tv/categories';
 
@@ -260,6 +261,10 @@ function NameList({
 
 const BACK = 'back';
 
+/** Whether a group is in an entry, or in one inside it. */
+const holds = (entry: Entry, group: string): boolean =>
+  entry.id === group || !!entry.inside?.some((e) => holds(e, group));
+
 export function CategoryColumns({
   categories,
   place,
@@ -281,7 +286,9 @@ export function CategoryColumns({
 }) {
   const root = React.useRef<HTMLDivElement>(null);
   const [pins, setPins] = useSetting(settings.interface.livePins);
-  const { outer, inner } = openedAt(categories, place);
+  const chain = openedAt(categories, place);
+  const outer = chain.at(0);
+  const inner = chain.length > 1 ? chain.at(-1) : undefined;
   const [category] = place;
   const focusColumn = (name: string) => {
     const column = root.current?.querySelector<HTMLElement>(
@@ -311,15 +318,11 @@ export function CategoryColumns({
     ],
     [outer, inner, pins]
   );
-  const current = inner
-    ? group
-    : outer?.inside?.find(
-        (e) => e.id === group || e.inside?.some((g) => g.id === group)
-      )?.id;
+  const current = (inner ?? outer)?.inside?.find((e) => holds(e, group))?.id;
   /** What was just gone back out of, which the keys return to. */
   const [left, setLeft] = React.useState<string>();
   const at = (id?: string) => rows.findIndex((r) => r.id === id);
-  const start = [inner ? -1 : at(left), at(current), inner ? 1 : 0].find(
+  const start = [at(left), at(current), inner ? 1 : 0].find(
     (index) => index >= 0
   )!;
 
@@ -330,13 +333,13 @@ export function CategoryColumns({
   };
   const goBack = () => {
     setLeft(inner?.id);
-    open([category]);
+    open(place.slice(0, -1) as unknown as Place);
   };
   const pickEntry = (id: string, right = false) => {
     if (id === BACK) return right ? undefined : goBack();
     setLeft(undefined);
     const entry = (inner ?? outer)?.inside?.find((e) => e.id === id);
-    if (entry?.inside) open([category, id]);
+    if (entry?.inside) open([...place, id]);
     else if (right && id === group) onChannels();
     else onGroup(id, place);
   };

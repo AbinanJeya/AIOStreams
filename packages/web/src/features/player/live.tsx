@@ -88,7 +88,7 @@ export function useLiveChannel(
 ): LiveChannel | undefined {
   // Only a channel's programme moves on.
   const now = useNow(30_000, enabled);
-  const schedules = useSchedules([[item.Id!]], { enabled });
+  const schedules = useSchedules([[item]], { enabled });
   const zapping = useZap(item.Id!, enabled);
   if (!zapping) return undefined;
   const programmes = schedules.get(item.Id!) ?? [];

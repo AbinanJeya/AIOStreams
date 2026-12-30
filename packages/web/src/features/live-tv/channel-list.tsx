@@ -6,6 +6,7 @@ import { useSession } from '@/lib/jellyfin/session';
 import { posterUrl } from '@/lib/artwork/urls';
 import { airTime } from '@/lib/format';
 import { move, runAction } from '@/lib/input';
+import { eventOf, eventTime } from './events';
 import { airedShare, airingAt, startOf, useSchedules } from './live-tv';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
 import { CachedImage } from '@/components/cached-image';
@@ -20,10 +21,10 @@ export const BATCH = 20;
 const EDGE_ROWS = 2;
 
 function batchesOf(channels: BaseItemDto[], first: number, last: number) {
-  const batches: string[][] = [];
+  const batches: BaseItemDto[][] = [];
   for (let b = Math.floor(first / BATCH); b <= Math.floor(last / BATCH); b++)
-    batches.push(channels.slice(b * BATCH, (b + 1) * BATCH).map((c) => c.Id!));
-  return batches.filter((ids) => ids.length);
+    batches.push(channels.slice(b * BATCH, (b + 1) * BATCH));
+  return batches.filter((batch) => batch.length);
 }
 
 /**
@@ -47,7 +48,7 @@ export function useRowSchedules(
   const batches = React.useMemo(() => {
     const shown = batchesOf(channels, range.first, range.last);
     const held = batchesOf(channels, pinned, pinned)[0];
-    return held && !shown.some((ids) => ids[0] === held[0])
+    return held && !shown.some((batch) => batch[0] === held[0])
       ? [...shown, held]
       : shown;
   }, [channels, range.first, range.last, pinned]);
@@ -311,6 +312,8 @@ const ChannelRow = React.memo(function ChannelRow({
     (channel.CurrentProgram && airingAt([channel.CurrentProgram], now));
   const next = programmes?.find((p) => startOf(p) > now);
   const nextAt = next?.StartDate ? airTime(next.StartDate) : null;
+  const event = eventOf(channel);
+  const eventAt = event && eventTime(event, now);
   return (
     <div
       id={`channel-${channel.Id}`}
@@ -365,7 +368,20 @@ const ChannelRow = React.memo(function ChannelRow({
               />
             )}
           </p>
-          {current ? (
+          {event && (
+            <>
+              <p data-name="now" className="truncate text-xs text-gray-300">
+                {[eventAt, event.detail].filter(Boolean).join(' · ')}
+              </p>
+              <p
+                data-name="next"
+                className="mt-0.5 truncate text-xs text-[--muted]"
+              >
+                {event.group}
+              </p>
+            </>
+          )}
+          {event ? null : current ? (
             <>
               <p data-name="now" className="truncate text-xs text-gray-300">
                 {current.Name}
@@ -378,7 +394,7 @@ const ChannelRow = React.memo(function ChannelRow({
               </div>
             </>
           ) : null}
-          {next && (
+          {!event && next && (
             <p
               data-name="next"
               className="mt-0.5 truncate text-xs text-[--muted]"

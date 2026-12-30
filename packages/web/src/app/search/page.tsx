@@ -344,7 +344,7 @@ function ChannelRow({
   items: BaseItemDto[];
   loading: boolean;
 }) {
-  const schedules = useSchedules([items.slice(0, BATCH).map((c) => c.Id!)]);
+  const schedules = useSchedules([items.slice(0, BATCH)]);
   const now = useNow();
   return (
     <MediaRow

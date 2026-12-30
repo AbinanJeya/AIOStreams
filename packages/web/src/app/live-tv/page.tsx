@@ -45,6 +45,7 @@ import {
   type Entry,
   type Place,
 } from '@/features/live-tv/categories';
+import { eventsOf } from '@/features/live-tv/events';
 import { airTime, dayLabel } from '@/lib/format';
 import { toast } from '@/lib/toast';
 import { lastVersions } from '@/lib/playback/sources';
@@ -109,6 +110,9 @@ const entryOption = (e: Entry): MenuOption<string> => ({
   into: e.inside && [{ options: e.inside.map(entryOption) }],
 });
 
+/** Fork: an older list of the server's than this is worth telling about. */
+const OLD_LIST_MS = 12 * 3_600_000;
+
 const midnight = (at: number) => new Date(at).setHours(0, 0, 0, 0);
 
 function dayName(offset: number, dayStart: number): string {
@@ -169,7 +173,10 @@ export function LiveTvPage({
     setSearchedFor(sought);
     if (!sought && settled.length >= SEARCH_FROM) setTyped('');
   }
-  const pages = useChannelPages(group, { enabled: !!view.data });
+  const pages = useChannelPages(group, {
+    enabled: !!view.data,
+    sources: categories?.sources,
+  });
   const sortedOptions = React.useMemo(
     () =>
       categories?.list.filter((e) => !OWN_GROUPS.has(e.id)).map(entryOption),
@@ -207,7 +214,9 @@ export function LiveTvPage({
     (view.data as { aiostreams?: { guide?: boolean } } | null | undefined)
       ?.aiostreams?.guide === true ||
     !!lineupStart.data?.pages[0]?.Items?.some((c) => c.CurrentProgram);
-  const guide = wide && shownView === 'guide' && hasGuide;
+  // Fork: events have their times in their names, and no programmes to lay out.
+  const events = eventsOf(group) !== undefined;
+  const guide = wide && shownView === 'guide' && hasGuide && !events;
   const guideRange = useGuideRange().data;
   const reminders = useReminders();
   const reminded = React.useMemo(
@@ -466,6 +475,8 @@ export function LiveTvPage({
     <p className="p-4 text-[--muted]">
       {sought ? (
         <Trans>Nothing matches.</Trans>
+      ) : events ? (
+        <Trans>Nothing here right now.</Trans>
       ) : (
         <Trans>No channels in this group.</Trans>
       )}
@@ -477,7 +488,7 @@ export function LiveTvPage({
   // Another day opens at the same time of day.
   const nowOn = (offset: number) =>
     new Date(now).setDate(new Date(now).getDate() + offset);
-  const viewSwitch = wide && hasGuide && (
+  const viewSwitch = wide && hasGuide && !events && (
     <PillTabs
       pick="press"
       name="live-view"
@@ -620,6 +631,21 @@ export function LiveTvPage({
     );
   }
 
+  const takenAt = events ? pages.data?.pages[0]?.takenAt : undefined;
+  const listed = takenAt && new Date(takenAt).toISOString();
+  const listDay = listed && dayLabel(listed);
+  const listTime = listed && (airTime(listed) ?? '');
+  const oldList = !!takenAt && now - takenAt > OLD_LIST_MS && (
+    <p
+      data-ui="live-old-list"
+      className="flex-none px-3 pb-2 text-xs text-[--muted]"
+    >
+      <Trans>
+        Your server's channel list is from {listDay}, {listTime}, so newer
+        events may be missing.
+      </Trans>
+    </p>
+  );
   const list = loading ? (
     <div className="space-y-2 p-1">
       {Array.from({ length: 8 }, (_, i) => (
@@ -686,6 +712,7 @@ export function LiveTvPage({
             !columns && 'lg:max-w-md xl:max-w-xl'
           )}
         >
+          {oldList}
           {list}
         </div>
         {(columns ? roomy : wide) && (

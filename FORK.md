@@ -78,7 +78,7 @@ desktop-app changes, built on GitHub Actions.
   agree, else by air date. The keys are kept on the device and out of problem reports. Code:
   `lib/episode-ratings.ts`, `lib/imdb.ts`, `lib/omdb.ts` and `lib/tmdb.ts` in `packages/web/src`.
 - **IMDb service.** `python packages/imdb-ratings/make-compose.py` prints the whole stack for
-  Dockhand; print and deploy it again after changing `server.py`. The proxy sends the path prefix
+  Dockhand; print and deploy it again after changing its code. The proxy sends the path prefix
   `/jellyfin/imdb-ratings` of AIOMetadata's address to `imdb-ratings:8080`. It answers only those
   signed in to that AIOMetadata, as IMDb's files are for personal use and not for publishing.
 - **Discover.** A search by genre, language, year, IMDb rating and length, in place of opening one
@@ -98,14 +98,30 @@ desktop-app changes, built on GitHub Actions.
   of every group whose name matches (`foundGroup` in `features/live-tv/live-tv.ts` in
   `packages/web/src`). The server does the searching, and AIOMetadata answers with 100 at most.
 - **Live TV categories.** A server with 30 groups or more gets them sorted by their names, as IPTV
-  providers write them (`CA| TSN SPORT`), in `features/live-tv/categories.ts`: sports by kind, films,
-  kids, news, music, documentaries, 24/7 and countries. A category holds the provider's own groups,
-  never a list merged from them; one group can be in several, and all of them are in All groups. The
-  channel list shows them in two columns before the channels (`app/live-tv/_components/categories.tsx`);
-  the guide and phones have them in the group menu. A group of event channels opened from a category
-  leaves out those with nothing on and puts those whose match is over last. Holding OK, or a right
-  click, pins a group or category to the first column, and the pinned countries (Canada, US, UK and
-  Asia to begin with) come first in each list; pins follow the profile (`livePins`).
+  providers write them (`CA| TSN SPORT`), in `features/live-tv/categories.ts`: events, sports by kind,
+  films, kids, series, news, documentaries, music, 24/7, streaming services, languages, countries,
+  radio, religion and 4K. What the names mean is in `words.ts`: codes, languages, kinds and sports. A
+  category holds the provider's own groups, never a list merged from them; one group can be in
+  several, and all of them are in All groups. A list of more than 12 is sorted again, by country, kind
+  or sport, to any depth. The channel list shows them in two columns before the channels
+  (`app/live-tv/_components/categories.tsx`); the guide and phones have them in the group menu. Each
+  sport, and most Indian languages, end with "More Boxing" and the like: its channels in groups not its
+  own, found by searching for its words (`themeChannels`). Holding OK, or a right click, pins a group
+  or category to the first column, and the pinned countries (Canada, US, UK and Asia to begin with)
+  come first in each list; pins follow the profile (`livePins`).
+- **Live TV events.** Event channels are named after what is on them, in a dozen ways, and most are
+  empty. `features/live-tv/events.ts` reads the names of every event group of the pinned countries
+  into a title, a time in the viewer's own zone and a sport, for the lists On now, Today, Tomorrow,
+  Later this week and one of each sport. A name with no zone is in its country's time, and Eastern for
+  the Americas. The servers behind hand out the list they have and fetch a new one after, so the app
+  takes a small look as it opens (`useLiveTvWarmUp`), and a list over 12 hours old says so. An event
+  group opened by itself leaves out channels with nothing on and puts those that are over last.
+- **Live TV guide.** Providers have no guide for many channels, and some give every programme an hour
+  late. The service beside the server (`packages/imdb-ratings/guide.py`) keeps EPGShare01's guides
+  for Canada, the US, the UK and India, and finds a channel in them by its name, its country and, for
+  a US station, its call sign and network. `useSchedules` asks it along with the server
+  (`features/live-tv/guide.ts`): its programmes come first and the provider's fill the rest. A channel
+  with catch-up keeps the provider's, moved to the right hours. Without the service nothing changes.
 - **Favourites, Watchlist and Watched.** Three pages, each with its own button. Watchlist is what
   was added to it (the server's favourites, with any a tracker's watchlist lists) and not started
   yet; its second tab, Watching, is what was started, added or not, without dropped shows; Watched

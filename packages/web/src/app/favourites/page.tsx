@@ -156,12 +156,13 @@ function FavouriteChannels() {
     () => pages.data?.pages.flatMap((p) => p.Items ?? []) ?? [],
     [pages.data]
   );
-  const batches = React.useMemo(() => {
-    const ids = channels.map((c) => c.Id!);
-    return Array.from({ length: Math.ceil(ids.length / BATCH) }, (_, i) =>
-      ids.slice(i * BATCH, (i + 1) * BATCH)
-    );
-  }, [channels]);
+  const batches = React.useMemo(
+    () =>
+      Array.from({ length: Math.ceil(channels.length / BATCH) }, (_, i) =>
+        channels.slice(i * BATCH, (i + 1) * BATCH)
+      ),
+    [channels]
+  );
   const schedules = useSchedules(batches);
   const now = useNow();
   const sentinel = useInView<HTMLDivElement>(

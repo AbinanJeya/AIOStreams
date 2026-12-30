@@ -32,7 +32,7 @@ import { Sidebar, type SidebarItem } from '@aiostreams/ui/shared/sidebar';
 import { cn } from '@aiostreams/ui/core/styling';
 import { tvLayout, useTouchScreen } from '@/lib/device';
 import { useSession } from '@/lib/jellyfin/session';
-import { useLiveTvShown } from '@/features/live-tv/live-tv';
+import { useLiveTvShown, useLiveTvWarmUp } from '@/features/live-tv/live-tv';
 import { useCanSwitch } from '@/lib/profiles';
 import { navigate, to } from '@/lib/paths';
 import { currentHost } from '@/lib/hosts';
@@ -197,7 +197,9 @@ export function WebLayout() {
   React.useEffect(() => {
     document.documentElement.dataset.nav = nav;
   }, [nav]);
-  const live: SidebarItem | null = useLiveTvShown()
+  const liveShown = useLiveTvShown();
+  useLiveTvWarmUp(liveShown);
+  const live: SidebarItem | null = liveShown
     ? {
         id: 'live',
         name: t`Live TV`,

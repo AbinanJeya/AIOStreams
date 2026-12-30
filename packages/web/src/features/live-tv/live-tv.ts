@@ -5,6 +5,7 @@ import {
   useInfiniteQuery,
   useQueries,
   useQuery,
+  useQueryClient,
 } from '@tanstack/react-query';
 import { useSession } from '@/lib/jellyfin/session';
 import { useGenres, useKey, useLiveTvView } from '@/lib/jellyfin/queries';
@@ -13,7 +14,17 @@ import type { BaseItemDto, BaseItemDtoQueryResult } from '@/lib/jellyfin/types';
 import { createLive, useLive } from '@/lib/live-value';
 import { settings, useSetting } from '@/lib/settings';
 import { lacksDetails } from '@/lib/format';
-import { standing } from './categories';
+import { ranking, themeChannels } from './categories';
+import {
+  eventsFor,
+  eventsOf,
+  readEvents,
+  standing,
+  type EventIndex,
+  type EventSource,
+} from './events';
+import { FAR_MS, bothGuides, publicGuide } from './guide';
+import { read, themeOf } from './words';
 
 /** Groups of the app's own, before the server's. */
 export const FAVOURITES = 'favourites';
@@ -28,6 +39,10 @@ const EVENT = 'event:';
 /** Fork: a group of event channels, without the empty ones. */
 export const eventGroup = (id: string) => EVENT + id;
 
+const THEME = 'sport-channels:';
+/** Fork: stands in for a group, holding a sport's or a language's channels from groups not its own. */
+export const themeGroup = (id: string) => THEME + id;
+
 export interface ChannelGroup {
   id: string;
   name: string;
@@ -41,6 +56,29 @@ export function useLiveTvShown(home = false): boolean {
   const view = useLiveTvView();
   const [place] = useSetting(settings.interface.liveTv);
   return !!view.data && (place === 'home' || (!home && place === 'nav'));
+}
+
+/** After the pages opened first have what they need. */
+const WARM_UP_AFTER_MS = 5000;
+
+/**
+ * Fork: the server gives the channel list it has and fetches a new one behind
+ * it, so the first look in a while shows an old one. A small look as the app
+ * opens has it fetched by the time Live TV is.
+ */
+export function useLiveTvWarmUp(shown: boolean): void {
+  const { client, user } = useSession();
+  React.useEffect(() => {
+    if (!shown) return;
+    const timer = setTimeout(
+      () =>
+        void client
+          .get('/LiveTv/Channels', { userId: user.Id, Limit: 1 })
+          .catch(() => {}),
+      WARM_UP_AFTER_MS
+    );
+    return () => clearTimeout(timer);
+  }, [shown, client, user.Id]);
 }
 
 /** Channels played on this device, newest first, by user. */
@@ -192,6 +230,8 @@ interface ChannelPage extends BaseItemDtoQueryResult {
   over?: BaseItemDto[];
   /** Fork: how many the server gave, where some are left out. */
   read?: number;
+  /** Fork: when the server's own list seems to be from, for the events in it. */
+  takenAt?: number;
 }
 
 const readOf = (pages: ChannelPage[]) =>
@@ -207,7 +247,9 @@ function tidied(page: BaseItemDtoQueryResult): ChannelPage {
     BaseItemDto[]
   >;
   for (const channel of page.Items ?? [])
-    at[standing(channel.Name ?? '', now)].push(channel);
+    at[standing(channel.Name ?? '', now, read(channel.Genres?.[0] ?? ''))].push(
+      channel
+    );
   return {
     ...page,
     Items: [...at.live, ...at.on],
@@ -233,13 +275,30 @@ export const totalOf = (pages: ChannelPage[] | undefined): number =>
 
 export function useChannelPages(
   group: string,
-  opts: { pageSize?: number; enabled?: boolean } = {}
+  opts: {
+    pageSize?: number;
+    enabled?: boolean;
+    /** Fork: what the lists of events are read from. */
+    sources?: EventSource[];
+  } = {}
 ) {
   const { client, user } = useSession();
+  const queryClient = useQueryClient();
+  const key = useKey();
   const pageSize = opts.pageSize ?? CHANNEL_PAGE;
   const recent = group === RECENT ? recentChannels(user.Id!) : null;
+  const [pins] = useSetting(settings.interface.livePins);
+  const theme = group.startsWith(THEME) ? group.slice(THEME.length) : null;
+  const events = eventsOf(group);
+  const sources = opts.sources;
   return useInfiniteQuery({
-    queryKey: [...useKey(), 'live-channels', group, pageSize, recent?.join()],
+    queryKey: [
+      ...key,
+      'live-channels',
+      group,
+      pageSize,
+      recent?.join() ?? ((theme || events) && pins.join()),
+    ],
     initialPageParam: 0,
     queryFn: async ({ pageParam, signal }): Promise<ChannelPage> => {
       if (recent) {
@@ -256,6 +315,52 @@ export function useChannelPages(
           .filter(
             (c): c is BaseItemDto => c?.Type === 'TvChannel' && !lacksDetails(c)
           );
+        return { Items: items, TotalRecordCount: items.length };
+      }
+      if (events) {
+        const now = Date.now();
+        const index = await queryClient.fetchQuery<EventIndex>({
+          queryKey: [...key, 'live-events', pins.join()],
+          queryFn: () =>
+            readEvents(sources ?? [], (id, start, limit) =>
+              client.get<BaseItemDtoQueryResult>('/LiveTv/Channels', {
+                userId: user.Id,
+                GenreIds: id,
+                StartIndex: start,
+                Limit: limit,
+              })
+            ),
+          staleTime: 10 * 60_000,
+        });
+        const items = eventsFor(events, index, ranking(pins).rank, now);
+        return {
+          Items: items,
+          TotalRecordCount: items.length,
+          takenAt: index.takenAt,
+        };
+      }
+      if (theme) {
+        const found = await Promise.all(
+          (themeOf(theme)?.terms ?? []).map((term) =>
+            client.get<BaseItemDtoQueryResult>(
+              '/Items',
+              {
+                userId: user.Id,
+                SearchTerm: term,
+                Recursive: true,
+                IncludeItemTypes: 'TvChannel',
+                Limit: CHANNEL_PAGE,
+              },
+              signal
+            )
+          )
+        );
+        const items = themeChannels(
+          theme,
+          found.flatMap((page) => page.Items ?? []),
+          pins,
+          Date.now()
+        );
         return { Items: items, TotalRecordCount: items.length };
       }
       if (group.startsWith(FOUND))
@@ -295,7 +400,7 @@ export function useChannelPages(
     },
     getNextPageParam: (last, pages) =>
       readOf([last]) && unread(pages) ? readOf(pages) : undefined,
-    enabled: opts.enabled ?? true,
+    enabled: (opts.enabled ?? true) && (!events || !!sources),
     staleTime: 5 * 60_000,
   });
 }
@@ -362,7 +467,7 @@ const WINDOW_STEP_MS = 30 * 60_000;
  * share is asked for once.
  */
 export function useSchedules(
-  batches: string[][],
+  batches: BaseItemDto[][],
   opts: { from?: number; to?: number; enabled?: boolean } = {}
 ): Map<string, BaseItemDto[]> {
   const { client, user } = useSession();
@@ -371,21 +476,40 @@ export function useSchedules(
     opts.from ?? Math.floor(Date.now() / WINDOW_STEP_MS) * WINDOW_STEP_MS;
   const to = opts.to ?? from + SCHEDULE_AHEAD_MS;
   return useQueries({
-    queries: batches.map((ids) => ({
-      queryKey: [...key, 'live-schedules', ids.join(), from, to],
-      queryFn: () =>
-        client.post<BaseItemDtoQueryResult>('/LiveTv/Programs', {
-          UserId: user.Id,
-          ChannelIds: ids,
-          MinEndDate: new Date(from).toISOString(),
-          MaxStartDate: new Date(to).toISOString(),
-          SortBy: ['StartDate'],
-          Fields: ['Overview', 'Genres'],
-        }),
-      enabled: (opts.enabled ?? true) && ids.length > 0,
-      placeholderData: keepPreviousData,
-      staleTime: 10 * 60_000,
-    })),
+    queries: batches.map((channels) => {
+      const ids = channels.map((c) => c.Id!);
+      return {
+        queryKey: [...key, 'live-schedules', ids.join(), from, to],
+        queryFn: async (): Promise<BaseItemDtoQueryResult> => {
+          const [own, listed] = await Promise.all([
+            client.post<BaseItemDtoQueryResult>('/LiveTv/Programs', {
+              UserId: user.Id,
+              ChannelIds: ids,
+              MinEndDate: new Date(from).toISOString(),
+              // Fork: with those a provider has too late.
+              MaxStartDate: new Date(to + FAR_MS).toISOString(),
+              SortBy: ['StartDate'],
+              Fields: ['Overview', 'Genres'],
+            }),
+            publicGuide(client, channels, from - FAR_MS, to + FAR_MS),
+          ]);
+          return {
+            ...own,
+            Items: ids.flatMap((id) =>
+              bothGuides(
+                own.Items?.filter((p) => p.ChannelId === id) ?? [],
+                listed.get(id) ?? [],
+                from,
+                to
+              )
+            ),
+          };
+        },
+        enabled: (opts.enabled ?? true) && ids.length > 0,
+        placeholderData: keepPreviousData,
+        staleTime: 10 * 60_000,
+      };
+    }),
     combine: mergeSchedules,
   });
 }
