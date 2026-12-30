@@ -77,6 +77,8 @@ interface PlayerKeys {
   speedUp(): (() => void) | false;
   /** A channel's: digits pick one by its number, and `step` moves along the list. */
   zap?: { step?: (sign: number) => void; type(digit: string): void };
+  /** Fork: live TV as a TV box has it, whose keys are its own while the controls are hidden. */
+  box?: { list(): void; info(): void; previous?: () => void };
 }
 
 /** The player's shortcuts, each of which also shows the controls. */
@@ -233,6 +235,11 @@ export function usePlayerKeys(keys: PlayerKeys): void {
           )
         )
           return quietly(skipSegment);
+        const { box } = k();
+        if (box && !k().visible() && !player().state.paused) {
+          box.list();
+          return 'quiet';
+        }
         // Play then takes the next press.
         if (k().visible() || (k().live && !player().state.paused))
           return focusControls();
@@ -251,8 +258,20 @@ export function usePlayerKeys(keys: PlayerKeys): void {
           if (!player().state.paused) k().togglePlay();
         }),
       'player.stop': () => k().onBack(),
-      'player.skipBack': (_, repeat) => skip(-1, repeat),
-      'player.skipForward': (_, repeat) => skip(1, repeat),
+      'player.skipBack': (_, repeat) => {
+        const { box } = k();
+        if (!box || k().visible()) return skip(-1, repeat);
+        if (!repeat) box.previous?.();
+        return 'quiet';
+      },
+      'player.skipForward': (_, repeat) => {
+        const { box } = k();
+        if (!box || k().visible()) return skip(1, repeat);
+        box.info();
+        return 'quiet';
+      },
+      // Where Select lists the channels, a hold has the controls.
+      'nav.menu': () => (k().box ? focusControls() : false),
       'player.jump': (input) => {
         const { zap } = k();
         if (zap) {

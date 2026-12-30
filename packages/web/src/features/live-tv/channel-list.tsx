@@ -7,6 +7,7 @@ import { posterUrl } from '@/lib/artwork/urls';
 import { airTime } from '@/lib/format';
 import { move, runAction } from '@/lib/input';
 import { eventOf, eventTime } from './events';
+import { useSelectKey } from './select-key';
 import { airedShare, airingAt, startOf, useSchedules } from './live-tv';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
 import { CachedImage } from '@/components/cached-image';
@@ -106,6 +107,9 @@ export function ChannelList({
   onRange,
   onLeaveUp = () => void move('up'),
   onLeaveLeft = () => void move('left'),
+  onLeaveRight = () => void move('right'),
+  onMenu,
+  onKey,
   className,
 }: {
   channels: BaseItemDto[];
@@ -121,6 +125,11 @@ export function ChannelList({
   /** Up from the first row, which goes to what is above where not given. */
   onLeaveUp?: () => void;
   onLeaveLeft?: () => void;
+  onLeaveRight?: () => void;
+  /** Fork: in place of the channel's own menu. */
+  onMenu?: (channel: BaseItemDto) => void;
+  /** Fork: a key of the page's own; true when it took it. */
+  onKey?: (key: string) => boolean;
   className?: string;
 }) {
   const scroller = React.useRef<HTMLDivElement>(null);
@@ -168,8 +177,12 @@ export function ChannelList({
   const pageRows = Math.max(1, Math.floor(view.height / ROW_HEIGHT) - 1);
   const go = (index: number) =>
     setFocus({ row: Math.max(0, Math.min(total - 1, index)) });
+  const select = useSelectKey(
+    () => channels[active] && onPlay(channels[active])
+  );
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (onKey?.(e.key)) return e.preventDefault();
     const channel = channels[active];
     switch (e.key) {
       case 'ArrowDown':
@@ -183,7 +196,7 @@ export function ChannelList({
         onLeaveLeft();
         break;
       case 'ArrowRight':
-        move('right');
+        onLeaveRight();
         break;
       case 'PageDown':
         go(active + pageRows);
@@ -199,7 +212,8 @@ export function ChannelList({
         break;
       case 'Enter':
       case ' ':
-        if (channel) onPlay(channel);
+        if (onMenu) select.down(e);
+        else if (channel) onPlay(channel);
         break;
       case 'Escape':
         runAction('back');
@@ -259,6 +273,8 @@ export function ChannelList({
         className
       )}
       onKeyDown={onKeyDown}
+      onKeyUp={select.up}
+      onBlur={select.drop}
       onClick={(e) => {
         const index = rowAt(e.target);
         const channel = channels[index];
@@ -270,9 +286,10 @@ export function ChannelList({
         const pointed = rowAt(e.target);
         const index = pointed < 0 ? active : pointed;
         const channel = channels[index];
-        if (!channel || !openMenu) return;
+        if (!channel || !(onMenu || openMenu)) return;
         e.preventDefault();
         go(index);
+        if (onMenu) return onMenu(channel);
         // A key's menu opens beside the active row.
         const row = scroller.current?.querySelector(`[data-index="${index}"]`);
         const box = row?.getBoundingClientRect();
@@ -280,7 +297,7 @@ export function ChannelList({
           e.clientX || e.clientY || !box
             ? e
             : { clientX: box.left + 24, clientY: box.bottom };
-        openMenu({ item: channel }, at);
+        openMenu?.({ item: channel }, at);
       }}
     >
       <div className="relative" style={{ height: total * ROW_HEIGHT }}>

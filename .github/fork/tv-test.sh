@@ -46,6 +46,26 @@ key DPAD_DOWN DPAD_RIGHT; sleep 2; shot 6-episodes-on
 link "aiostreams://open?url=http%3A%2F%2F10.0.2.2%3A8080%2F1080.mp4&name=Test"
 sleep 15; shot 7-video
 key DPAD_UP; shot 8-controls
+# Live TV as a TV box moves: the menu, a group's channels, one in the corner and then over the whole screen.
+key BACK BACK; sleep 3
+adb shell am force-stop "$app"
+adb shell monkey -p "$app" -c android.intent.category.LEANBACK_LAUNCHER 1
+sleep 15
+key DPAD_LEFT DPAD_LEFT DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN; shot live-0-rail; key DPAD_CENTER
+sleep 8; shot live-1-menu
+key DPAD_RIGHT DPAD_RIGHT DPAD_DOWN; sleep 1; shot live-2-card
+key DPAD_LEFT DPAD_LEFT DPAD_CENTER; sleep 8; shot live-3-channels
+key DPAD_DOWN DPAD_DOWN DPAD_CENTER; sleep 10; shot live-4-corner
+key DPAD_RIGHT; sleep 3; key DPAD_DOWN; shot live-5-guide
+key BACK; sleep 2; shot live-6-back
+key DPAD_CENTER; sleep 2; shot live-7-full
+sleep 6; key DPAD_CENTER; sleep 1; shot live-8-list
+key DPAD_DOWN DPAD_DOWN DPAD_CENTER; sleep 3; shot live-9-zapped
+sleep 8; key DPAD_LEFT; sleep 3; shot live-10-previous
+sleep 6; key DPAD_RIGHT; shot live-11-bar
+sleep 6; key BACK; sleep 3; shot live-12-corner-again
+adb shell input keyevent --longpress KEYCODE_DPAD_CENTER; sleep 2; shot live-13-options
+key BACK DPAD_LEFT; sleep 2; shot live-14-menu-again
 # Pairs with a computer that upscales anime, whose picture has its colours inverted. A field opens and
 # closes its keyboard with the remote's middle button.
 type() { key DPAD_CENTER; adb shell input text "$1"; sleep 1; key ENTER; }

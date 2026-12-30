@@ -579,11 +579,17 @@ export function eventsFor(
 }
 
 /** When it is on: `On now, since 7:00 PM`, a time today, or a day and a time. */
-export function eventTime({ start, end }: EventInfo, now: number) {
+export function eventTime(
+  { start, end }: EventInfo,
+  now: number,
+  /** Without since when. */
+  brief = false
+) {
   if (start === undefined) return undefined;
   const iso = new Date(start).toISOString();
   const time = airTime(iso) ?? '';
-  if (start <= now && now < end!) return t`On now, since ${time}`;
+  if (start <= now && now < end!)
+    return brief ? t`On now` : t`On now, since ${time}`;
   return new Date(start).toDateString() === new Date(now).toDateString()
     ? time
     : `${dayLabel(iso)}, ${time}`;

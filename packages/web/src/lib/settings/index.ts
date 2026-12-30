@@ -562,6 +562,8 @@ export const settings = {
       'auto',
       TV_LAYOUTS
     ),
+    /** Fork: Live TV on a TV as set-top boxes have it. */
+    liveTvBox: device<boolean>('aiostreams-web-interface-live-tv-box', true),
     /** How the TV layout shows the navigation. */
     tvNavigation: device<TvNavigation>(
       'aiostreams-web-interface-tv-navigation',

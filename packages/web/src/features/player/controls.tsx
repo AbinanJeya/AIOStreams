@@ -40,6 +40,8 @@ import { ChaptersSheet } from './chapters';
 import { EpisodesSheet } from './episodes';
 import { NumberEntry, useNumberEntry } from '@/features/live-tv/channel-number';
 import { ChannelsSheet, LiveBar, useBehindLive, useLiveChannel } from './live';
+import { useBoxLook } from '@/features/live-tv/box';
+import { BoxWatching, type BoxOpen } from '@/features/live-tv/box/watching';
 import { PlaylistSheet } from '@/features/playlists/playlists';
 import {
   Notice,
@@ -167,6 +169,8 @@ export function PlayerControls({
   const [listing, setListing] = React.useState(false);
   const [channels, setChannels] = React.useState(false);
   const channel = useLiveChannel(item, live);
+  const box = useBoxLook() && live;
+  const [boxOpen, setBoxOpen] = React.useState<BoxOpen>();
   const behind = useBehindLive(player);
   const [scrub] = React.useState(() =>
     createLive<{
@@ -405,6 +409,13 @@ export function PlayerControls({
     skipSegment: skipping?.skip,
     speedUp: speed.start,
     zap: channel && { step: channel.step, type: numbers.type },
+    box: box
+      ? {
+          list: () => setBoxOpen(channel?.lineup.length ? 'list' : 'info'),
+          info: () => setBoxOpen('info'),
+          previous: channel?.previous,
+        }
+      : undefined,
   });
 
   const fade =
@@ -800,6 +811,16 @@ export function PlayerControls({
           channel={channel}
           open={channels}
           onClose={() => setChannels(false)}
+        />
+      )}
+      {box && channel && (
+        <BoxWatching
+          item={item}
+          lineup={channel.lineup}
+          controls={shown}
+          open={boxOpen}
+          onOpen={setBoxOpen}
+          onPlay={channel.play}
         />
       )}
 

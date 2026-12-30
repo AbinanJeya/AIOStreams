@@ -1,6 +1,8 @@
-"""Fork only. A server with one made-up show, its IMDb ratings and a video, for the TV app's test."""
+"""Fork only. A server with one made-up show, its IMDb ratings, a video and live channels, for the TV app's test."""
+import datetime
 import json
 import re
+import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ID = "00000000-0000-0000-0000-000000000000"
@@ -29,6 +31,26 @@ SOURCE = {"Id": "%032x" % 900, "Name": "anime", "Type": "Default", "Protocol": "
 CODE = {"Code": "123456", "Secret": "quick", "Authenticated": False}
 RATINGS = [[1, n, 8 + n / 10, 2020] for n in range(1, 7)]
 
+# Enough groups for the app to sort them into categories, with a few channels in each.
+GROUPS = [f"{country}| {name}" for country in ("CA", "US", "UK", "ASIA")
+          for name in ("NEWS", "KIDS", "CINEMA", "SPORTS EN", "NBA PPV", "SOCCER PPV", "MUSIC", "GENERAL", "24/7 SHOWS")]
+LIVE = {"Id": "%032x" % 77, "Name": "Live TV", "Type": "CollectionFolder", "CollectionType": "livetv", "ImageTags": {},
+        "aiostreams": {"groups": True, "guide": True}}
+CHANNELS = [{"Id": "%032x" % (5000 + g * 20 + n), "Name": f"{group.split('| ')[1]} channel {n + 1}", "Type": "TvChannel",
+             "ChannelType": "TV", "MediaType": "Video", "ChannelNumber": str(g * 20 + n + 1), "UserData": UNSEEN,
+             "ImageTags": {}, "Genres": [group]} for g, group in enumerate(GROUPS) for n in range(20)]
+
+
+def programmes(ids):
+    """An hour each, named after the hour they start at."""
+    hour = datetime.datetime.now(datetime.timezone.utc).replace(minute=0, second=0, microsecond=0)
+    starts = [hour + datetime.timedelta(hours=n) for n in range(-3, 30)]
+    return listed([{"Id": "%032x" % (int(at, 16) * 1000 + n), "Name": f"Programme {n + 1}", "Type": "Program", "ChannelId": at,
+                    "Overview": "What this programme is about, over a line or two.", "ImageTags": {},
+                    "StartDate": f"{start:%Y-%m-%dT%H:%M:%SZ}",
+                    "EndDate": f"{start + datetime.timedelta(hours=1):%Y-%m-%dT%H:%M:%SZ}"}
+                   for at in ids for n, start in enumerate(starts)])
+
 
 def listed(items):
     return {"Items": items, "TotalRecordCount": len(items), "StartIndex": 0}
@@ -54,6 +76,8 @@ class Handler(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or "{}")
         session = {"User": USER, "AccessToken": "test", "ServerId": ID, "SessionInfo": {}}
         phone = "TV setup" in self.headers.get("Authorization", "")
+        if "/LiveTv/Programs" in self.path:
+            return self.answer(programmes([i.replace("-", "") for i in body.get("ChannelIds", [])]))
         if "/PlaybackInfo" in self.path:
             return self.answer({"MediaSources": [SOURCE], "PlaySessionId": "test"})
         if "AuthenticateByName" in self.path:
@@ -93,13 +117,25 @@ class Handler(BaseHTTPRequestHandler):
             return self.answer(True)
         if path == "/QuickConnect/Connect":
             return self.answer(CODE)
+        asked = {k.lower(): v for k, v in urllib.parse.parse_qsl(query)}
+        if path.endswith("Views"):
+            return self.answer(listed([LIVE]))
+        if path == "/Genres":
+            return self.answer(listed([{"Id": "%032x" % (400 + g), "Name": name, "Type": "Genre"} for g, name in enumerate(GROUPS)]))
+        if path == "/LiveTv/Channels":
+            group = asked.get("genreids", "").replace("-", "")
+            start = int(asked.get("startindex", 0))
+            found = [c for c in CHANNELS if not group or "%032x" % (400 + GROUPS.index(c["Genres"][0])) == group]
+            found = [] if asked.get("isfavorite") else found
+            page = found[start:start + int(asked.get("limit", 100))]
+            return self.answer({"Items": page, "TotalRecordCount": len(found), "StartIndex": start})
         if path == "/Shows/NextUp":
             return self.answer(listed(EPISODES[2:3]))
         if path.endswith("/Seasons"):
             return self.answer(listed(SEASONS))
         if path.endswith("/Episodes"):
             return self.answer(listed(EPISODES))
-        for item in (SERIES, *SEASONS, *EPISODES):
+        for item in (SERIES, *SEASONS, *EPISODES, *CHANNELS):
             if re.search(f"/Items/{item['Id']}$", plain):
                 return self.answer(item)
             if path == "/Items" and f"ids={item['Id']}" in query.replace("-", "").lower():

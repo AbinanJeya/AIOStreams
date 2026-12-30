@@ -247,6 +247,14 @@ msgstr ""
 msgid "{name} events"
 msgstr ""
 
+#: src/features/live-tv/box/channels.tsx
+msgid "{name} is a favourite"
+msgstr ""
+
+#: src/features/live-tv/box/channels.tsx
+msgid "{name} is no longer a favourite"
+msgstr ""
+
 #: src/features/party/party-host.tsx
 msgid "{name} joined the party"
 msgstr ""
@@ -655,6 +663,7 @@ msgstr ""
 #: src/app/item/_components/actions.tsx
 #: src/app/live-tv/_components/channel-details.tsx
 #: src/components/media/item-menu.tsx
+#: src/features/live-tv/box/channels.tsx
 msgid "Add favourite"
 msgstr ""
 
@@ -1030,6 +1039,7 @@ msgstr ""
 #: src/app/trailer/page.tsx
 #: src/components/back-button.tsx
 #: src/components/shell/history-buttons.tsx
+#: src/features/live-tv/box/channels.tsx
 #: src/features/party/not-in-party.tsx
 #: src/features/player/controls.tsx
 #: src/features/player/failure.tsx
@@ -1285,6 +1295,10 @@ msgstr ""
 msgid "Categories"
 msgstr ""
 
+#: src/app/settings/browsing.tsx
+msgid "Categories as cards with their groups above them, then the channels, with a channel's guide to the right. While watching, OK lists the channels and left goes back to the last one."
+msgstr ""
+
 #: src/app/settings/downloads.tsx
 msgid "Change"
 msgstr ""
@@ -1331,6 +1345,7 @@ msgstr ""
 #: src/app/live-tv/page.tsx
 #: src/app/search/page.tsx
 #: src/app/settings/audio.tsx
+#: src/features/live-tv/box/channels.tsx
 #: src/features/live-tv/channel-list.tsx
 #: src/features/player/live.tsx
 #: src/features/player/options.tsx
@@ -1853,6 +1868,10 @@ msgstr ""
 msgid "Day"
 msgstr ""
 
+#: src/features/live-tv/box/channels.tsx
+msgid "Days"
+msgstr ""
+
 #: src/app/settings/player.tsx
 msgid "Decodes nearly any video, in software where the device has no decoder for it. Takes your mpv.conf, under mpv below."
 msgstr ""
@@ -2336,6 +2355,10 @@ msgstr ""
 msgid "Favourite"
 msgstr ""
 
+#: src/features/live-tv/box/channels.tsx
+msgid "Favourite, sort and search"
+msgstr ""
+
 #: src/app/favourites/page.tsx
 #: src/app/settings/apps.tsx
 #: src/app/settings/browsing.tsx
@@ -2477,6 +2500,7 @@ msgid "From the cache"
 msgstr ""
 
 #: src/app/live-tv/_components/channel-details.tsx
+#: src/features/live-tv/box/channels.tsx
 #: src/features/player/live.tsx
 #: src/features/versions/version-list.tsx
 msgid "From the start"
@@ -2491,6 +2515,7 @@ msgid "Full"
 msgstr ""
 
 #: src/app/live-tv/_components/channel-details.tsx
+#: src/features/live-tv/box/channels.tsx
 #: src/features/player/options.tsx
 #: src/lib/input/actions.ts
 msgid "Full screen"
@@ -2576,6 +2601,7 @@ msgid "Group by day"
 msgstr ""
 
 #: src/app/live-tv/page.tsx
+#: src/features/live-tv/box/channels.tsx
 msgid "Groups"
 msgstr ""
 
@@ -2669,6 +2695,10 @@ msgstr ""
 #. Holding the next key down, as in Hold + Enter
 #: src/lib/input/keys.ts
 msgid "Hold"
+msgstr ""
+
+#: src/features/live-tv/box/channels.tsx
+msgid "Hold OK"
 msgstr ""
 
 #: src/app/settings/_components/gesture-settings.tsx
@@ -3000,6 +3030,7 @@ msgid "Larger, for reading from across the room and moving around with a remote 
 msgstr ""
 
 #: src/components/media/sort-picker.tsx
+#: src/features/live-tv/box/menu.tsx
 msgid "Last watched"
 msgstr ""
 
@@ -3113,6 +3144,7 @@ msgstr ""
 msgid "Lists versions this device downloads from usenet itself, from the servers your setup names. Its connections count toward each server's limit."
 msgstr ""
 
+#: src/features/live-tv/box/channels.tsx
 #: src/features/player/live.tsx
 msgid "Live"
 msgstr ""
@@ -3122,6 +3154,7 @@ msgstr ""
 #: src/app/settings/browsing.tsx
 #: src/app/settings/interface.tsx
 #: src/components/shell/layout.tsx
+#: src/features/live-tv/box/menu.tsx
 #: src/lib/input/actions.ts
 msgid "Live TV"
 msgstr ""
@@ -3326,6 +3359,10 @@ msgstr ""
 msgid "Move down"
 msgstr ""
 
+#: src/app/settings/browsing.tsx
+msgid "Move through Live TV like a TV box"
+msgstr ""
+
 #: src/app/settings/_components/version-settings.tsx
 #: src/features/playlists/playlists.tsx
 msgid "Move up"
@@ -3461,6 +3498,8 @@ msgctxt "genre"
 msgid "News"
 msgstr ""
 
+#: src/features/live-tv/box/menu.tsx
+#: src/features/live-tv/box/watching.tsx
 #: src/features/player/controls.tsx
 #: src/features/remote/remote-sheet.tsx
 #: src/lib/i18n.ts
@@ -3558,6 +3597,10 @@ msgstr ""
 
 #: src/app/favourites/page.tsx
 msgid "No favourite channels yet."
+msgstr ""
+
+#: src/features/live-tv/box/channels.tsx
+msgid "No guide for this channel."
 msgstr ""
 
 #: src/app/settings/cache.tsx
@@ -3712,6 +3755,7 @@ msgid "Nothing found."
 msgstr ""
 
 #: src/app/live-tv/page.tsx
+#: src/features/live-tv/box/channels.tsx
 msgid "Nothing here right now."
 msgstr ""
 
@@ -3798,6 +3842,10 @@ msgstr ""
 msgid "Notifications"
 msgstr ""
 
+#: src/features/live-tv/box/menu.tsx
+msgid "Now"
+msgstr ""
+
 #: src/app/history/_components/sessions.tsx
 msgid "Now playing"
 msgstr ""
@@ -3863,6 +3911,7 @@ msgstr ""
 
 #: src/components/shell/new-app-notice.tsx
 #: src/components/shell/usage-stats.tsx
+#: src/features/live-tv/box/channels.tsx
 msgid "OK"
 msgstr ""
 
@@ -3891,6 +3940,7 @@ msgid "On home while the hero rotates, in search and in grids. Under a mouse a c
 msgstr ""
 
 #: src/features/live-tv/categories.ts
+#: src/features/live-tv/events.ts
 msgid "On now"
 msgstr ""
 
@@ -4682,6 +4732,10 @@ msgstr ""
 msgid "Profile"
 msgstr ""
 
+#: src/features/live-tv/box/channels.tsx
+msgid "Programmes"
+msgstr ""
+
 #: src/components/media/sort-picker.tsx
 msgid "Public rating"
 msgstr ""
@@ -4884,6 +4938,7 @@ msgid "Remember picks"
 msgstr ""
 
 #: src/app/live-tv/_components/channel-details.tsx
+#: src/features/live-tv/box/channels.tsx
 msgid "Remind me"
 msgstr ""
 
@@ -4892,10 +4947,12 @@ msgid "Reminder"
 msgstr ""
 
 #: src/app/live-tv/page.tsx
+#: src/features/live-tv/box/channels.tsx
 msgid "Reminder removed"
 msgstr ""
 
 #: src/app/live-tv/_components/channel-details.tsx
+#: src/features/live-tv/box/channels.tsx
 msgid "Reminder set"
 msgstr ""
 
@@ -4927,6 +4984,7 @@ msgstr ""
 #: src/app/item/_components/actions.tsx
 #: src/app/live-tv/_components/channel-details.tsx
 #: src/components/media/item-menu.tsx
+#: src/features/live-tv/box/channels.tsx
 msgid "Remove favourite"
 msgstr ""
 
@@ -4949,6 +5007,10 @@ msgstr ""
 #: src/app/item/_components/actions.tsx
 #: src/components/media/item-menu.tsx
 msgid "Remove from watchlist"
+msgstr ""
+
+#: src/features/live-tv/box/channels.tsx
+msgid "Remove reminder"
 msgstr ""
 
 #: src/app/servers/page.tsx
@@ -5268,6 +5330,7 @@ msgid "Search by voice"
 msgstr ""
 
 #: src/app/live-tv/page.tsx
+#: src/features/live-tv/box/channels.tsx
 msgid "Search channels"
 msgstr ""
 
@@ -5749,6 +5812,14 @@ msgstr ""
 #: src/app/discover/finder.tsx
 #: src/components/media/sort-picker.tsx
 msgid "Sort by"
+msgstr ""
+
+#: src/features/live-tv/box/channels.tsx
+msgid "Sort by name"
+msgstr ""
+
+#: src/features/live-tv/box/channels.tsx
+msgid "Sort by number"
 msgstr ""
 
 #: src/app/settings/audio.tsx
@@ -6734,6 +6805,7 @@ msgstr ""
 
 #: src/app/calendar/page.tsx
 #: src/app/live-tv/page.tsx
+#: src/features/live-tv/box/channels.tsx
 #: src/features/live-tv/categories.ts
 msgid "Today"
 msgstr ""
@@ -6743,6 +6815,7 @@ msgid "Today {time}"
 msgstr ""
 
 #: src/app/live-tv/page.tsx
+#: src/features/live-tv/box/channels.tsx
 #: src/features/live-tv/categories.ts
 msgid "Tomorrow"
 msgstr ""
@@ -6856,6 +6929,14 @@ msgstr ""
 
 #: src/lib/input/actions.ts
 msgid "Turns it on or off for what is playing."
+msgstr ""
+
+#: src/features/live-tv/box/menu.tsx
+msgid "TV"
+msgstr ""
+
+#: src/features/live-tv/box/channels.tsx
+msgid "TV guide"
 msgstr ""
 
 #: src/app/settings/interface.tsx
@@ -7204,6 +7285,7 @@ msgid "Wasted"
 msgstr ""
 
 #: src/app/live-tv/_components/channel-details.tsx
+#: src/features/live-tv/box/channels.tsx
 #: src/features/live-tv/live-reminders.tsx
 msgid "Watch"
 msgstr ""
@@ -7525,6 +7607,7 @@ msgid "You left the party."
 msgstr ""
 
 #: src/app/live-tv/page.tsx
+#: src/features/live-tv/box/channels.tsx
 msgid "You'll be reminded at {time}"
 msgstr ""
 

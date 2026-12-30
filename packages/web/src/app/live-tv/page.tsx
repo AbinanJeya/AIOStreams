@@ -58,6 +58,7 @@ import {
 } from '@/lib/playback/session';
 import { navigate, to } from '@/lib/paths';
 import { focusOn, isTextField, move, useAction } from '@/lib/input';
+import { LiveBox, useBoxLook } from '@/features/live-tv/box';
 import { NumberEntry, useNumberEntry } from '@/features/live-tv/channel-number';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
 import {
@@ -134,7 +135,22 @@ function dayOffsets(
   return Array.from({ length: back + ahead }, (_, i) => i - back);
 }
 
-export function LiveTvPage({
+export function LiveTvPage(props: {
+  group?: string;
+  view?: string;
+  /** Fork: what the channels of every group are searched for. */
+  find?: string;
+}) {
+  const view = useLiveTvView();
+  const box = useBoxLook();
+  return box && view.data ? (
+    <LiveBox group={props.group} find={props.find ?? ''} />
+  ) : (
+    <LiveTv {...props} />
+  );
+}
+
+function LiveTv({
   group: requested,
   view: requestedView,
   find: sought = '',

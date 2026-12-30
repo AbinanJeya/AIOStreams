@@ -23,6 +23,7 @@ import {
   endOf,
   startOf,
 } from '@/features/live-tv/live-tv';
+import { eventOf, eventTime } from '@/features/live-tv/events';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
 import { CachedImage } from '@/components/cached-image';
 
@@ -110,10 +111,12 @@ export function ChannelDetails({
   programmes: BaseItemDto[] | undefined;
   now: number;
   playing: boolean;
-  onWatch(): void;
+  /** Without it, there are no buttons: the keys do what they would. */
+  onWatch?: () => void;
 }) {
   const setFavorite = useSetFavorite();
   const favorite = !!channel.UserData?.IsFavorite;
+  const event = eventOf(channel);
   const current =
     (programmes && airingAt(programmes, now)) ??
     (channel.CurrentProgram && airingAt([channel.CurrentProgram], now));
@@ -159,33 +162,44 @@ export function ChannelDetails({
             )}
           </>
         ) : (
-          <h2 className="text-2xl font-bold">{channel.Name}</h2>
+          <>
+            <h2 className="text-2xl font-bold">{channel.Name}</h2>
+            {event && (
+              <p className="text-sm text-gray-300">
+                {[eventTime(event, now), event.detail]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
+            )}
+          </>
         )}
       </div>
-      <div className="flex items-center gap-2">
-        <Button
-          data-ui="live-watch"
-          intent="white"
-          className="rounded-full"
-          leftIcon={playing ? <BiExpand /> : <BiPlay />}
-          onClick={onWatch}
-        >
-          {playing ? <Trans>Full screen</Trans> : <Trans>Watch</Trans>}
-        </Button>
-        <IconButton
-          data-ui="live-favourite"
-          data-active={favorite || undefined}
-          intent={favorite ? 'alert-subtle' : 'gray-subtle'}
-          className="rounded-full"
-          icon={favorite ? <BiSolidHeart /> : <BiHeart />}
-          aria-label={favorite ? t`Remove favourite` : t`Add favourite`}
-          title={favorite ? t`Remove favourite` : t`Add favourite`}
-          loading={setFavorite.isPending}
-          onClick={() =>
-            setFavorite.mutate({ itemId: channel.Id!, favorite: !favorite })
-          }
-        />
-      </div>
+      {onWatch && (
+        <div className="flex items-center gap-2">
+          <Button
+            data-ui="live-watch"
+            intent="white"
+            className="rounded-full"
+            leftIcon={playing ? <BiExpand /> : <BiPlay />}
+            onClick={onWatch}
+          >
+            {playing ? <Trans>Full screen</Trans> : <Trans>Watch</Trans>}
+          </Button>
+          <IconButton
+            data-ui="live-favourite"
+            data-active={favorite || undefined}
+            intent={favorite ? 'alert-subtle' : 'gray-subtle'}
+            className="rounded-full"
+            icon={favorite ? <BiSolidHeart /> : <BiHeart />}
+            aria-label={favorite ? t`Remove favourite` : t`Add favourite`}
+            title={favorite ? t`Remove favourite` : t`Add favourite`}
+            loading={setFavorite.isPending}
+            onClick={() =>
+              setFavorite.mutate({ itemId: channel.Id!, favorite: !favorite })
+            }
+          />
+        </div>
+      )}
       {later.length > 0 && (
         <div
           data-ui="channel-later"
@@ -196,7 +210,7 @@ export function ChannelDetails({
           </p>
           {later.map((p) => (
             <p key={p.Id} className="flex gap-3 truncate text-sm">
-              <span className="w-14 flex-none tabular-nums text-[--muted]">
+              <span className="w-16 flex-none tabular-nums text-[--muted]">
                 {p.StartDate && airTime(p.StartDate)}
               </span>
               <span className="truncate">{p.Name}</span>

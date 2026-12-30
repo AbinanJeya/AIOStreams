@@ -2,7 +2,7 @@ import { t } from '@lingui/core/macro';
 import { Select } from '@aiostreams/ui/select';
 import { Combobox } from '@aiostreams/ui/combobox';
 import { Switch } from '@/components/switch';
-import { touchScreen } from '@/lib/device';
+import { touchScreen, tvLayout } from '@/lib/device';
 import { useLiveTvView, useViews } from '@/lib/jellyfin/queries';
 import { libraryLabel } from '@/lib/format';
 import {
@@ -41,6 +41,7 @@ function HomeCard() {
     settings.interface.mergeNextUp
   );
   const [liveTv, setLiveTv] = useSetting(settings.interface.liveTv);
+  const [liveTvBox, setLiveTvBox] = useSetting(settings.interface.liveTvBox);
   const hasLiveTv = !!useLiveTvView().data;
 
   const featuredOptions = [
@@ -129,6 +130,17 @@ function HomeCard() {
           ]}
           value={liveTv}
           onValueChange={(value) => setLiveTv(value as LiveTvPlace)}
+        />
+      )}
+      {hasLiveTv && tvLayout() && (
+        <Switch
+          side="right"
+          label={t`Move through Live TV like a TV box`}
+          help={deviceOnly(
+            t`Categories as cards with their groups above them, then the channels, with a channel's guide to the right. While watching, OK lists the channels and left goes back to the last one.`
+          )}
+          value={liveTvBox}
+          onValueChange={setLiveTvBox}
         />
       )}
     </SettingsCard>
