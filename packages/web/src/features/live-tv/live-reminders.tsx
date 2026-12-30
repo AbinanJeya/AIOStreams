@@ -34,12 +34,12 @@ export function ReminderHost() {
     const check = () => {
       const now = Date.now();
       const current = remindersOf(userId);
+      // Fork: one the app was closed for is too late to ask about.
+      const inTime = current.filter((r) => r.start + LATE_MS >= now);
       const ready = showing.current
         ? undefined
-        : current.find((r) => r.start - EARLY_MS <= now);
-      const kept = current.filter(
-        (r) => r !== ready && r.start + LATE_MS >= now
-      );
+        : inTime.find((r) => r.start - EARLY_MS <= now);
+      const kept = inTime.filter((r) => r !== ready);
       if (kept.length !== current.length) setReminders(userId, kept);
       // Already on that channel, there is nothing to ask.
       if (ready && titleOf(playbackNow())?.itemId !== ready.channelId)
