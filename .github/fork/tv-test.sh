@@ -64,7 +64,8 @@ key DPAD_DOWN DPAD_DOWN DPAD_CENTER; sleep 3; shot live-9-zapped
 sleep 8; key DPAD_LEFT; sleep 3; shot live-10-previous
 sleep 6; key DPAD_RIGHT; shot live-11-bar
 sleep 6; key BACK; sleep 3; shot live-12-corner-again
-adb shell input keyevent --longpress KEYCODE_DPAD_CENTER; sleep 2; shot live-13-options
+# A long press lets go at once, which the app takes for a short one.
+adb shell input keyevent --duration 900 KEYCODE_DPAD_CENTER; sleep 2; shot live-13-options
 key BACK DPAD_LEFT; sleep 2; shot live-14-menu-again
 # Pairs with a computer that upscales anime, whose picture has its colours inverted. A field opens and
 # closes its keyboard with the remote's middle button.
