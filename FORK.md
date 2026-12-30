@@ -116,6 +116,14 @@ desktop-app changes, built on GitHub Actions.
   the Americas. The servers behind hand out the list they have and fetch a new one after, so the app
   takes a small look as it opens (`useLiveTvWarmUp`), and a list over 12 hours old says so. An event
   group opened by itself leaves out channels with nothing on and puts those that are over last.
+- **Live TV on a TV** moves as the set-top boxes of IPTV providers do, in the app's own look
+  (`features/live-tv/box/`): the categories are cards, left and right, with the groups of the one the
+  keys are on above it, up and down; a group's channels are beside the picture, which the first OK
+  plays in and the second fills the screen with; left goes back to the groups and right to the
+  channel's guide, a day at a time. Holding OK has the favourite, sorting and search. While watching,
+  OK lists the channels over the picture, left goes back to the last one, right and each change show
+  what is on, and holding OK has the player's controls. A remote's coloured keys work where it has
+  them. Settings, Browsing turns it off for that TV (`liveTvBox`); phones and computers never have it.
 - **Live TV guide.** Providers have no guide for many channels, and some give every programme an hour
   late. The service beside the server (`packages/imdb-ratings/guide.py`) keeps EPGShare01's guides
   for Canada, the US, the UK and India, and finds a channel in them by its name, its country and, for

@@ -364,16 +364,33 @@ export function BoxChannels({
       </div>
       <div className="flex min-h-0 flex-1 gap-8">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          {pages.isLoading ? (
-            <div className="space-y-2 p-1">
-              {Array.from({ length: 7 }, (_, i) => (
-                <Skeleton key={i} className="h-[68px] w-full rounded-xl" />
-              ))}
+          {!listed && (pages.isLoading || !hasNextPage) ? (
+            // Takes the keys meanwhile, so the page left behind doesn't.
+            <div
+              role="listbox"
+              tabIndex={0}
+              data-ui="channel-list"
+              data-focus="own"
+              aria-label={t`Channels`}
+              className="outline-none"
+              onKeyDown={(e) => {
+                if (e.key === 'ArrowLeft' || e.key === 'Escape') leave();
+                else if (!onKey(e.key) && !e.key.startsWith('Arrow')) return;
+                e.preventDefault();
+              }}
+            >
+              {pages.isLoading ? (
+                <div className="space-y-2 p-1">
+                  {Array.from({ length: 7 }, (_, i) => (
+                    <Skeleton key={i} className="h-[68px] w-full rounded-xl" />
+                  ))}
+                </div>
+              ) : (
+                <p className="p-4 text-[--muted]">
+                  <Trans>Nothing here right now.</Trans>
+                </p>
+              )}
             </div>
-          ) : !listed && !hasNextPage ? (
-            <p className="p-4 text-[--muted]">
-              <Trans>Nothing here right now.</Trans>
-            </p>
           ) : (
             <ChannelList
               className="min-h-0 flex-1"

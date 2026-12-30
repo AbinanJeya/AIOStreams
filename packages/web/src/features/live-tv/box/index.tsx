@@ -14,9 +14,12 @@ export function LiveBox({ group, find }: { group?: string; find: string }) {
   const title = React.useMemo(() => {
     if (find) return [`“${find}”`];
     if (!group) return [];
-    const opened = categories
-      ? openedAt(categories, placeOf(categories, group, lastCategory()))
-      : [];
+    // None where it was opened from the first card, whose groups are of no category.
+    const from = lastCategory();
+    const opened =
+      categories && from
+        ? openedAt(categories, placeOf(categories, group, from))
+        : [];
     const above = opened.filter((e) => e.inside);
     // Without its country where what holds it says it.
     const name =
