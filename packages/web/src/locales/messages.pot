@@ -532,6 +532,10 @@ msgstr ""
 msgid "A remote's or gamepad's buttons work too."
 msgstr ""
 
+#: src/app/settings/browsing.tsx
+msgid "A row with more ends with a card that opens the whole library in Discover."
+msgstr ""
+
 #: src/app/settings/playback.tsx
 msgid "A set time before the end."
 msgstr ""
@@ -763,6 +767,7 @@ msgstr ""
 #: src/app/discover/finder.tsx
 #: src/app/discover/page.tsx
 #: src/app/favourites/page.tsx
+#: src/app/settings/browsing.tsx
 #: src/app/watchlist/page.tsx
 #: src/components/media/kind-tabs.tsx
 #: src/features/versions/version-list.tsx
@@ -2718,6 +2723,10 @@ msgstr ""
 
 #: src/app/settings/cache.tsx
 msgid "Home and libraries"
+msgstr ""
+
+#: src/app/settings/page.tsx
+msgid "Home, posters and episodes"
 msgstr ""
 
 #: src/app/settings/page.tsx
@@ -5366,6 +5375,10 @@ msgstr ""
 msgid "Seasons"
 msgstr ""
 
+#: src/components/media/cards.tsx
+msgid "See all"
+msgstr ""
+
 #: src/components/media/item-menu.tsx
 msgid "See the download"
 msgstr ""
@@ -6800,6 +6813,10 @@ msgstr ""
 #: src/app/settings/cache.tsx
 #: src/app/settings/theme.tsx
 msgid "Title pages"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Titles in each library row"
 msgstr ""
 
 #: src/app/settings/interface.tsx

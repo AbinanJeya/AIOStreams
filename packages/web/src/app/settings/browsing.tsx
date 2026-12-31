@@ -2,7 +2,7 @@ import { t } from '@lingui/core/macro';
 import { Select } from '@aiostreams/ui/select';
 import { Combobox } from '@aiostreams/ui/combobox';
 import { Switch } from '@/components/switch';
-import { touchScreen, tvLayout } from '@/lib/device';
+import { phone, touchScreen, tvLayout } from '@/lib/device';
 import { useLiveTvView, useViews } from '@/lib/jellyfin/queries';
 import { libraryLabel } from '@/lib/format';
 import {
@@ -11,6 +11,7 @@ import {
   FAVOURITE_RATINGS,
   MAX_FEATURED,
   HERO_SECONDS,
+  ROW_LENGTHS,
   TRAILER_SPOTS,
   type EpisodeLayout,
   type HeroMode,
@@ -42,6 +43,7 @@ function HomeCard() {
   );
   const [liveTv, setLiveTv] = useSetting(settings.interface.liveTv);
   const [liveTvBox, setLiveTvBox] = useSetting(settings.interface.liveTvBox);
+  const [rowLength, setRowLength] = useSetting(settings.interface.rowLength);
   const hasLiveTv = !!useLiveTvView().data;
 
   const featuredOptions = [
@@ -111,6 +113,20 @@ function HomeCard() {
         }))}
         value={String(heroSeconds)}
         onValueChange={(v) => setHeroSeconds(Number(v))}
+      />
+      <Select
+        label={t`Titles in each library row`}
+        help={t`A row with more ends with a card that opens the whole library in Discover.`}
+        options={ROW_LENGTHS.map((length) => ({
+          value: String(length),
+          label: length === 'all' ? t`All` : String(length),
+        }))}
+        value={String(rowLength)}
+        onValueChange={(value) =>
+          setRowLength(
+            ROW_LENGTHS.find((length) => String(length) === value) ?? 'all'
+          )
+        }
       />
       <Switch
         side="right"
@@ -245,35 +261,37 @@ export function BrowsingSection() {
           </DeviceOnly>
         )}
       </SettingsCard>
-      <SettingsCard name="trailers" title={t`Trailers`} holds="device">
-        <Combobox
-          multiple
-          label={t`Play by themselves`}
-          help={t`Once you rest on a title for a moment. In the hero, only one you went to.`}
-          placeholder={t`Nowhere`}
-          emptyMessage={t`Nothing matches.`}
-          options={[
-            ...(touch ? [] : [option('cards', t`Cards`)]),
-            option('hero', t`Hero`),
-            option('item', t`Title pages`),
-          ]}
-          value={TRAILER_SPOTS.filter((spot) => trailers[spot])}
-          onValueChange={(value) =>
-            setTrailers(
-              Object.fromEntries(
-                TRAILER_SPOTS.map((spot) => [spot, value.includes(spot)])
-              ) as typeof trailers
-            )
-          }
-        />
-        <Switch
-          side="right"
-          label={t`Sound`}
-          help={t`Off, a trailer still plays with sound once you open it whole.`}
-          value={trailerSound}
-          onValueChange={setTrailerSound}
-        />
-      </SettingsCard>
+      {!phone() && (
+        <SettingsCard name="trailers" title={t`Trailers`} holds="device">
+          <Combobox
+            multiple
+            label={t`Play by themselves`}
+            help={t`Once you rest on a title for a moment. In the hero, only one you went to.`}
+            placeholder={t`Nowhere`}
+            emptyMessage={t`Nothing matches.`}
+            options={[
+              ...(touch ? [] : [option('cards', t`Cards`)]),
+              option('hero', t`Hero`),
+              option('item', t`Title pages`),
+            ]}
+            value={TRAILER_SPOTS.filter((spot) => trailers[spot])}
+            onValueChange={(value) =>
+              setTrailers(
+                Object.fromEntries(
+                  TRAILER_SPOTS.map((spot) => [spot, value.includes(spot)])
+                ) as typeof trailers
+              )
+            }
+          />
+          <Switch
+            side="right"
+            label={t`Sound`}
+            help={t`Off, a trailer still plays with sound once you open it whole.`}
+            value={trailerSound}
+            onValueChange={setTrailerSound}
+          />
+        </SettingsCard>
+      )}
       <SettingsCard name="episodes" title={t`Episodes`} holds="profile">
         <DeviceOnly>
           <Select

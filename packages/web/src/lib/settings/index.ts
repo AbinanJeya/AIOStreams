@@ -55,6 +55,9 @@ export const HERO_MODES = ['rotate', 'follow', 'corner'] as const;
 export type HeroMode = (typeof HERO_MODES)[number];
 export const HERO_SECONDS = [5, 7, 9, 12, 15, 20, 30] as const;
 
+export const ROW_LENGTHS = ['all', 10, 20, 30] as const;
+export type RowLength = (typeof ROW_LENGTHS)[number];
+
 /** What a touch, or a mouse's hold, on the video does. */
 export const GESTURES = [
   'seek',
@@ -522,6 +525,7 @@ export const settings = {
       (raw = '') => raw.split('|').filter(Boolean),
       (value) => value.slice(-MAX_FINDS).join('|') || undefined
     ),
+    rowLength: syncedChoice<RowLength>('rowLength', ROW_LENGTHS, 'all'),
     episodeLayout: device<EpisodeLayout>(
       'aiostreams-web-interface-episode-layout',
       'auto',
